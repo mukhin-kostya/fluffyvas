@@ -1,135 +1,147 @@
-# Data Model: Shared Pixel Canvas
+# Data Model: Direct Two-Person Canvas
 
-This document defines logical records and validation, not implementation classes or SQL.
-All protocol identifiers are opaque; never derive them from page URLs or personal details.
+All records are local to one extension installation. There is no remote application
+store, participant registry, capability service, central time source or global quota.
 
-## Shared Constants
+## Constants and Validation
 
 | Value | Constraint |
 | --- | --- |
-| Protocol version | Integer 1; unknown versions fail closed |
-| Session/invitation/installation/operation IDs | 128 cryptographically random bits, base64url |
-| Invitation secret and participant capability | 256 cryptographically random bits, base64url |
-| Canvas | 64 × 64 cells, row-major; exactly 4,096 integer palette indices |
-| Palette | 0 white, 1 black, 2 red, 3 orange, 4 yellow, 5 green, 6 blue, 7 purple |
-| Color values | `#FFFFFF`, `#000000`, `#E53935`, `#FB8C00`, `#FDD835`, `#43A047`, `#1E88E5`, `#8E24AA` |
-| Pixel coordinate | Integer x/y in 0–63; palette index in 0–7 |
-| Revision/generation/counters | Non-negative safe integers; overflow ends session safely |
-| Snapshot hash | SHA-256 over version, session ID, revision, watermarks, and exact grid bytes |
-| Invitation/recovery TTL | 600 seconds; service time is authoritative for persisted expiry |
-| Live proof/authorization | At most 5 seconds; challenged every 1 second |
+| Version | Integer 1; unknown versions fail closed |
+| Session/invitation/installation/participant/challenge IDs | Random 128-bit base64url values |
+| Generation/counter/revision | Non-negative safe integers; overflow ends the session safely |
+| Canvas | 64 × 64 cells, row-major; exactly 4,096 palette indices |
+| Palette indices 0–7 | White, black, red, orange, yellow, green, blue, purple |
+| Palette colors | `#FFFFFF`, `#000000`, `#E53935`, `#FB8C00`, `#FDD835`, `#43A047`, `#1E88E5`, `#8E24AA` |
+| Manual code | At most 96 KiB encoded text, 64 KiB decoded bundle, SDP at most 48 KiB |
+| Candidates | At most 64 in one complete description; never accept remote ICE-server configuration |
+| Peer data frame | At most 16 KiB UTF-8 |
+| Invitation / interruption retention | At most 600 seconds locally |
+| Live peer proof / active-view lease | At most 5 seconds from challenge/lease issuance |
 
-## Installation
+## Installation and Preferences
 
-- `installationId`: random local identifier, independent of sites/tabs.
-- `preferences`: normalized viewport position and selected palette index.
-- `activeSessionId`: at most one active or pending pairing.
-- `pendingTermination`: optional session ID and expiry only, preventing accidental local resume;
-  contains no canvas, invitation secret, or participant capability.
+`installationId` is local random identity, not a verified human account. Keep local
+viewport placement and selected color until reset/removal. Only one pending or active
+session is permitted per installation; tabs are views, never additional participants.
+No installation, page, URL, title or browsing-history registry is uploaded anywhere.
 
-Local preferences survive until reset/removal. Session membership records are deleted on
-Leave or expiry. Installation IDs are not an account, a verified human identity, or a
-security proof by themselves; capabilities authorize session operations. Self-pairing
-checks compare IDs from the trusted extension, not arbitrary human identity claims.
+## Invitation and Manual Exchange (local)
 
-## Invitation (service)
+Fields: `invitationId`, `sessionId`, `ownerInstallationId`, `ownerParticipantId`,
+`createdAt`, `expiresAt`, live monotonic deadline, `offerChallenge`, exact exported
+offer digest, pending peer connection identity, and state pending/selected/cancelled/expired.
 
-- `invitationId`, `sessionId`, `ownerInstallationId`, `createdAt`, `expiresAt`.
-- `secretDigest`: SHA-256 of a high-entropy invitation secret; never store its raw value.
-- `createRequestId`, `acceptedRequestId?`: bounded idempotency metadata.
-- `state`: pending, consumed, cancelled, expired; only pending admits a new guest.
+The owner creates the offer. The guest creates its own participant ID and certificate
+and returns an answer that binds its own fingerprint to the owner's offer hash, session,
+invitation, role and challenge. Owner selects one exact answer; persist selection and
+peer fingerprint before enabling drawing, reject all later different answers. Reimporting
+the exact in-progress bundle is idempotent and does not replace a connection.
 
-Transitions: create → pending; atomic successful acceptance → consumed and occupied guest
-slot; cancel/replacement → cancelled; TTL → expired. Delete the invitation secret digest
-on consumption, cancellation, or expiry. Keep only non-secret idempotency metadata until
-the session expires. A retry of the same join requires the already chosen guest capability;
-knowing the invitation alone cannot retrieve the consumed session result.
+There is no global lookup of used/cancelled invitations. A remote copy may still parse
+and generate a reply, but cannot obtain owner admission or an authenticated ready channel.
+Pending codes remain in trusted extension memory/UI only and expire no later than the
+invitation deadline; native connection failure can invalidate them earlier. A destroyed
+initial pending connection requires fresh pairing, not resume of an unestablished session.
 
-## Session Membership (service)
+## Session Identity and Certificate (origin-private IndexedDB)
 
-- `sessionId`, `ownerSlot`, `guestSlot?`, `createdAt`, `recoveryExpiresAt`, `generation`.
-- Each occupied slot has `installationId`, `participantId`, `capabilityDigest`, and
-  current signaling connection identity; owner is the fixed sequencer.
-- `negotiationFingerprint` per slot and generation; authenticated SDP supplies the value.
-- `lastMutualContactAt`: renew only when both authenticated participants report fresh
-  peer proof for this generation; one participant cannot extend the other's presence.
-- `state`: awaiting guest, active, interrupted, ended/expired (terminal, then deleted).
+Fields: `sessionId`, `localParticipantId`, `role`, `localCertificate` as a structured-cloned
+`RTCCertificate`, its SHA-256 fingerprint, and local creation/retention deadlines.
+The certificate is never exported, embedded in manual codes, converted to JSON, or sent
+through Chrome runtime messages. The offscreen owner uses native IndexedDB to store/load
+it and supplies it in new peer connections. The worker coordinates same-origin deletion.
 
-Admission is transactional. There is exactly one owner and at most one distinct guest;
-a slot's authenticated socket replacement fences its older socket. Generation advances
-only through an authenticated owner's negotiation request after both slots reauthorize.
-Service restart preserves unexpired membership, not readiness or a transport connection.
+Both peers retain their original peer fingerprint in the session record. A new connection
+must prove possession of the same private key through DTLS; a public fingerprint in a
+copied bundle is not proof by itself. Missing/expired/unreadable certificate means locked
+fresh-pairing required, never silently rotated identity. Check native certificate expiry
+before offering/resuming; a certificate cannot extend the session retention deadline.
 
-SQLite stores identifiers, digests, and deadlines only. No canvas exists on the service.
-Delete ended/expired records and their idempotency entries; no session-table backup or
-raw credential logging is permitted. Enforce expiry on every read as well as the sweep.
+## Established Session (origin-private IndexedDB)
 
-## Peer Session State (extension only)
+Fields: `sessionId`, owner/guest participant and installation IDs, permanent role,
+`localFingerprint`, `peerFingerprint`, `established`, issued owner generation,
+last authenticated generation, `lastMutualContactWallTime`, `recoveryExpiresAt`, and
+`lastSeenWallTime`. Only successfully authenticated generations advance the guest's
+persistent accepted-generation watermark; untrusted pasted input is provisional.
 
-- `sessionId`, `participantId`, `role`, `peerParticipantId`, `capability`, `generation`.
-- `peerFingerprint`, `protocolVersion`, `recoveryExpiresAt`.
-- `committed`: `{revision, grid[4096], hash, ownerWatermark, guestWatermark}`.
-- `prepared?`: at most one `{revision, baseRevision, batchId, changes, grid, hash, watermarks}`.
-- `commitDecision`: latest durably decided revision/hash, written atomically with its snapshot.
-- `latestOperationDigest` per actor: validates exact repeats of the current operation.
-- `pendingProposal?` and unsubmitted buffer: volatile only; at most 512 cells per actor.
+`committed` contains revision, grid, hash, and owner/guest operation watermarks.
+`prepared?` contains at most one candidate revision, base revision/hash, batch, grid,
+operation digest and new watermarks. Atomically store committed snapshot/decision and
+watermarks before sending persistence acknowledgments. Retain at most the latest
+committed snapshot and one prepared snapshot, not drawing history.
 
-Keep a committed snapshot and at most one prepared snapshot in one versioned trusted-local
-storage record. Write before issuing protocol persistence acknowledgments. On storage
-failure, lock and report an error; do not acknowledge or claim delivery. Sensitive recovery
-records have an absolute deadline and are excluded from sync/history/export facilities.
+Actor counter below the committed watermark returns STALE_OPERATION without mutation;
+at the watermark compare the retained latest operation digest. Exact repeats return
+latest status; altered repeats fail. New counters must exceed the watermark; gaps from
+discarded reservations do not imply that skipped work was accepted. Match a repeated
+prepared operation to its retained digest. One proposal per actor and one revision globally
+may be in flight. Volatile unsent cells are bounded at 512 per actor and never become
+an offline queue.
 
-Deduplication uses actor-scoped monotonic operation counters plus the latest operation digest.
-A counter below the committed watermark returns STALE_OPERATION without mutation; its
-historical payload is not retained or compared. At the watermark, compare the retained
-digest: an exact repeat returns the latest status and altered content is a protocol error.
-A new counter must exceed the watermark; gaps are allowed for discarded reserved input
-and do not imply that skipped operations were accepted. An outstanding prepared counter
-must match its retained digest. Only one proposal per actor and one prepared revision
-may be outstanding.
+Only established sessions with intact paired certificate/state can resume. Store the
+certificate, membership, committed/prepared snapshots and retention deadline in the same
+IndexedDB database; commit each state/retention change in one transaction. Authenticated
+contact renews BOTH session and certificate retention atomically, never beyond the native
+certificate expiry. Preferences alone use Chrome JSON storage. Inconsistent records fail
+closed before hydration; do not rotate identity to repair them.
 
-## Connection Readiness (volatile)
+## Bounded Local Replay Markers
 
-- `state`: not-connected, waiting, connecting, synchronizing, connected, reconnecting, error.
-- `attemptId`, cancellation owner, overall attempt deadline, attempt count.
-- `serviceLease`: authenticated session/generation, outstanding challenge nonce/issue time,
-  and local monotonic expiry bounded from challenge issuance, not response arrival.
-- `peerProof`: outstanding challenge nonce, issue time, matched response, expiry.
-- `appliedRevision/hash`: last mutually acknowledged synchronization point.
+On invitation cancellation/replacement or session Leave, atomically retain only non-secret
+invitation/session IDs and their rejection deadline while deleting all content, descriptions
+and identity material. Reject matching old codes locally. Markers expire when all locally
+known codes could no longer be valid, at most 600 seconds after creation of the marker.
+Keep at most 128 markers; if full, reject new pairings with an actionable capacity message
+until expiry rather than evicting a still-needed marker. They are local replay protection,
+not permanent history, credentials, contact discovery or a global revocation list.
 
-Connected requires authorized membership, a current channel, valid peer proof and service
-lease, and a completed matching-state synchronization/ready exchange. During ordinary
-drawing, the one known in-flight prepared/commit revision is expected replica lag and
-does not itself invalidate Connected; unknown divergence or lack of progress does.
-A UI view additionally
-needs the worker's current active-view lease. Every failed condition locks input. After
-suspension/restart, previously persisted readiness is never trusted; obtain fresh proof.
+## Connection Readiness and Negotiation (volatile)
 
-## Overlay View (extension routing only)
+Fields: connection state, one attempt/cancellation owner, owner-issued generation,
+pending offer/answer digest and challenge, pinned peer fingerprint, local monotonic
+work deadline, peer ping nonce/issue time/expiry, and applied synchronization revision/hash.
 
-- `tabId`, `windowId`, parent top-frame `documentId`, actual child `frameId/documentId`.
-- `mountCapabilityDigest`: single-use, random, bound to this pending mount, expires in 5 seconds.
-- `viewLeaseId`, `viewGeneration`, `leaseExpiry`: at most 5 seconds, renewed only for
-  the focused supported top document. Revoke immediately on known focus/navigation change.
-- `position`: normalized local coordinates, clamped after viewport/zoom changes.
-- `selectedColor`: local palette index, never synchronized to the partner.
+States: not-connected, gathering-offer, waiting-for-reply, gathering-reply,
+waiting-for-owner, connecting, synchronizing, connected, reconnecting, error.
+Only connected admits drawing. Initial/manual recovery requires authenticated DTLS,
+matching session/roles/generation, completed state synchronization, and a fresh heartbeat.
+Normal one-revision prepared/commit lag is allowed; unexplained divergence locks.
+No service lease exists. Never persist readiness or trust an old open-channel indication.
 
-Only an authenticated active frame receives pixels and may submit intents. The content
-shell receives position and mount bootstrap only. Stale frames are cleared/covered when
-revoked; frame-local expiry also locks if worker notification is delayed. Pairing secrets
-are never included in frame bootstrap, frame URLs, DOM attributes, or page messages.
+Existing ICE paths can recover automatically within 30 seconds. New candidates or a
+replacement peer connection require manual resume bundles, with the same pinned
+certificates, an increasing owner generation and fresh challenges. Time spent waiting
+for a person to copy/paste is separate from bounded gathering/active connection work;
+all waiting is capped by the remaining invitation/recovery lifetime and native ICE viability.
 
-## Deletion and Recovery Invariants
+## Overlay View and Storage Access
 
-1. Explicit local Leave deletes the local drawing, raw capabilities, and prepared work
-   before showing the local locked result; do not reuse that installation's old session.
-2. When reachable, service revocation is transactional and the online partner clears
-   on notice within five seconds. If service/peer are unreachable, show pending remote
-   termination honestly; no peer may draw without fresh proof, and remote records expire
-   within the original recovery window without renewed mutual contact.
-3. An inactive extension purges expired records before UI hydration. A late browser
-   timer never extends a session; clock rollback cannot extend server-authorized expiry.
-4. Recovery preserves any valid durable COMMIT, including one whose acknowledgment was
-   lost. Prepared-only and volatile unsubmitted work may be removed with notice.
-5. A mismatched hash at the same revision, an impossible revision jump, or a role/session
-   mismatch remains locked. Do not silently start a blank canvas or overwrite confirmed work.
+Retain the existing worker-issued single-use mount capability and active-view lease,
+bound to registered top-frame document and actual child tab/frame/document. Only one
+focused supported view receives pixels or submits input. The page shell sees placement
+and bootstrap only; the popup alone handles full pairing/resume codes.
+
+Restrict preference JSON storage to `TRUSTED_CONTEXTS`; extension-origin IndexedDB is never exposed
+through host-page messages or an arbitrary storage API. Content scripts cannot request
+certificate or canvas reads. Preferences remain separate from expiring session material.
+
+## Expiry, Leave and Clock Assumptions
+
+- Live readiness uses nonce-bound monotonic deadlines, checked before every edit and
+  after resumption. Only authenticated mutual contact in an established synchronized
+  session renews recovery retention; generating/importing a resume code cannot extend it.
+- Across browser restart, use absolute locally stored expiry under normally maintained
+  OS clocks. If the wall clock moved backward relative to persisted last-seen time, or
+  records cannot be validated, require fresh pairing and purge expired/unsafe material.
+  There is no trusted global clock or protection from a hostile OS/storage owner.
+- Leave closes the peer connection and deletes local canvas, prepared data, SDP/ICE buffers,
+  session credentials/certificate and full invitation data immediately. Only the bounded
+  non-secret replay markers above may remain until their deadline. Send best-effort Leave
+  before closure when possible. Do not keep a credential-bearing revocation outbox.
+- A notified online partner clears within five seconds. An unreachable partner locks on
+  proof expiry, retains only its own bounded recovery state, and deletes it at local expiry
+  or before UI on next activation. No side can remotely erase external copied codes.
+- Old codes cannot recreate a missing/ended local session: never restore membership from
+  a code alone. Fresh pairing always gets a new session ID and blank drawing.

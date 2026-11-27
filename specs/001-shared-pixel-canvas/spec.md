@@ -15,34 +15,42 @@ The canvas cannot be used alone: access opens only after connecting."
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Connect Privately Before Drawing (Priority: P1)
+### User Story 1 - Pair Privately Without Hosted Infrastructure (Priority: P1)
 
-As a person seeking a moment of connection, I can invite one trusted person and see
-when we are both ready to use our shared canvas. Until then, drawing is unavailable.
+As a person seeking connection, I can send my partner a complete connection message,
+receive their reply and import it to unlock our shared canvas. FluffyVas requires no
+hosted application service or paid connectivity fallback. Drawing alone is unavailable.
 
-**Why this priority**: A live connection between two people is the prerequisite for
-all canvas interaction and the central product promise.
+**Why this priority**: A live two-person connection is the prerequisite for all drawing;
+private manual pairing makes it possible without application infrastructure costs.
 
-**Independent Test**: On two computers, create and accept an invitation and verify that
-both extensions unlock only after both participants are ready. Repeat without a partner
-and with an unauthorized third participant; neither may gain drawing access.
+**Independent Test**: On two computers, copy an offer through an existing private
+conversation, generate and return a reply, and import it on the first computer. Confirm
+both stay locked until authenticated and synchronized. Repeat without a partner and with
+an additional installation; neither may obtain unauthorized drawing access.
 
 **Acceptance Scenarios**:
 
-1. **Given** no active session, **When** the extension opens, **Then** it shows pairing
-   controls and an explanatory locked state, with no editable canvas.
-2. **Given** a fresh invitation, **When** the intended recipient accepts it, **Then**
-   both participants see connecting and synchronizing states followed by Connected,
-   and the same initially blank canvas becomes available.
-3. **Given** an invitation has expired, been cancelled, or already been used, **When**
-   another participant tries to accept it, **Then** access is denied with an explanation
-   and a way to request or create a fresh invitation.
-4. **Given** two participants already occupy a session, **When** a third tries to join,
-   **Then** the third is denied access to its contents and the existing pair is unchanged.
-5. **Given** either participant selects Leave while reachable, **When** the action
-   completes, **Then** both extensions lock, the invitation cannot be reused, and the
-   session ends. If the service or partner is unreachable, local access ends immediately;
-   remote cleanup remains visibly pending until notification or recovery expiry.
+1. **Given** no active session, **When** extension controls open, **Then** they explain
+   that a partner is required and offer Create connection message or Paste partner's message.
+2. **Given** a generated offer, **When** the intended partner pastes and accepts it,
+   **Then** they receive a complete reply to send back and stay locked while waiting
+   for the inviter to import it.
+3. **Given** the inviter imports the matching selected reply, **When** both participants
+   authenticate and synchronize, **Then** both show Connected and the same blank canvas.
+4. **Given** an invalid, locally cancelled, used or expired invitation, **When** its owner
+   receives a reply, **Then** it is rejected with an explanation and a fresh-pairing action.
+   A remote copy cannot query global invitation status; it may only learn failure when
+   the original owner refuses or the attempt expires.
+5. **Given** a session already has its selected partner, **When** a third installation
+   produces another reply, **Then** it cannot replace the selected peer or read the drawing.
+6. **Given** either participant selects Leave, **When** local handling completes, **Then**
+   local drawing and session material are cleared immediately. A reachable partner is
+   notified and clears; an unreachable partner locks on proof expiry and later clears
+   on its own retention deadline. The interface does not claim remote deletion without notice.
+7. **Given** the native pending connection fails before the user finishes sending codes,
+   **When** the extension detects failure, **Then** it invalidates that code and offers
+   regeneration rather than presenting an unusable invitation as ready.
 
 ---
 
@@ -136,7 +144,7 @@ why drawing is locked, and recover without silently losing confirmed work.
 product's central rule and undermines trust.
 
 **Independent Test**: In an active session, interrupt either computer's connectivity,
-restore it, interrupt the connection during a stroke, and simulate service failure.
+restore it, interrupt the connection during a stroke, and test an unavailable discovery path.
 
 **Acceptance Scenarios**:
 
@@ -154,10 +162,14 @@ restore it, interrupt the connection during a stroke, and simulate service failu
    were discarded rather than claiming they were delivered.
 5. **Given** recovery has not succeeded within 30 seconds, **When** automatic attempts
    stop, **Then** the interface shows an actionable error with Retry and Leave controls.
-6. **Given** the recovery window expires or a participant leaves, **When** either retries,
+6. **Given** the recovery window expires or the local participant has left, **When** they retry,
    **Then** the old session cannot resume and a new invitation is required.
-7. **Given** session access has expired or been revoked, **When** a participant attempts
-   to resume, **Then** access is denied, the canvas stays locked, and fresh pairing is offered.
+7. **Given** the previous direct path cannot recover automatically, **When** users choose
+   to resume within the recovery window, **Then** they exchange new complete connection
+   messages and reauthenticate the same original participants before restoring work.
+8. **Given** expired or ended local session state, missing identity material or a different
+   peer identity, **When** resume is attempted, **Then** the canvas stays locked and fresh
+   pairing is required; a copied code cannot recreate an ended local session.
 
 ---
 
@@ -167,8 +179,8 @@ restore it, interrupt the connection during a stroke, and simulate service failu
   joining one's own invitation from the same installation; a third participant.
 - Simultaneous writes to one pixel; repeated or reordered updates; updates belonging
   to an ended session; changes still pending when either participant leaves.
-- Network loss during pairing, synchronization, or a stroke; service failure;
-  revoked or expired session access; one browser closing or suspending its background work.
+- Network loss during pairing, synchronization, or a stroke; discovery failure;
+  ended or expired local sessions; one browser closing or suspending its background work.
 - Rapid tab switching, navigation, page reloads, page zoom, multiple browser windows,
   and unsupported pages; stale overlays must never create additional participants.
 - Page styles or pointer handlers interfering with the overlay; drawing or moving
@@ -186,24 +198,26 @@ restore it, interrupt the connection during a stroke, and simulate service failu
 
 #### Pairing and Session Access
 
-- **FR-001**: Users MUST be able to create a private invitation, share it through a
-  channel of their choice, accept an invitation, cancel a pending invitation, and leave
-  a session. The extension MUST NOT send invitations to other people automatically.
-- **FR-002**: Invitations MUST expire after ten minutes, admit at most one other
-  installation, and become unusable after acceptance, cancellation, or session end.
-  Creating a replacement MUST invalidate the earlier pending invitation.
-- **FR-003**: Each session MUST contain exactly two distinct participating installations
-  before drawing is possible. Attempts to add a third, reuse an occupied invitation,
-  or pair an installation with itself MUST be rejected without revealing canvas contents.
-- **FR-004**: A fresh session MUST start with a blank shared grid. Neither participant
-  may open or edit its drawing surface until both participants are authorized, mutually
-  reachable, and synchronized to the same confirmed drawing.
-- **FR-005**: Either participant MUST be able to leave at any time. Leaving MUST end
-  local access immediately and end the shared session through revocation when reachable.
-  If the service or partner is unreachable, the interface MUST identify remote cleanup
-  as pending; remote drawing locks when readiness expires, and remaining remote session
-  records MUST expire within the original recovery window without renewed mutual contact.
-  The leaving installation MUST NOT resume or submit further changes to that session.
+- **FR-001**: Users MUST be able to create/copy a complete connection offer, paste a
+  partner's offer, generate/copy its reply, and explicitly import the selected reply.
+  Sharing uses an existing private authenticated channel outside FluffyVas; the extension
+  MUST NOT send messages on users' behalf or require hosted application infrastructure.
+- **FR-002**: An invitation MUST expire within ten minutes and admit at most one selected
+  other installation. Its owner MUST locally reject additional answers after selection,
+  cancellation, replacement or expiry. No global status lookup is promised. Native
+  connection failure MUST invalidate unusable codes even before their maximum lifetime.
+- **FR-003**: Drawing MUST require exactly two distinct participating installations.
+  A third answer MUST NOT replace an occupied peer, and self-pairing MUST be rejected.
+  Code possession or a matching public identifier alone MUST NOT authorize canvas access.
+- **FR-004**: A fresh established session MUST start with a blank grid. Neither side
+  may open or edit its drawing surface before both are authenticated, mutually reachable
+  and synchronized. Initial peer identity relies on the private authenticated code exchange;
+  resumption MUST prove the same previously selected peer identity.
+- **FR-005**: Either participant MUST be able to leave at any time, end local access,
+  delete local session material and prevent local resumption immediately. Send peer notice
+  when reachable. An unreachable peer locks on readiness expiry and clears its own data
+  at the original recovery deadline or next activation. There is no global revocation
+  service and the interface MUST NOT claim an unreachable peer has already deleted data.
 
 #### Canvas and Drawing
 
@@ -255,17 +269,23 @@ restore it, interrupt the connection during a stroke, and simulate service failu
 - **FR-020**: Unconnected, waiting, connecting, synchronizing, recovering, and failed
   states MUST NOT accept drawing or accumulate an offline drawing queue. Controls needed
   for pairing, recovery, moving the locked overlay, and leaving MUST remain available.
-- **FR-021**: A connection attempt MUST produce readiness or an actionable result within
-  30 seconds. Automatic recovery MUST stop within 30 seconds of an interruption and offer
-  Retry and Leave. A new explicit retry MUST NOT create parallel attempts or sessions.
-- **FR-022**: A session interrupted without an explicit Leave MAY resume for up to ten
-  minutes after last confirmed partner contact. During recovery it MUST retain the last
-  confirmed drawing, restore both participants to the same state before unlocking, and
-  visibly report any discarded unconfirmed work. Edits from an obsolete session MUST fail.
-- **FR-023**: Expired or revoked session access MUST lock interaction and explain that
-  fresh pairing is required; it MUST NOT endlessly retry invalid credentials or silently
-  replace the session. Failure messages MUST distinguish connectivity, access, and service
-  problems when known, and acknowledge uncertainty when the cause is unknown.
+- **FR-021**: Offer/reply preparation MUST produce a complete copyable result or
+  actionable failure within 30 seconds. Human handoff MUST have a separate waiting state,
+  capped by invitation/recovery expiry and native connection viability. Inviter connection
+  work after reply import, guest authentication/sync after channel establishment, and
+  automatic recovery each have a 30-second maximum; failure offers Retry, manual exchange
+  or Leave. Manual Retry MUST NOT create parallel negotiations or pretend discovery
+  automatically delivers new connection messages.
+- **FR-022**: A session interrupted without local Leave MAY resume for up to ten minutes
+  after last established mutual contact. Existing paths may recover automatically; a new
+  negotiation requires a fresh manual offer/reply exchange. Retain and restore the same
+  confirmed drawing and original peer identities before unlocking; disclose discarded
+  unconfirmed work. Old-generation updates MUST NOT apply. Local expiry across restart
+  assumes a normally maintained device clock; detected rollback or unsafe state fails closed.
+- **FR-023**: Expired/ended local access, missing identity or changed peer identity MUST
+  lock interaction and require fresh pairing. Failure messages MUST distinguish code,
+  identity, discovery and direct-connectivity problems when known, acknowledge unknown
+  causes, and explain when manual exchange is required. No relay fallback is permitted.
 
 #### Privacy, Security, and Accessibility
 
@@ -276,38 +296,39 @@ restore it, interrupt the connection during a stroke, and simulate service failu
   with their partner and what recovery retention applies. Acceptance MUST require an
   explicit action. Page content, URLs, browsing history, and unrelated personal information
   MUST NOT be collected or transmitted for pairing or canvas synchronization.
-- **FR-026**: Canvas and pairing data MUST be protected in transit. Credentials MUST
+- **FR-026**: Canvas data MUST be protected in transit; users MUST be instructed to
+  share connection messages only through a private authenticated channel. Credentials MUST
   NOT appear in page-readable controls, URLs, user-facing errors, diagnostic logs, or
   telemetry. Untrusted pages MUST NOT be able to invoke privileged session actions.
 - **FR-027**: Invalid, oversized, out-of-range, unauthorized, or obsolete-session input
   MUST be rejected without changing confirmed pixels or disrupting the legitimate pair.
   Data received from a partner or page MUST never be executed as code or active content.
-- **FR-028**: Session canvas content and access credentials MUST be removed from
-  service storage on acknowledged explicit revocation or recovery expiry. If revocation
-  cannot reach the service, deletion follows the existing recovery deadline rather than
-  an unverified claim of immediate remote cleanup.
-  A leaving extension MUST clear its own session data immediately; its online partner
-  MUST clear theirs when notified, within five seconds. An inactive or offline extension
-  MUST clear ended or expired session data on its next activation, before displaying
-  the canvas or permitting access. Pending invitations MUST be removed when invalidated
-  or expired. Canvas content and credentials MUST NOT enter persistent logs, telemetry,
-  or archival backups.
+- **FR-028**: Leave MUST immediately remove local canvas, pending work, connection
+  descriptions, session identity material and invitation data. A notified online partner
+  MUST clear within five seconds; an unreachable partner MUST purge on its local recovery
+  deadline or before UI on next activation. Expired pending codes MUST be removed locally.
+  Only bounded non-secret replay IDs may remain after deletion, for at most ten minutes,
+  to reject previously consumed/ended codes. They MUST NOT contain pixels or identity keys.
+  No session content or credentials may enter logs, telemetry or app-managed backups.
+  Copies users send through an external conversation or retain on their clipboard are
+  outside extension deletion control; this limitation MUST be disclosed before pairing.
 - **FR-029**: Pairing, session, palette, and recovery controls MUST have meaningful
   accessible names and keyboard access. Status and selected color MUST NOT depend on
   color alone; focus MUST remain visible. Full keyboard pixel painting is outside v1.
 - **FR-030**: Browser permissions MUST be limited to documented feature needs; additional
   site access MUST be explained before being requested. Readable status and instructions
   MUST use English in v1.
-- **FR-031**: Invitations MUST resist guessing, and repeated failed admission attempts
-  MUST be limited without revealing session contents or disconnecting the existing pair.
-  The planning phase MUST set explicit admission limits and corresponding abuse checks.
+- **FR-031**: Connection messages MUST bind unpredictable invitation/session challenges
+  to the selected peer identity. Invalid imports, oversized messages and repeated local
+  generation attempts MUST have explicit limits without disrupting an established pair.
+  No global invitation registry, per-IP admission service or hosted quota is required.
 
 ### Key Entities *(include if feature involves data)*
 
 - **Participant**: One extension installation with session-specific access; at most one
   active or pending pairing per installation. Tabs are views, not separate participants.
-- **Invitation**: A private, temporary admission credential with creator, expiration,
-  and pending, accepted, cancelled, or expired state; grants admission only once.
+- **Invitation and Reply**: Complete private connection messages with sender identity,
+  expiry, challenge and a binding to the matching offer; one peer is selected locally.
 - **Shared Session**: A pair of participants, access lifetime, connection readiness,
   last confirmed contact, and one shared drawing; ends on Leave or recovery expiry.
 - **Shared Canvas**: A fixed pixel grid and the confirmed color of each pixel belonging
@@ -321,10 +342,11 @@ restore it, interrupt the connection during a stroke, and simulate service failu
 
 ### Measurable Outcomes
 
-- **SC-001**: At least 9 of 10 first-time user pairs can join from a valid invitation
-  and exchange their first pixel within two minutes, without external instructions.
-- **SC-002**: Across 100 attempts covering absent partners, invalid invitations,
-  synchronization in progress, disconnection, expiry, and revoked access, zero drawing
+- **SC-001**: At least 9 of 10 first-time user pairs can complete both manual message
+  handoffs using in-extension guidance and exchange a first pixel within two minutes
+  on a reachable direct path, without external instructions.
+- **SC-002**: Across 100 attempts covering absent partners, invalid messages,
+  synchronization in progress, disconnection, expiry, and ended local sessions, zero drawing
   actions are accepted while readiness conditions are unsatisfied.
 - **SC-003**: With two online computers, at most 100 ms round-trip delay, no induced
   loss, and up to 100 changed pixels per second per participant, 95% of accepted pixel
@@ -339,17 +361,21 @@ restore it, interrupt the connection during a stroke, and simulate service failu
   changes result from moving the overlay or selecting a color.
 - **SC-007**: In every tested interruption, the overlay stops reporting Connected and
   disables drawing within five seconds of the last valid partner confirmation. Every
-  failed connection or recovery attempt offers a next action within 30 seconds.
-- **SC-008**: Across 20 recoverable interruptions lasting less than ten minutes, both
-  canvases restore identical confirmed work before drawing unlocks; no repeated action
-  is applied and any discarded unconfirmed work is disclosed.
+  automated preparation/connection/recovery stage offers a result or next action within
+  30 seconds; human waiting is explicitly bounded by the remaining code/session lifetime.
+- **SC-008**: Across 20 recoverable interruptions lasting less than ten minutes, including
+  manual resume when a new path is needed, both canvases restore identical confirmed work
+  and original peer identity before unlocking; no repeated action is applied and any
+  discarded unconfirmed work is disclosed. Missing identity/state remains locked.
 - **SC-009**: All attempts in the unauthorized-access acceptance suite are denied
   without revealing canvas contents. Inspection of transmitted data and diagnostics
   finds no page content, browsing URLs, history, or logged canvas content or credentials.
-- **SC-010**: In all lifecycle checks, extension and service storage contain no session
-  content or usable credentials after the deletion deadlines in FR-028. Online partners
-  clear ended sessions within five seconds; inactive installations clear them before
-  displaying a canvas on their next activation. Ended session access is always rejected.
+- **SC-010**: In all lifecycle checks, local session storage and identity storage contain
+  no session content or usable identity material after FR-028's deletion deadlines. A
+  notified online partner clears within five seconds; inactive installations purge before
+  UI on next activation. Old codes never resurrect ended local state. Runtime network and
+  bundle inspection finds no application backend traffic, hosted signaling, WebSockets,
+  relay fallback or server dependency.
 - **SC-011**: At least 9 of 10 usability participants can distinguish Connected,
   waiting, and recovery states and identify the appropriate next action without help.
 - **SC-012**: All non-drawing controls are usable with the keyboard and identifiable
@@ -366,24 +392,26 @@ restore it, interrupt the connection during a stroke, and simulate service failu
   and purple. Blank cells start white; painting white serves as erasing.
 - The canvas size is fixed in v1. An overlay includes space for palette, status, and
   edge handles; compact mode is used only when the available viewport cannot fit it.
-- Pairing uses a private invitation credential manually shared outside the extension.
-  Accepting it expresses consent to the named sharing and retention behavior. No accounts,
-  contact discovery, messaging, or automatic invitation delivery are required in v1.
+- Pairing requires two complete message handoffs: offer to partner, reply back to inviter.
+  Users supply an existing authenticated private channel. No account, automatic message
+  delivery, short server-resolved room code, hosted rendezvous or paid fallback is provided.
 - Canvas content belongs to a live session. Brief interruptions retain only the last
   confirmed drawing for up to ten minutes; explicit Leave ends it immediately. Browser
-  restart may resume an unexpired session, but indefinite drawing history is not provided.
+  restart may resume with intact local identity/state and another manual exchange, but
+  indefinite drawing history and globally authoritative expiry are not provided.
 - Pending local marks may preview before delivery, with visible pending status. They
   are not confirmed work and may be discarded during recovery with an explanation.
 - Connection presence on an unsupported page can continue while the browser allows
   it. Suspension that prevents renewed confirmation follows the same lock and recovery
   rules as any other interruption.
-- The two installations need an available connection service or equivalent connectivity
-  facility and network access. Its selection, operation, trust boundaries, data deletion,
-  message limits, and threat controls must be resolved in planning; the repository
-  currently contains no application or deployed connection service.
+- Both installations need a reachable direct network path and free public address discovery.
+  No application server is operated. Restrictive networks may fail explicitly. Reconnection
+  requiring new connection descriptions needs manual exchange; discovery does not deliver
+  those descriptions. No automatic infrastructure fallback is permitted.
 - Public rooms, more than two participants, drawing while alone, offline editing,
   drawing history, export, undo, canvas resizing, shared overlay placement, text or voice
   chat, and therapeutic advice are outside this feature's scope.
 - Planning must document the network flow, extension execution contexts, cancellation,
   bounded retries, and failure checks required by the project constitution. This
-  specification chooses user-visible behavior without prescribing a transport or stack.
+  specification preserves user-visible behavior while the plan records the selected
+  direct browser networking and framework-free rendering technologies.

@@ -1,210 +1,155 @@
-# Research: Shared Pixel Canvas
+# Research: Direct, Serverless Shared Pixel Canvas
 
 **Date**: 2026-11-28
-**Status**: Complete; decisions below resolve the technical context.
+**Status**: Complete; replaces the prior server-based connection design.
 
-## 1. WebRTC, Cloudflare STUN, and connectivity limits
+## 1. Zero application infrastructure cost
 
-**Decision**: Use browser-native `RTCPeerConnection` and one ordered, reliable
-`RTCDataChannel`, configured with `stun:stun.cloudflare.com:3478`. Do not configure
-TURN, an SFU, or a drawing relay in v1.
+**Decision**: Ship one browser extension. Use native WebRTC data channels and
+`stun:stun.cloudflare.com:3478`; no application backend, signaling service, WebSockets,
+TURN, SFU, relay, database service, accounts, API keys, or billable application hosting.
+Use TypeScript 6.0.x, Canvas 2D, native DOM controls and CSS; no React or UI framework.
+Node.js 26.x LTS is development/test tooling only, not an application runtime dependency.
 
-**Rationale**: These are the user's selected technologies. Cloudflare documents UDP
-port 3478 and calls its STUN service free and unlimited as of this research date.
-STUN discovers reachable addresses; it does not exchange invitations or relay drawing.
-Some NAT/firewall combinations cannot establish a direct connection. Fail visibly
-within 30 seconds instead of claiming universal connectivity or adding a paid fallback.
+**Rationale**: This directly implements the revised user instruction. Cloudflare documents
+its STUN endpoint as free and unlimited at this research date. That removes application
+infrastructure charges, not the user's ordinary internet/device costs or the need for
+an existing channel through which people exchange connection messages.
 
-**Alternatives considered**: TURN improves reachability but is outside the requested
-STUN-only design. Manual offer/answer copying removes a server but undermines private
-single-use invitations and automatic recovery. Neither is selected.
+**Alternatives considered**: The earlier WSS/backend design is removed. TURN and managed
+free-tier signaling are excluded, even if a provider initially offers free usage.
 
-**Sources**: [Cloudflare addresses](https://developers.cloudflare.com/realtime/turn/),
-[Cloudflare FAQ](https://developers.cloudflare.com/realtime/turn/faq/),
-[ICE](https://www.rfc-editor.org/rfc/rfc8445.html),
-[STUN](https://www.rfc-editor.org/rfc/rfc8489.html).
+**Sources**: [Cloudflare endpoint](https://developers.cloudflare.com/realtime/turn/),
+[Cloudflare free STUN](https://developers.cloudflare.com/realtime/turn/faq/).
 
-## 2. Explicit user-directed exception to the transport rule
+## 2. Manual non-trickle signaling
 
-**Decision**: Treat the user's explicit selection of free Cloudflare STUN as a narrow
-superseding directive for STUN/ICE address-discovery and connectivity-check metadata.
-Record the exception in the plan's constitution check and complexity table; do not
-silently describe UDP discovery as encrypted or weaken application-data protection.
-The constitution source is unchanged by this planning command.
+**Decision**: Generate a complete offer in the inviter's popup; the recipient imports it
+and returns a complete answer; the inviter explicitly imports that answer. Both use an
+existing private authenticated channel outside FluffyVas. Wait for ICE gathering to finish
+and export the updated `localDescription`, not the preliminary `createOffer` result.
+Exchange bounded versioned text bundles, never a URL or a short server-resolved room code.
 
-**Rationale**: The existing rule says “External connections MUST use encrypted transport
-with certificate validation.” Ordinary STUN/UDP does not satisfy that sentence literally.
-The later user instruction takes precedence for this specific use. HTTPS/WSS signaling
-and DTLS-protected canvas traffic remain mandatory. No credentials, pixels, or support
-content are placed in STUN requests. Disclose address metadata to the user before pairing.
+**Rationale**: STUN discovers addresses; it does not find the partner or carry offer/answer
+messages. Manual exchange supplies signaling without hosting. Both browsers must remain
+open during initial pairing; if the pending peer connection is destroyed, generate fresh
+codes rather than pretending its old SDP is still usable.
 
-**Alternatives considered**: Pretending all traffic is encrypted is incorrect. Silently
-substituting a different discovery provider or transport would ignore the user's choice.
+**Alternatives considered**: Automatic discovery requires another rendezvous mechanism.
+WebSockets, hosted mailboxes, public paste services and hidden HTTP polling violate scope.
 
-## 3. Signaling and authorization service
+**Sources**: [Official signaling guide](https://webrtc.org/getting-started/peer-connections),
+[W3C ICE gathering](https://www.w3.org/TR/webrtc/#dom-peerconnection-ice-gathering-state).
 
-**Decision**: Build a small single-process Node.js 26.x LTS service using `node:https`,
-`ws`, and `node:sqlite`. Serve an authenticated WSS protocol for invitations, two-slot
-admission, SDP and ICE exchange, revocation, and short authorization leases. Persist only
-TTL-limited membership, capability digests, expiry, and idempotency metadata in SQLite;
-keep SDP/candidate queues in memory. Never send pixels or canvas snapshots to this service.
+## 3. Authentication, admission and replay protection
 
-**Rationale**: WebRTC requires a separate signaling mechanism. A single process with
-transactional admission prevents a third participant and preserves membership across
-service restarts. A renewable service lease is necessary even after RTC connects:
-otherwise revoked sessions could keep drawing while signaling is unavailable.
+**Decision**: Initially trust the private authenticated channel used for the complete
+offer and answer. Pin their SHA-256 DTLS fingerprints, bind the answer to the exact offer
+hash, challenge, invitation/session IDs and role, and admit only the one answer the owner
+selects. Confirm the bound identities over DTLS before sharing pixels. Offer a full
+fingerprint view in the trusted popup for independent comparison when desired.
 
-**Alternatives considered**: A hosted vendor adds deployment coupling; manual signaling
-cannot enforce the invitation lifecycle; a server-side canvas would contradict the
-chosen peer data path. A distributed backend is unnecessary for the initial scope.
+**Rationale**: DTLS protects the connection to the supplied fingerprint, not the intended
+human if an attacker replaces both bundles. An invitation-secret MAC would prove only
+possession of that invitation. Do not add a custom identity protocol or claim protection
+against a compromised private exchange. Consumed/cancelled/expired status is enforced by
+the inviter locally; another installation cannot query a nonexistent global registry.
+A copied code never transfers the private certificate key.
 
-**Sources**: [WebRTC signaling](https://webrtc.org/getting-started/peer-connections),
-[Node release schedule](https://github.com/nodejs/Release),
-[Node SQLite](https://nodejs.org/api/sqlite.html),
-[ws](https://github.com/websockets/ws/blob/master/README.md).
+**Alternatives considered**: Treating a matching public session ID or open channel as
+authentication is unsafe. Automatic first-answer selection could admit the wrong person.
 
-## 4. Trust and peer authentication
+**Source**: [WebRTC authentication and out-of-band verification](https://www.rfc-editor.org/rfc/rfc8827.html#section-9.1).
 
-**Decision**: Trust the configured signaling operator for admission and authentic
-SDP/DTLS fingerprint distribution. Bind participant slots, fingerprints, session ID,
-and connection generation; confirm them in the data-channel handshake. Use random
-256-bit capabilities, TLS, and constant-time digest verification. Keep invitation entry
-and credential display exclusively in the extension popup.
+## 4. Stable peer identity for manual recovery
 
-**Rationale**: DTLS protects data-channel transport, but does not independently prove
-that signaling selected the intended person. The invitation is a bearer credential:
-whoever receives it first can claim the guest slot. Users must share it privately.
-The service sees address/negotiation metadata; the direct peer learns connection addresses.
-Do not claim protection against a compromised signaling operator or an authorized partner
-copying a drawing. No audio/video capture or media permission is needed.
+**Decision**: Generate one per-session `RTCCertificate`, persist it by structured clone
+in extension-origin IndexedDB, and supply it in `RTCConfiguration.certificates` for every
+replacement connection in that session. Keep the peer's original pinned fingerprint.
+A manual resume offer/answer may change ICE credentials and candidates, but not the
+session identity, participant roles or certificate fingerprints. Do not serialize the
+certificate through JSON Chrome storage or export its key in a pairing code.
 
-**Alternatives considered**: Independent fingerprint verification could remove operator
-trust but adds a separate user ceremony. Custom encryption is unnecessary for this scope.
+**Rationale**: The WebRTC specification explicitly supports certificate serialization
+and persistent storage. Browser tests must prove certificate round-trip and fingerprint
+reuse in supported Chrome. If the certificate or matching recovery record is missing,
+expired, unreadable or inconsistent, remain locked and require fresh pairing; never
+silently accept a changed fingerprint. No application-designed HMAC/key-rotation protocol
+is necessary. Certificate existence alone does not authorize an expired session.
 
-**Sources**: [WebRTC security](https://www.rfc-editor.org/rfc/rfc8827.html#section-9.1),
-[data-channel transport](https://www.rfc-editor.org/rfc/rfc8831.html).
+**Alternatives considered**: A fresh unpinned certificate weakens recovery authentication.
+A shared recovery secret plus fingerprint rotation adds protocol surface without need.
 
-## 5. Extension lifetime and storage ownership
+**Sources**: [RTCCertificate persistence](https://www.w3.org/TR/webrtc/#rtccertificate-interface),
+[certificate configuration](https://www.w3.org/TR/webrtc/#dom-rtcconfiguration-certificates).
 
-**Decision**: Use Manifest V3. The service worker owns privileged routing, permissions,
-storage, and active-view leases; one offscreen document with reason `WEB_RTC` owns the
-peer connection and signaling socket. Offscreen persistence goes through runtime messages.
-Set local storage access to `TRUSTED_CONTEXTS` before storing session data. Store only
-TTL-limited recovery records in local storage; use session storage for disposable leases.
+## 5. Recovery, deadlines and leaving
 
-**Rationale**: Service-worker inactivity can terminate a worker; it must not own RTC.
-Offscreen documents support DOM/WebRTC but only the runtime extension API. Session
-storage alone does not survive a browser restart, so it cannot implement restart recovery.
-Browser termination still requires a locked restart and fresh authorization/synchronization.
+**Decision**: Existing candidate paths may recover automatically for up to 30 seconds.
+A new connection/ICE negotiation requires another complete manual offer/answer exchange,
+with an increasing owner generation and fresh challenges. Keep drawing locked until
+pinned identity, live peer proof, and matching committed state are restored. Retain
+recovery material for at most ten minutes after last mutually confirmed contact.
 
-**Alternatives considered**: Content-tab ownership breaks tab continuity; keeping the
-service worker artificially alive is fragile; permanent local drawing history violates scope.
+Human handoff is a separate waiting state. Gathering and active negotiation have bounded
+work; native ICE failure can invalidate a code before its ten-minute maximum lifetime.
+Never keep displaying a failed code as usable. The pairing contract defines exact timers.
+
+Leave deletes local session content and certificates immediately and sends a best-effort
+DTLS Leave message. An unreachable peer locks within five seconds of proof expiry and
+purges on its local recovery deadline or next activation; no remote deletion acknowledgment
+is invented. Normal operating-system clocks are assumed for expiry across restart; live
+checks are monotonic, and detected clock rollback fails closed. No claim of resistance to
+an attacker controlling the operating system's clock or storage is made.
+
+**Alternatives considered**: `restartIce()` cannot convey new descriptions by itself.
+There is no central lease, revocation list, trusted time service, quota or presence server.
+
+**Source**: [W3C ICE restart](https://www.w3.org/TR/webrtc/#dom-rtcpeerconnection-restartice).
+
+## 6. Unchanged extension architecture and pixel consistency
+
+**Decision**: Retain the Manifest V3 service worker for privileged routing, the singleton
+`WEB_RTC` offscreen owner, the authorized extension-origin canvas iframe, optional site
+grants, top-layer edge dragging, local placement, and one active-view lease. Keep the
+fixed inviter sequencer and bounded prepare/commit/ack protocol, including preservation
+of a durable commit after final-ack loss. Remove all service leases and server dependencies.
+
+Use one origin-private IndexedDB database for transactional certificate, membership,
+snapshot and retention updates. This renews identity lifetime with the active session and
+avoids cross-store partial commits. The worker brokers Chrome preference storage and
+coordinates deletion; offscreen owns native session persistence. Retain only bounded
+non-secret replay IDs after Leave/cancellation, at most 600 seconds, with no content/key.
+No certificate object is passed through runtime JSON.
+
+**Rationale**: These choices address tab continuity, page isolation and confirmed-work
+recovery independently of how initial signaling is delivered. Canvas and application
+packets remain DTLS-encrypted; Cloudflare sees discovery metadata, not pixels. Both peers
+learn connection addresses and users' chosen external channel sees the exported bundles.
 
 **Sources**: [Offscreen](https://developer.chrome.com/docs/extensions/reference/api/offscreen),
-[worker lifecycle](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle),
-[storage](https://developer.chrome.com/docs/extensions/reference/api/storage).
-
-## 6. Canvas rendering, page isolation, and movement
-
-**Decision**: Render with a 2D HTML canvas in a bundled extension-origin iframe. Use a
-64-by-64 backing grid and a 256-by-256 CSS drawing area with nearest-neighbor scaling.
-A small isolated content script mounts a non-modal manual-popover shell in the top layer,
-positions it relative to the viewport, and owns only edge dragging and placement.
-Palette, pixels, and session controls stay in the extension-origin frame.
-
-A per-mount random one-time capability travels from the isolated shell directly to its
-exact child Window using an exact extension target origin. The child redeems it over
-runtime; the worker verifies the capability's registered frame-0 document binding and
-the actual child sender tab/frame/document before granting a single active-view lease.
-MessageSender does not supply parent ancestry; the targeted capability delivery proves
-that binding without an additional frame-tree permission. No canvas content is
-released merely because a frame has an extension URL. This handshake is a design inference
-that requires hostile-page integration tests.
-
-**Rationale**: Shared page DOM and Shadow DOM alone do not keep pixels private. A page
-may embed another exposed extension frame, so origin alone is not sufficient admission.
-A page can still hide, remove, or imitate the outer overlay; the trusted popup provides
-an independent status and Leave control. Top-layer placement avoids transformed-ancestor
-fixed-position behavior; browser tests must verify this working-draft-dependent detail.
-
-**Alternatives considered**: A page-owned canvas exposes data through shared DOM;
-Shadow DOM provides styling isolation, not an origin boundary; a browser popup alone
-does not meet the embedded movable-canvas requirement.
-
-**Sources**: [Content scripts](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts),
+[storage](https://developer.chrome.com/docs/extensions/reference/api/storage),
 [messaging security](https://developer.chrome.com/docs/extensions/develop/concepts/messaging#security-considerations),
-[web messaging](https://html.spec.whatwg.org/multipage/web-messaging.html#security),
-[top layer](https://www.w3.org/TR/css-position-4/#top-layer-styling),
-[transformed ancestors](https://www.w3.org/TR/css-transforms-1/#transform-rendering).
+[WebRTC data channels](https://www.rfc-editor.org/rfc/rfc8831.html).
 
-## 7. Permission model and tab following
+## 7. Constitution and validation
 
-**Decision**: Request `offscreen`, `storage`, and `scripting`; request HTTP/HTTPS site
-access as optional host permissions after explaining automatic tab following. Register
-only top-frame content scripts for granted sites. Read activation/focus IDs rather than
-collecting tab URLs or titles. Do not request `tabs`, `history`, camera, microphone,
-`debugger`, or `externally_connectable` access. Restrict network host permission to the
-configured signaling origin. Expose only overlay entry/assets as web-accessible resources.
+**Decision**: Preserve the already documented user-directed exception only for STUN/ICE
+UDP discovery metadata. Protect application data with pinned DTLS; users must deliver
+manual codes through an authenticated private channel. Server authorization requirements
+are inapplicable because there is no application server; each peer enforces its own
+session admission and lifetime. Do not change the constitution text in this planning pass.
 
-**Rationale**: `activeTab` alone cannot follow arbitrary new origins. A user can decline
-broad site access and use the overlay only on explicitly granted sites. Unsupported pages
-use trusted popup controls. V1 uses the canonical runtime resource origin without dynamic
-aliases so mount/sender validation has one origin. Dynamic URLs may reduce fingerprinting
-later but do not replace authorization. Browser tests verify the canonical origin boundary.
+**Rationale**: No discovery traffic is mislabeled encrypted and no hidden fallback is
+introduced. Initial private exchange is a documented prerequisite, not a capability of
+STUN. Release checks cover code tampering/replay, certificate persistence, failed direct
+paths, clock rollback, manual resumption, and absence of application HTTP/WebSocket traffic.
+Use Node tests, browser-native RTC tests and Playwright persistent profiles, then two
+physical computers on different networks. Local fixture servers are test tooling only.
 
-**Sources**: [Scripting](https://developer.chrome.com/docs/extensions/reference/api/scripting),
-[activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab),
-[tabs permissions](https://developer.chrome.com/docs/extensions/reference/api/tabs#permissions),
-[resource exposure](https://developer.chrome.com/docs/extensions/reference/manifest/web-accessible-resources).
+**Alternatives considered**: Pretending every network pair is reachable, or that STUN
+supplies signaling/revocation, would contradict both WebRTC behavior and truthful UX.
 
-## 8. Ordering, durability, and recovery
-
-**Decision**: The inviter remains the fixed sequencer; do not elect a replacement while
-alone. Batch up to 128 cell changes. Use one revision in flight and a durable
-prepare/commit/ack exchange, specified in the peer contract. Keep the latest committed
-snapshot, at most one prepared snapshot, and per-actor deduplication watermarks.
-
-**Rationale**: A single order resolves same-pixel conflicts without a CRDT or unbounded
-history. Commit and local delivery knowledge are distinct: a lost final acknowledgment
-must not erase a durable commit. Recovery selects the latest valid committed revision,
-requires matching hashes on both peers, fences the old generation, and only then unlocks.
-Prepared-only work can be discarded with notice. This is an application design decision
-for trusted clients, not a claim of Byzantine consensus or simultaneous atomic confirmation.
-
-**Alternatives considered**: Timestamp last-write-wins relies on clock behavior; CRDTs
-add unnecessary surface for a tiny fixed canvas; rolling back to the last locally seen
-ack loses confirmed work when the final ack was lost.
-
-## 9. Bounds and presence
-
-**Decision**: Use JSON messages with a 16 KiB maximum for peer data, 64 KiB for SDP,
-128-cell batches, 512 pending cells per actor, and explicit transport backpressure.
-Send fresh nonce heartbeats every second. Both RTC proof and service authorization
-expire within five seconds, using monotonic elapsed time while running. Stop automatic
-recovery at 30 seconds; retain recovery state for at most ten minutes.
-
-**Rationale**: An open transport does not prove current readiness. Recheck deadlines
-before every edit and after suspension; do not rely solely on delayed browser timers.
-All snapshot, proposal, rate, and queue limits are defined in the contracts.
-
-**Sources**: [Data channels](https://webrtc.org/getting-started/data-channels/),
-[W3C RTCDataChannel](https://www.w3.org/TR/webrtc/#rtcdatachannel).
-
-## 10. Toolchain and verification
-
-**Decision**: Use TypeScript 6.0.x with strict checks, ES2022 output, npm workspaces,
-esbuild, Node's test runner, and Playwright. Keep UI framework-free. Pin exact dependency
-patch versions in the implementation lockfile. Only `ws` is required as a server runtime
-package; browser networking and rendering use native APIs.
-
-**Rationale**: A small shared typed protocol and explicit state reducer remain reviewable.
-Use Playwright's bundled Chromium with separate persistent profiles for automated extension
-checks, then validate unpacked builds manually in stable Chrome on two real computers and
-different networks. Browser request mocking does not simulate WebRTC UDP failures.
-
-**Alternatives considered**: A large UI framework or WebRTC wrapper adds code without
-solving a current need. A same-machine browser test cannot establish internet reachability.
-
-**Sources**: [TypeScript 6.0](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-6-0.html),
-[esbuild](https://esbuild.github.io/getting-started/),
-[Playwright extensions](https://playwright.dev/docs/chrome-extensions).
+**Sources**: [STUN](https://www.rfc-editor.org/rfc/rfc8489.html),
+[ICE](https://www.rfc-editor.org/rfc/rfc8445.html),
+[Playwright extension testing](https://playwright.dev/docs/chrome-extensions).

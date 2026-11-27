@@ -5,7 +5,7 @@
 The inviter creates one in-band negotiated `RTCDataChannel` named `fluffyvas-canvas-v1`
 with `ordered: true` and default reliable delivery; do not set retransmission/lifetime
 limits. Only accept one expected channel. Canvas traffic uses WebRTC DTLS; no pixels
-or snapshots travel over STUN or signaling. Configure only
+or snapshots travel over STUN or manual pairing codes. Configure only
 `stun:stun.cloudflare.com:3478` as the ICE server in v1.
 
 Frames are UTF-8 JSON, at most 16 KiB after encoding. Every frame has
@@ -15,19 +15,24 @@ cell indices 0–4095, palette values 0–7, and array limits before allocating/
 Only the fixed inviter may sequence revisions. No peer becomes a replacement sequencer.
 
 1. `hello`: role, participantId, peerParticipantId, supported version, advertised peer
-   fingerprints, committed revision/hash, and prepared revision/hash if any. Bind all
-   fields to authenticated signaling and actual peer-connection fingerprint information.
+   fingerprints, committed revision/hash, and prepared revision/hash if any. Bind fields
+   to the selected complete offer/reply transcript and actual native DTLS peer identity.
+   On resume, both fingerprints must equal the original stored pins; reuse the persisted
+   per-session RTCCertificate. No canvas state is released before private-key proof.
 2. `sync.summary` / `sync.snapshot`: reconcile the latest valid committed state as below.
 3. `sync.applied`: revision/hash after durable installation on the receiver.
 4. `ready`: matching revision/hash, generation and a fresh nonce challenge response.
 
-Only unlock after both applied/ready proofs, fresh RTC heartbeat, and current service
-lease. During normal commits, expected lag of the single identified in-flight revision
+Only unlock after pinned peer identity, both applied/ready proofs and a fresh RTC
+heartbeat. No service lease or external admission authority exists. During normal commits,
+expected lag of the single identified in-flight revision
 is allowed without a full re-sync or disabling Connected. Unexplained divergence or
 progress timeout locks. Readiness is not persisted. Re-synchronization or storage failure
 locks immediately.
-Generation numbers fence packets from superseded connections, including browser-restart
-and ICE-restart attempts. Do not send prior-generation pending input on a new channel.
+The owner persists each issued generation before exporting a resume offer. The guest
+commits its accepted-generation watermark only after native DTLS proves the original
+peer identity; a forged pasted number cannot advance it. Generation numbers fence
+packets from superseded connections, including browser-restart and manual ICE negotiation. Do not send prior-generation pending input on a new channel.
 
 ## Proposals, Ordering, and Durable Commit
 
@@ -93,7 +98,11 @@ every second and accept only a matching outstanding nonce. Proof expiry is bound
 five seconds from the challenge's issuance, not from a late response. A nonce cannot be
 replayed to extend readiness. Check monotonic elapsed time before every edit and after
 visibility, process, or machine resumption; expired proof immediately covers/locks the UI.
-Service authorization must independently remain fresh.
+Local session lifetime must remain valid and original peer identity must stay pinned.
+Do not extend lifetime by generating or importing a resume code; only authenticated
+mutual contact after completed synchronization can renew it. Before browser-restart
+resume, validate the persisted certificate, paired record and local-clock assumptions
+from [data-model.md](../data-model.md).
 
 | Resource | Limit / behavior |
 | --- | --- |
@@ -109,6 +118,11 @@ Service authorization must independently remain fresh.
 At a limit, stop the current gesture, show a pending/overload explanation, and never
 pretend rejected cells were delivered. Never grow an unbounded application queue.
 On disconnection, clear unsent transport/gesture buffers; never replay an offline stroke.
-Initial/recovery attempts share the 30-second budget in the plan. An explicit `leave`
-message is best-effort on RTC in addition to authoritative service revocation. Close
-RTC and clear local content on Leave regardless of delivery success.
+Offer/reply preparation and active connection work follow the separate bounded stages
+in the plan; human code handoff is not an automatic networking retry. Existing paths may
+recover within 30 seconds, but a replacement connection requires the manual resume
+exchange in [manual-pairing.md](manual-pairing.md). Never send new SDP via STUN.
+An explicit `leave` is a best-effort authenticated peer message. Close RTC and clear
+local canvas, certificate/session material and pending codes regardless of delivery
+success. There is no remote revocation endpoint. The other peer locks when proof expires
+and deletes at its own deadline or next activation if it could not receive Leave.

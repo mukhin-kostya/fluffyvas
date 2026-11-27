@@ -4,11 +4,11 @@
 
 | Surface | Allowed responsibilities | Never receives |
 | --- | --- | --- |
-| Trusted popup | Consent, invite creation/copy/paste, permission explanation, status, Retry, Leave | Page contents or history |
+| Trusted popup | Consent, complete offer/reply copy/paste, manual resume, fingerprints, status, Leave | Page contents or history |
 | Service worker | Permission, active-view routing, storage broker, mount/command authorization | Unnecessary page URL/title data |
-| Offscreen document | WSS/RTC, ordering, readiness, bounded recovery | DOM/page content |
-| Isolated content shell | Top-layer placement, edge dragging, mount bootstrap | Canvas arrays, invitations, participant capabilities |
-| Extension-origin overlay frame | Canvas/palette, status, movement affordances, Retry/Leave intents | Invitation secrets or session capabilities |
+| Offscreen document | Native RTC, complete descriptions, certificate store, ordering/recovery | DOM/page content |
+| Isolated content shell | Top-layer placement, edge dragging, mount bootstrap | Canvas arrays, complete pairing codes, session certificate |
+| Extension-origin overlay frame | Canvas/palette, status, movement affordances, Retry/Leave intents | Complete pairing codes or session certificate |
 | Host page | Normal page behavior, outer shell visibility | Cross-origin canvas DOM/data or privileged commands |
 
 The host page can hide, remove, or imitate the shell; do not claim control of a hostile
@@ -18,8 +18,8 @@ command handlers, or general host-page message bridge is allowed.
 
 ## Permissions and Resource Contract
 
-Required extension permissions: `offscreen`, `storage`, `scripting`. Grant the configured
-signaling HTTPS origin for the service client. Offer HTTP/HTTPS origins as optional host
+Required extension permissions: `offscreen`, `storage`, `scripting`. No signaling-origin
+host grant is needed. Offer HTTP/HTTPS origins as optional host
 permissions for overlay injection after explaining that tab following works only on granted
 sites. Never request `tabs`, history, camera, microphone, or debugger permissions just for
 this feature. Do not read or transmit tab URL/title fields in session messages.
@@ -27,7 +27,10 @@ this feature. Do not read or transmit tab URL/title fields in session messages.
 Expose only the overlay HTML and its required bundled assets as web-accessible resources;
 popup, offscreen entry, source maps, and credentials are not exposed. Use a script-only
 extension CSP with no remote execution, script sources restricted to self, and network
-connections restricted to the configured service. The embeddable overlay must not use
+application fetch/WebSocket connections disabled (`connect-src 'none'`, with browser tests
+confirming native WebRTC remains functional). CSP is not claimed to enforce the STUN
+allowlist: code/configuration must fix that endpoint and reject ICE-server input.
+The embeddable overlay must not use
 `frame-ancestors self/none`, which would block the required page embedding. In v1 use the
 canonical `runtime.getURL` resource origin, without dynamic aliases, to keep sender/origin
 validation explicit. Dynamic URLs are a future fingerprinting mitigation, not authorization.
@@ -67,20 +70,29 @@ revocation notification is delayed, and requests fresh state before reactivation
 All runtime messages have `{v: 1, type, requestId, payload}` with exact-field validation.
 Worker authorization derives context from Chrome's sender, not caller-supplied IDs.
 Offscreen and popup URLs are exact local entries; overlay frames additionally need the
-active-view lease. Limit control messages to 4 KiB and snapshot views to 16 KiB.
+active-view lease. Limit ordinary control messages to 4 KiB and snapshot views to 16 KiB.
+Only exact popup/offscreen endpoints may exchange a bounded 96 KiB encoded manual code
+(or decoded data bounded by the pairing contract); ordinary page/shell messages cannot.
+Certificates and sensitive session state use one native IndexedDB transactional store;
+certificate objects are never runtime JSON payloads. The worker may coordinate expiry
+purge but never exposes generic database operations to a page or unbound frame.
 
 | Message | Authorized sender → owner | Effect |
 | --- | --- | --- |
-| `pair.create`, `pair.join`, `pair.cancel` | Popup → coordinator through worker | Pairing only after consent; secrets never go to shell/overlay. |
+| `pair.create`, `pair.acceptOffer`, `pair.acceptReply`, `pair.cancel` | Popup → coordinator through worker | Complete descriptions only after consent; never forward codes to shell/overlay. |
+| `pair.resumeOffer`, `pair.resumeReply` | Popup → coordinator through worker | Reuse unexpired paired identity, pinned certificates and fresh generation; never silently create a different peer. |
 | `view.register`, `view.mount` | Registered shell / child → worker | Complete the gated mount; no pixels before authorization. |
 | `view.renew`, `view.detach` | Bound child → worker | Renew only current active lease or revoke it. |
 | `draw.propose` | Bound active child → coordinator | Validate generation, lease, readiness, actor counter, batch and rate bounds. |
 | `preferences.set` | Bound active child or registered shell → worker | Position or selected palette index only; no peer update. |
-| `session.retry`, `session.leave` | Popup or bound active child → coordinator | Cancel prior attempt before Retry; Leave purges local state immediately. |
-| `storage.read`, `storage.commit`, `storage.purge` | Exact offscreen owner → worker | Restricted session-record operations; never arbitrary keys supplied by page contexts. |
+| `session.retry`, `session.leave` | Popup or bound active child → coordinator | Retry existing viable path or open trusted manual-resume controls; Leave purges local state immediately. |
+| `preferences.read`, `preferences.commit` | Exact offscreen owner or authorized UI → worker | Typed preference operations only; no arbitrary keys or session/identity reads. |
 | `view.state` | Worker/coordinator → bound child or popup | Sanitized status and active-view canvas; popup receives no secrets except pairing results it requested. |
 
-Do not let a content shell submit drawing, pairing, arbitrary storage, or network requests.
+Do not let a content shell submit drawing, pairing, identity reads, arbitrary storage,
+or network requests. Complete codes may only be pasted in the popup. Copy is a separate
+user gesture after asynchronous gathering, with selectable-text fallback; never poll or
+read the clipboard automatically or add clipboard privileges for background access.
 Sanitize error codes before display. UI controls use text content rather than inserting HTML.
 
 ## Drawing, Placement, and Accessibility
@@ -110,19 +122,23 @@ Sanitize error codes before display. UI controls use text content rather than in
 | State | Drawing/palette | Required explanation/action |
 | --- | --- | --- |
 | Not connected | Covered / disabled | Connect with a partner; open trusted pairing controls. |
-| Waiting for partner | Covered / disabled | Invitation waiting, expiry, Cancel. |
+| Waiting for partner / reply | Covered / disabled | Copy offer or reply, send privately, paste the matching reply, remaining maximum lifetime, Cancel. |
+| Preparing offer / reply | Covered / disabled | Gathering complete connection information, at most 30 seconds; no partial code as ready. |
 | Connecting | Covered / disabled | Attempt in progress, Cancel/Leave; no readiness claim. |
 | Synchronizing | Covered / disabled | Restoring the shared drawing; no empty-canvas substitute. |
-| Connected | Enabled only with fresh leases/proof | Partner connected; pending work separately labeled. |
-| Reconnecting | Covered / disabled | Connection lost, restoring; no offline queue. |
+| Connected | Enabled only with fresh peer proof and active-view lease | Partner connected; pending work separately labeled. |
+| Reconnecting | Covered / disabled | Trying the existing path; if new negotiation is needed, open manual recovery-code exchange. |
 | Error | Covered / disabled | Safe known cause or acknowledged uncertainty; Retry/Leave or fresh pairing. |
 
 Unsupported pages display no overlay; popup explains the restriction and actual session
 state. STUN-only negotiation failure explains that the current networks could not establish
 a direct connection, suggests retrying or another network, and never silently falls back
 to TURN or a drawing relay. Before pairing, disclose direct address sharing, signaling/STUN
-metadata, private-invitation handling, and ten-minute recovery retention.
+metadata, trusted private exchange, external-copy retention, and ten-minute local recovery
+retention. STUN does not carry invitations or identify the partner.
 
-On offline Leave, report “Disconnected here; remote cleanup pending until contact or expiry”
-until a reachable revocation confirms cleanup or the recovery deadline passes. Do not report
-that an unreachable device or service has already deleted its data.
+On offline Leave, report “Disconnected here; your partner may retain recovery data until
+their timeout.” Do not report remote deletion without a received acknowledgment or invent
+a server-side cleanup query. Tell users that copied codes in external conversations or
+clipboards cannot be erased by the extension. A lost session certificate or changed peer
+fingerprint requires fresh pairing; do not silently weaken authentication to make Retry work.

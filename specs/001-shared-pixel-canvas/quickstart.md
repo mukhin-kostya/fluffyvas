@@ -1,145 +1,139 @@
-# Quickstart and Validation Guide
+# Quickstart and Validation: No Hosted Application Infrastructure
 
-## Current Status
+## Current Status and Prerequisites
 
-This repository currently contains planning artifacts, not an implemented extension or
-service. The commands below define the implementation's required build/run contract;
-they are not claimed to run yet. `$speckit-tasks` and implementation must provide the
-workspace, scripts, fixtures, and tests before following this guide. Planning validation
-checks document consistency only, not feature correctness.
+This repository contains a specification and design, not an implemented extension.
+The build/test commands below are the implementation's required interface and are not
+claimed to run yet. `$speckit-tasks` and implementation must supply them first.
 
-## Prerequisites
+You need Node.js 26.x LTS/npm for development, desktop Chrome for manual validation,
+and two computers with a potentially reachable direct network path. Users need an
+existing private authenticated conversation to exchange complete offer/reply messages.
+No cloud account, application server, certificate for a hosted endpoint, billing account,
+TURN allocation, WebSocket service or signaling deployment is required.
 
-- Node.js 26.x LTS and npm; desktop stable Chrome for manual validation.
-- Two computers or two isolated persistent Chromium profiles for local checks; two real
-  network paths for internet validation. Use Playwright's bundled Chromium for automated
-  extension loading; manually load unpacked builds in Chrome for release checks.
-- Certificate-valid HTTPS/WSS signaling reachable by both installations. For local runs,
-  provide locally trusted certificate/key files; install trust on each test machine.
-  Never disable certificate validation or use a credential-bearing URL.
-- Access to Cloudflare STUN UDP port 3478 and direct peer connectivity. A network that
-  blocks direct RTC may correctly fail; TURN is intentionally not configured.
+Cloudflare STUN UDP port 3478 and direct peer traffic must be reachable. Restrictive
+NAT/firewall paths may correctly fail; do not introduce a relay to make the test pass.
+Use synthetic drawings/codes in tests and never commit identities, browser profiles or SDP.
 
-See [data model](data-model.md), [signaling contract](contracts/signaling.md),
-[peer protocol](contracts/peer-protocol.md), and [extension UI](contracts/extension-ui.md)
-for payloads, lifetimes, and validation details.
+Contracts: [manual pairing](contracts/manual-pairing.md),
+[peer data/recovery](contracts/peer-protocol.md),
+[extension/UI](contracts/extension-ui.md), [data model](data-model.md).
 
-## Build and Start (after implementation)
+## Build and Test (after implementation)
 
-Run from the repository root:
+Run from repository root:
 
 ```sh
 npm ci
 npm run typecheck
 npm run build
 npm run test:unit
-npm run test:contract
 npx playwright install chromium
+npm run test:contract
 npm run test:e2e
 ```
 
-The implementation must define these scripts with the following results:
-
-| Script | Required behavior |
+| Script | Required outcome |
 | --- | --- |
-| `build` | Emit bundled `dist/extension` and `dist/signaling`; no remote JS or production localhost endpoints. |
-| `typecheck` | Strict checks for extension, service and shared protocol. |
-| `test:unit` | Pure state/grid/ordering/validation/deadline tests, including durable-commit ack loss. |
-| `test:contract` | Real WSS admission, bounds, idempotency, revocation, leases, TTL and restart checks. |
-| `test:e2e` | Separate persistent profiles, real extension contexts, fixtures, hostile page and tab/gesture checks. |
-| `dev:signaling` | Start the configured TLS endpoint on port 8443 with TTL SQLite storage. |
-| `dev:fixtures` | Serve the HTTPS page fixtures on port 4173 for movement/tab/security checks. |
+| `build` | One locally bundled `dist/extension`, no backend output, remote scripts, React or runtime signaling dependencies. |
+| `typecheck` | Strict TypeScript checks across extension, shared internal protocol and tests. |
+| `test:unit` | Grid/state/expiry/validation and bounded durable-commit tests with fault adapters. |
+| `test:contract` | Two native RTC peers exercising complete descriptions, replay/admission, pinned identity, IndexedDB persistence and recovery. |
+| `test:e2e` | Separate persistent Chromium profiles, real extension contexts, canvas/tab/gesture and hostile-page fixtures. |
 
-For development, set `FLUFFYVAS_SIGNALING_URL=wss://localhost:8443/v1/signal`
-when building, and provide `FLUFFYVAS_TLS_CERT`, `FLUFFYVAS_TLS_KEY`, and
-`FLUFFYVAS_SESSION_DB` as local absolute paths to the signaling process. Then run:
+Use Playwright's bundled Chromium for automated extension loading, then load the unpacked
+`dist/extension` manually through each stable Chrome extensions page for release validation.
+Any temporary page fixture server or Playwright control transport is development tooling
+only; the installed extension must work without it. No `dev:signaling`, service database,
+TLS secret, application endpoint configuration or server-start step exists.
 
-```sh
-npm run dev:signaling
-```
+## Two-Computer Pairing Walkthrough
 
-In another terminal start `npm run dev:fixtures`. Local certificates, database files,
-logs, build output and browser profiles must be ignored by Git. The implementation must
-validate configuration and refuse a production build using ws/http or localhost service
-URLs. For two computers, rebuild against the same reachable, trusted WSS origin and
-include that exact host permission. Localhost on one computer is not the other computer.
+1. Open both extensions' trusted popups. Confirm no editable canvas exists while alone.
+2. On A, select Create connection message. Within 30 seconds receive either a complete
+   copyable offer or a specific failure. Click Copy only after it is ready.
+3. Send the complete offer through your existing private authenticated conversation.
+   It contains address/ICE metadata; never post it publicly or convert it into a URL.
+4. On B, paste the offer and accept the sharing/retention disclosure. Generate the complete
+   reply; B stays locked with “Waiting for your partner to import the reply.”
+5. Send B's reply privately back to A. On A, explicitly paste the matching reply. A must
+   reject wrong-offer, expired, changed-identity or already-selected replies.
+6. Within the active connection budget, both authenticate pinned peers, synchronize,
+   show Connected and unlock the same blank canvas. Neither STUN success nor an exported
+   code is itself sufficient to enable drawing.
+7. If a pending native connection fails during human handoff, verify that its code is
+   invalidated and the popup offers fresh pairing instead of an endless loading indicator.
 
-In each browser's extensions page, enable developer mode and load `dist/extension`.
-Open the popup, review consent and connection metadata, grant desired test-site access,
-and visit `https://localhost:4173` on local profiles or a reachable equivalent fixture host.
+The ten-minute invitation lifetime is a maximum, not a guarantee that SDP remains usable.
+Waiting for a person is separate from offer/reply gathering and actual connection work.
+Do not require an extra “Reply sent” button or claim that native ICE timers can be paused.
 
-## Acceptance Walkthrough
+## Acceptance Validation
 
-1. **Pairing / SC-001, SC-002, SC-009**: With one installation, verify the canvas stays
-   covered and non-editable. Create/copy a private invite in the trusted popup; accept
-   it on the second computer. Both must progress through connecting/synchronizing to
-   Connected before showing editable pixels. Reject self-pairing, a third installation,
-   a consumed/cancelled invite, and an invite older than ten minutes.
-2. **Drawing / SC-003, SC-004**: Select each color; click and draw diagonal/fast strokes.
-   Verify all traversed cells, local-only color selection, and pending vs confirmed marks.
-   Draw simultaneously on separate and identical cells; compare final grid hashes.
-   Use the spec's 100 ms maximum RTT, no-loss, 100 changed-pixels/second/participant
-   workload for latency measurements, not an unspecified internet connection.
-3. **Tab following / SC-005**: Exercise 30 tab switches/reloads/navigation events, rapid
-   focus changes and multiple windows. Confirm one active local view, consistent pixels,
-   no extra pairing, and renewed proof before editing. On browser-owned pages, popup
-   status and Leave remain available and no overlay is injected.
-4. **Placement / SC-006**: Drag each edge; release outside the overlay; scroll both axes;
-   zoom and resize; test transformed body/root fixtures and competing page popovers.
-   Confirm no accidental paint, click-through or text selection; at most one displayed
-   pixel of position drift while scrolling; compact controls remain reachable.
-5. **Loss and recovery / SC-002, SC-007, SC-008**: Disconnect the physical network or
-   inject RTC adapter loss, including during commit. Canvas locks within five seconds
-   from the last valid proof and no offline stroke is queued. Restore within ten minutes;
-   both replicas recover matching confirmed work before unlocking, with discarded pending
-   work disclosed. A failed attempt offers Retry/Leave within 30 seconds.
-6. **Revocation and service restart / SC-007, SC-010**: Stop WSS while RTC remains alive;
-   lease expiry must lock drawing. Restart with the same SQLite volume; reauthorize both
-   slots, create a new generation, and synchronize before editing. Revoke a participant
-   and verify it cannot reconnect. Test normal Leave, offline Leave and ten-minute expiry;
-   inspect local/service storage at the applicable deletion deadline and before hydration.
-7. **Hostile input / SC-009**: Exercise malformed/oversized frames, invalid cells/colors,
-   stale generations, duplicate counters, forged senders, and candidate/admission floods.
-   A hostile page must not redeem an unrelated frame mount, observe canvas arrays,
-   retrieve credentials, invoke storage/network operations, or submit drawing intents.
-   Test extra page-created copies of the web-accessible frame and expired view leases.
-8. **Privacy / SC-009, SC-010**: Inspect signaling payloads, storage and diagnostics with
-   synthetic data only. No pixels/snapshots on signaling, no page URLs/content/history,
-   no raw credentials/SDP in logs. Check session-table deletion, bounded journals and
-   exclusion from backups; inspect extensions again after expired browser restart.
-9. **Accessibility / SC-011, SC-012**: Complete non-drawing controls using keyboard and
-   accessible names, visible focus and text status; verify palette selection without
-   relying only on color. In usability checks, record the ten participants' independent
-   ability to identify readiness and next actions.
-10. **Internet/STUN-only boundary**: On two real computers on different reachable networks,
-    confirm a direct candidate pair and bidirectional pixels. Repeat on an intentionally
-    restrictive path: bounded failure with actionable text is the required result when
-    no direct candidate succeeds. Never treat lack of TURN as a universal-connectivity pass.
+| Coverage | Actions and expected result |
+| --- | --- |
+| SC-001, SC-002 | Ten first-time pairs perform both handoffs with in-extension guidance. No partner, incomplete exchange, synchronization, expired proof or ended session must admit drawing. |
+| SC-003, SC-004 | Exercise each color, continuous/fast/diagonal strokes and simultaneous same/different cells. Under at most 100 ms RTT, no induced loss and 100 cells/second/participant, measure p95 500 ms and all accepted changes within two seconds; final grids converge. |
+| SC-005 | Switch/reload/navigate 30 supported tabs, including multiple windows. Preserve session, drawing and local preferences with one current view; unsupported pages use popup controls. |
+| SC-006 | Drag all four edges, release outside, scroll both axes, zoom, resize and test transformed-root fixtures. No painting from dragging/color selection, at most one displayed pixel drift while scrolling, compact controls remain reachable. |
+| SC-007 | Interrupt the path or stop peer responses. Lock within five seconds of the last valid challenge proof. Automated stages finish or offer next action within 30 seconds; human waiting is explicitly separate. |
+| SC-008 | Across 20 interruptions, test unchanged-path automatic recovery and manual resume with new candidates; retain confirmed work and original peer identity before unlocking. |
+| SC-009 | Reject extra answers, self-pairing, wrong offer hashes/challenges, stale generations, malformed/oversized input, changed fingerprints and unauthenticated page-created frames without content leakage. |
+| SC-010 | Leave/expire/restart and inspect local JSON plus IndexedDB. Clear at documented deadlines and before hydration; no old code recreates ended membership. Inspect production bundle/runtime for absence of application backend/WebSocket/HTTP signaling/relay traffic and React runtime. |
+| SC-011, SC-012 | Ten usability participants identify connected/waiting/recovery states and next actions. Keyboard-accessible named non-drawing controls, visible focus and text status do not rely on color alone. |
 
-## Mandatory Fault-Injection Cases
+## Manual Resume and Lifecycle Checks
 
-- Drop the final `commit_ack` after both persisted COMMIT: recovery preserves that revision.
-- Cut transport after only PREPARE: never claim delivery; preserve any later discovered
-  COMMIT, otherwise discard prepared-only work with notice.
-- Terminate the worker while the offscreen document is live; restore broker bindings
-  without duplicating the peer or admitting a stale view.
-- Terminate offscreen/browser after a durable write; restore only within unexpired
-  membership and with both participants, fresh leases and identical snapshots.
-- Suspend timers longer than five seconds, then attempt an edit before a delayed timer
-  callback: readiness must be rechecked and the edit denied.
-- Roll the wall clock backward or replay old leases/pongs: no extension of authorization.
-- Fill the bounded buffer or fail a storage write: lock/pause explicitly, do not claim
-  confirmation, grow unbounded queues, or duplicate a stroke after retry.
+- Keep both original sessions and certificates intact. Disconnect long enough that new
+  negotiation is required, then use A's Create recovery offer, B's recovery reply and A's
+  reply import. Stay within the remaining ten-minute window. Verify unchanged peer
+  fingerprints, increasing owner generation, matching restored snapshots and no solo drawing.
+- Persist each `RTCCertificate` in origin-private IndexedDB, read it back, create a new peer
+  connection with it and verify identical fingerprint/private-key usability. Repeat after
+  browser restart. If unsupported/missing/expired, fail closed with explicit fresh pairing;
+  never silently accept a new identity. This is a release-blocking browser capability check.
+- Attempt resume with a forged high generation but no peer private key: do not advance
+  the guest's persistent generation watermark or release canvas content.
+- Keep a healthy session active beyond ten minutes; atomically renewed retention must
+  preserve its certificate. In a separate session ended before its initial offer expires,
+  reimport that offer: the non-secret replay marker must reject it. Verify marker expiry/capacity.
+- Cancel or select an invitation on A, then produce a second reply elsewhere. A must reject
+  it; the remote installation must not claim it queried a global registry.
+- Leave while reachable and verify immediate local cleanup plus peer cleanup within five
+  seconds of notification. Leave while unreachable: local data/certificate vanish, partner
+  locks on proof expiry and purges on its own deadline. No remote-deletion claim is shown.
+- Check copies in the external conversation/clipboard are disclosed as outside app deletion
+  control; extension logs, telemetry and app-managed backups contain no code or session data.
 
-Browser HTTP request mocking does not control WebRTC UDP. Use deterministic adapter
-faults for exact protocol cuts and real OS/router/network controls for direct-path tests.
-Use a fake clock only for deterministic TTL tests; repeat at least one real 600-second
-expiry test and one two-computer recovery before release.
+## Mandatory Failure and Security Cases
 
-## Evidence to Record
+- Drop `commit_ack` after both persisted COMMIT: recovery preserves the revision. Cut after
+  PREPARE only: retain any discovered COMMIT, otherwise discard prepared-only work with notice.
+- Terminate the worker while offscreen RTC is live: rebind routing without extra participants.
+  Terminate offscreen/browser after establishment: manual resume must reuse the paired identity.
+  Destroy initial pending state before establishment: require a fresh invitation.
+- Suspend timers for more than five seconds, then try to edit before delayed callbacks:
+  recheck proof and deny stale input. Replay old pongs/codes, move the clock backward, or
+  corrupt one storage record: never extend authority or silently rotate identity.
+- Fill bounded buffers or fail persistence: show pending/overload/error, never claim delivery
+  or replay unsent offline strokes. Reject hidden page command bridges and unauthorized
+  reads of canvas arrays, pairing codes, certificate records or arbitrary storage keys.
+- Make Cloudflare STUN unreachable and separately use a network blocking direct RTC:
+  show bounded failure; verify there is no TURN, fallback endpoint, room lookup, polling
+  or WebSocket created by application code. STUN is the only third-party discovery endpoint.
 
-Record build/Chrome versions, candidate path, synthetic workload, pass/fail per SC-001–SC-012,
-latency percentiles, final grid equality, readiness deadlines, deletion observations,
-and safe fixed error codes. Do not attach real drawings, invitations, tokens, full SDP,
-IP addresses, or browsing data to committed test artifacts. Human network/security review
-must verify the flow against the constitution and the explicit STUN metadata exception.
+Use deterministic adapter faults for exact protocol cuts and real OS/router controls for
+UDP/network tests: browser HTTP mocking does not simulate WebRTC loss. Repeat at least one
+real 600-second expiry and a two-computer test on different networks before release.
+
+## Evidence and Limits
+
+Record build/Chrome versions, synthetic workload, pass/fail per SC, timing percentiles,
+final grid equality, certificate fingerprint continuity, local deletion observations and
+safe error codes. Do not include real drawings, connection codes, SDP, IP addresses or
+browsing data in committed evidence. A same-machine pass does not prove all NAT paths work.
+
+Release review must verify TypeScript without React, native Canvas 2D/WebRTC, the single
+Cloudflare STUN endpoint, no application hosting/deployment, private-exchange trust,
+local lifetime assumptions and the narrow STUN/ICE metadata encryption exception.
