@@ -39,8 +39,10 @@ and with an unauthorized third participant; neither may gain drawing access.
    and a way to request or create a fresh invitation.
 4. **Given** two participants already occupy a session, **When** a third tries to join,
    **Then** the third is denied access to its contents and the existing pair is unchanged.
-5. **Given** either participant selects Leave, **When** the action completes, **Then**
-   both extensions lock, the invitation cannot be reused, and the session ends.
+5. **Given** either participant selects Leave while reachable, **When** the action
+   completes, **Then** both extensions lock, the invitation cannot be reused, and the
+   session ends. If the service or partner is unreachable, local access ends immediately;
+   remote cleanup remains visibly pending until notification or recovery expiry.
 
 ---
 
@@ -197,7 +199,11 @@ restore it, interrupt the connection during a stroke, and simulate service failu
   may open or edit its drawing surface until both participants are authorized, mutually
   reachable, and synchronized to the same confirmed drawing.
 - **FR-005**: Either participant MUST be able to leave at any time. Leaving MUST end
-  that session for both, revoke its access, and prevent subsequent updates from changing it.
+  local access immediately and end the shared session through revocation when reachable.
+  If the service or partner is unreachable, the interface MUST identify remote cleanup
+  as pending; remote drawing locks when readiness expires, and remaining remote session
+  records MUST expire within the original recovery window without renewed mutual contact.
+  The leaving installation MUST NOT resume or submit further changes to that session.
 
 #### Canvas and Drawing
 
@@ -277,7 +283,9 @@ restore it, interrupt the connection during a stroke, and simulate service failu
   MUST be rejected without changing confirmed pixels or disrupting the legitimate pair.
   Data received from a partner or page MUST never be executed as code or active content.
 - **FR-028**: Session canvas content and access credentials MUST be removed from
-  service storage when the session ends explicitly or its recovery period expires.
+  service storage on acknowledged explicit revocation or recovery expiry. If revocation
+  cannot reach the service, deletion follows the existing recovery deadline rather than
+  an unverified claim of immediate remote cleanup.
   A leaving extension MUST clear its own session data immediately; its online partner
   MUST clear theirs when notified, within five seconds. An inactive or offline extension
   MUST clear ended or expired session data on its next activation, before displaying

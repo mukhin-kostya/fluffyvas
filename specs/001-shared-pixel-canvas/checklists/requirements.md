@@ -55,4 +55,7 @@
 - Implementation planning must choose connectivity infrastructure, document its trust
   boundaries and retention controls, set input and admission limits, and map verification
   to the constitution. No transport, language, framework, or deployment has been prescribed.
-- Ready for `$speckit-plan`; `$speckit-clarify` remains available to revise product defaults.
+- Planning clarified offline Leave: local deletion is immediate; unreachable remote cleanup
+  is explicitly pending until notification or original recovery expiry. No offline drawing
+  or extra retention window is introduced.
+- Ready for planning and task breakdown; `$speckit-clarify` remains available to revise defaults.
