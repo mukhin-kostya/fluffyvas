@@ -32,7 +32,42 @@ locks immediately.
 The owner persists each issued generation before exporting a resume offer. The guest
 commits its accepted-generation watermark only after native DTLS proves the original
 peer identity; a forged pasted number cannot advance it. Generation numbers fence
-packets from superseded connections, including browser-restart and manual ICE negotiation. Do not send prior-generation pending input on a new channel.
+packets from superseded connections, including browser-restart and manual ICE negotiation.
+Do not send prior-generation pending input on a new channel.
+
+## Connected-Peer Capability Boundary
+
+All channel content remains untrusted after a valid DTLS handshake. The RTC decoder is
+separate from the extension runtime dispatcher. Never forward a received object as a
+runtime message or use its `type` to choose a browser, page, preference or storage method.
+
+| Allowed wire types | Permitted bounded effect |
+| --- | --- |
+| `hello` | Check the selected connection transcript, role and expected handshake phase. |
+| `sync.summary`, `sync.snapshot`, `sync.applied` | Compare/install only the expected validated current-session state during synchronization. |
+| `ready` | Advance an expected handshake only after locally verified synchronization and fresh proof; never set arbitrary UI status. |
+| `proposal`, `prepare`, `prepared`, `commit`, `commit_ack` | Apply the exact role/phase-checked pixel transaction below. |
+| `ping`, `pong` | Maintain bounded current-session challenges and locally computed reachability. |
+| `leave` | Terminate/clear this current session only. |
+| `reject` | Fixed codes STALE_OPERATION, RATE_LIMITED, INVALID_MESSAGE or STATE_MISMATCH for an expected operation; no free-form display text. |
+
+Every type has an exact schema; all other names/fields are rejected. In particular,
+`pair.*`, `view.*`, `preferences.*`, storage commands, DOM selectors, HTML/code, navigation,
+clipboard/permission actions and URL-fetch requests are not peer capabilities. Peer IDs
+must match the current local context, never select a database name/key or another session.
+
+A pure reducer emits only typed pixel deltas and fixed session/persistence effects.
+Construct fresh validated records; never merge raw peer objects into configuration or
+internal messages. Local status labels/errors come from local enums and readiness checks,
+not peer strings. Local placement, selected color and permissions are unaffected by peers.
+
+Validate bytes/rates before parsing, nested sizes before allocation, and role/phase/session
+before any write. Recompute candidate pixels, hash and operation watermarks from the local
+base plus validated changes; a supplied hash is never authority. Snapshots are limited to
+one expected transfer per synchronization attempt, exactly 4,096 valid cells, with metadata
+matched to retained transaction history. Initial revision 0 is the known white grid.
+Unknown/invalid input applies none of its requested effects. Rejection, throttling or
+closing this connection is allowed; no unbounded queue/work or unrelated-page effect is.
 
 ## Proposals, Ordering, and Durable Commit
 
@@ -40,6 +75,14 @@ A cell update is `[cellIndex, paletteIndex]`. A `proposal` contains actor ID, ac
 monotonic operation counter, random operation ID, and at most 128 cell updates. Preserve
 cell order within a batch; later accepted changes win on the same cell. Each actor has
 at most one outstanding proposal, and the sequencer has at most one revision in flight.
+
+Bind proposals received over the guest channel to the guest actor; the peer cannot submit
+owner-actor proposals. On the guest, an owner preparation attributed to the guest must
+exactly match its outstanding local proposal, counter, operation ID and changes. Owner
+preparations attributed to the owner may contain any valid canvas changes, but cannot
+forge guest watermarks. Every prepare/commit/ack must match the one retained transaction
+including its base, identity, computed hash and current phase. Unsolicited/future messages
+fail before persistence.
 
 The inviter's own strokes enter the same proposal-validation queue as the guest's.
 The sequencer takes the next valid proposal in receipt order and assigns exactly
@@ -51,8 +94,12 @@ The sequencer takes the next valid proposal in receipt order and assigns exactly
 | 2. `prepare` | Sequencer persists candidate snapshot, base revision/hash, new revision/hash, operation identity and watermarks, then sends them. | Still pending. |
 | 3. `prepared` | Follower validates against its committed base, persists the same prepared snapshot, then acknowledges revision/hash. | Still pending. |
 | 4. `commit` | Sequencer atomically persists COMMIT decision, new committed snapshot, operation digest and watermarks, then sends decision. | Sequencer still pending until peer ack. |
-| 5. `commit_ack` | Follower atomically installs matching committed snapshot, then acknowledges. | Follower may mark confirmed; it has evidence of both durable copies. |
+| 5. `commit_ack` | Follower atomically installs matching committed snapshot, then acknowledges. | Follower may confirm protocol commit after verifying local persistence and the expected owner decision. |
 | 6. ack received | Sequencer verifies revision/hash and removes prepared/transient pending state. | Sequencer marks confirmed; next revision may begin. |
+
+A matching ACK confirms that the peer acknowledged the expected operation, not that a
+malicious peer really stored it. The durability sequence guarantees both copies only for
+conforming peers. Never trust an ACK alone as authority for new content or a new revision.
 
 Do not roll back a durable COMMIT just because its final acknowledgment was lost. The
 follower may have confirmed work that the sequencer's UI still labels pending. Persistence
@@ -70,13 +117,19 @@ retransmissions are idempotent; no unbounded historical log is required.
 
 ## Recovery Rules
 
-Drawing remains locked for the whole recovery, with both original authorized participants.
+Drawing remains locked for the whole recovery, with both original selected connection keys.
+Fingerprint continuity is a transport/session check, not human verification or trust in data.
 Compare committed and prepared summaries before discarding anything:
 
 - Same committed revision/hash: keep it; discard only prepared-only work if neither
   participant has a corresponding durable COMMIT.
-- One committed revision is exactly one ahead: accept it only when it matches the other's
-  prepared revision, base, changes, hash, and actor watermarks; install it on the lagging peer.
+- Owner committed revision is exactly one ahead of the guest: the guest may advance only
+  if it matches its retained prepared revision, base, validated changes, locally computed
+  hash and actor watermarks. Install that expected owner decision on the guest.
+- Guest claims a commit ahead of the owner's durable record: report STATE_MISMATCH and
+  remain locked, even if it matches an owner-prepared snapshot. A guest claim cannot
+  promote the owner's preparation into COMMIT. Loss/corruption of the owner's durable
+  history is outside automatic recovery; do not infer commit authority from a remote hash.
 - Same revision with different hashes, a jump larger than one, mismatched operation history,
   or a missing required prepared record: report `STATE_MISMATCH` and remain locked.
 - Transfer the winning snapshot, persist it on both, exchange `sync.applied` and fresh
@@ -84,7 +137,10 @@ Compare committed and prepared summaries before discarding anything:
 - Report discarded prepared/volatile work. A retained commit may become confirmed during
   recovery even if the initiating user previously saw it as pending.
 
-Hashes detect inconsistency between trusted clients, not a malicious authorized partner.
+Hashes compare content; they do not prove honest peer storage or confer commit authority.
+Convergence/remote durability claims assume protocol-compliant peers. A malicious peer may
+paint valid pixels, lie, withhold or end its session, but it cannot escape the capability
+boundary above. Preserve locally committed state on disagreement and fail closed.
 Canonical snapshot digest input is ASCII `FV1` plus a zero byte, 16 raw session-ID bytes,
 unsigned 64-bit big-endian revision and owner/guest watermarks, then 4,096 palette bytes.
 Generation is excluded so a snapshot remains valid during same-session recovery.

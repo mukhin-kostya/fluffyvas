@@ -1,7 +1,7 @@
 # Research: Direct, Serverless Shared Pixel Canvas
 
 **Date**: 2026-11-28
-**Status**: Complete; replaces the prior server-based connection design.
+**Status**: Complete; aligned with constitution v2.0.0 and connected-peer containment.
 
 ## 1. Zero application infrastructure cost
 
@@ -25,8 +25,9 @@ free-tier signaling are excluded, even if a provider initially offers free usage
 ## 2. Manual non-trickle signaling
 
 **Decision**: Generate a complete offer in the inviter's popup; the recipient imports it
-and returns a complete answer; the inviter explicitly imports that answer. Both use an
-existing private authenticated channel outside FluffyVas. Wait for ICE gathering to finish
+and returns a complete answer; the inviter explicitly imports that answer. Both use a
+user-chosen exchange method outside FluffyVas; no channel or human-identity verification
+is required by the extension. Wait for ICE gathering to finish
 and export the updated `localDescription`, not the preliminary `createOffer` result.
 Exchange bounded versioned text bundles, never a URL or a short server-resolved room code.
 
@@ -41,25 +42,27 @@ WebSockets, hosted mailboxes, public paste services and hidden HTTP polling viol
 **Sources**: [Official signaling guide](https://webrtc.org/getting-started/peer-connections),
 [W3C ICE gathering](https://www.w3.org/TR/webrtc/#dom-peerconnection-ice-gathering-state).
 
-## 3. Authentication, admission and replay protection
+## 3. Pairing without accounts or human-identity verification
 
-**Decision**: Initially trust the private authenticated channel used for the complete
-offer and answer. Pin their SHA-256 DTLS fingerprints, bind the answer to the exact offer
-hash, challenge, invitation/session IDs and role, and admit only the one answer the owner
-selects. Confirm the bound identities over DTLS before sharing pixels. Offer a full
-fingerprint view in the trusted popup for independent comparison when desired.
+**Decision**: Users choose how to exchange complete offer/reply messages. Do not require
+an authenticated private conversation, account, identity provider, independent fingerprint
+comparison or authorization service. Retain native SHA-256 DTLS fingerprint checks, the
+exact offer hash/challenge/session binding and explicit selection of one reply. Reconnection
+pins identify continuity with that selected connection key, not a verified human.
 
-**Rationale**: DTLS protects the connection to the supplied fingerprint, not the intended
-human if an attacker replaces both bundles. An invitation-secret MAC would prove only
-possession of that invitation. Do not add a custom identity protocol or claim protection
-against a compromised private exchange. Consumed/cancelled/expired status is enforced by
-the inviter locally; another installation cannot query a nonexistent global registry.
-A copied code never transfers the private certificate key.
+**Rationale**: Constitution v2.0.0 makes every connected participant untrusted regardless
+of delivery method. Substituting connection information can change who connects; an
+established encrypted channel does not verify a person's identity. Disclose addresses,
+ICE metadata and this identity limit, and recommend careful sharing without enforcing an
+external-channel policy. A copied code does not export the certificate private key.
+Local single-use selection and bounded replay markers still prevent accidental stale
+session reuse; there is no global invitation registry or extra authentication ceremony.
 
-**Alternatives considered**: Treating a matching public session ID or open channel as
-authentication is unsafe. Automatic first-answer selection could admit the wrong person.
+**Alternatives considered**: Mandatory private authenticated delivery would reinstate a
+rejected prerequisite. Removing browser transport validation would weaken encryption
+without helping the intended simple pairing flow.
 
-**Source**: [WebRTC authentication and out-of-band verification](https://www.rfc-editor.org/rfc/rfc8827.html#section-9.1).
+**Source**: [WebRTC transport and identity](https://www.rfc-editor.org/rfc/rfc8827.html#section-9.1).
 
 ## 4. Stable peer identity for manual recovery
 
@@ -132,24 +135,47 @@ learn connection addresses and users' chosen external channel sees the exported 
 [messaging security](https://developer.chrome.com/docs/extensions/develop/concepts/messaging#security-considerations),
 [WebRTC data channels](https://www.rfc-editor.org/rfc/rfc8831.html).
 
-## 7. Constitution and validation
+## 7. Constitution v2.0.0 and validation
 
-**Decision**: Preserve the already documented user-directed exception only for STUN/ICE
-UDP discovery metadata. Protect application data with pinned DTLS; users must deliver
-manual codes through an authenticated private channel. Server authorization requirements
-are inapplicable because there is no application server; each peer enforces its own
-session admission and lifetime. Do not change the constitution text in this planning pass.
+**Decision**: Apply constitution v2.0.0 directly. Native encrypted WebRTC carries application
+data; its STUN/ICE UDP allowance covers discovery metadata. No plan-only exception,
+server-authorization exemption or mandatory private-channel prerequisite is needed.
+No constitution changes are made in this planning pass.
 
-**Rationale**: No discovery traffic is mislabeled encrypted and no hidden fallback is
-introduced. Initial private exchange is a documented prerequisite, not a capability of
-STUN. Release checks cover code tampering/replay, certificate persistence, failed direct
-paths, clock rollback, manual resumption, and absence of application HTTP/WebSocket traffic.
-Use Node tests, browser-native RTC tests and Playwright persistent profiles, then two
-physical computers on different networks. Local fixture servers are test tooling only.
+**Rationale**: The governing rule is that even a malicious connected participant can affect
+only valid pixels and the bounded session protocol. Sharing method and human identity
+cannot expand those capabilities. No account service, hosted backend or hidden fallback
+is introduced. Local popup/frame sender validation remains necessary for extension-internal
+capabilities; that is separate from account or human-identity verification.
 
-**Alternatives considered**: Pretending every network pair is reachable, or that STUN
-supplies signaling/revocation, would contradict both WebRTC behavior and truthful UX.
+**Alternatives considered**: Retaining a blanket PASS with an informal exception would
+misrepresent the now-amended constitution. Treating a paired peer as trusted would fail
+its core containment requirement.
 
-**Sources**: [STUN](https://www.rfc-editor.org/rfc/rfc8489.html),
-[ICE](https://www.rfc-editor.org/rfc/rfc8445.html),
-[Playwright extension testing](https://playwright.dev/docs/chrome-extensions).
+**Sources**: [Project constitution](../../.specify/memory/constitution.md),
+[Chrome messaging security](https://developer.chrome.com/docs/extensions/develop/concepts/messaging#security-considerations).
+
+## 8. Containment pipeline and limits of peer claims
+
+**Decision**: RTC bytes pass through bounded decoding, exact schema/role/phase validation
+and a pure protocol reducer. It emits only typed canvas deltas and fixed session effects.
+The renderer and persistence adapter accept those effects, never raw peer objects or
+peer-selected internal runtime commands. Local preference, browser, page and permission
+operations have no network dispatch path. Add connected-attacker tests for that boundary.
+
+**Rationale**: An offscreen runtime sender is privileged locally but processes hostile bytes;
+sender validation alone cannot make its forwarded payload trustworthy. A malicious peer
+may lie about persistence, withhold messages, change allowed pixels or leave. Hashes and
+ACKs cannot prove honest remote storage or prevent those allowed behaviors. Convergence
+and remote durability guarantees apply to conforming implementations; containment applies
+to every input. Recompute snapshots/hashes from validated transaction history locally and
+reject impossible phase transitions. A guest's claimed higher commit cannot promote the
+owner's merely prepared transaction; the fixed owner is the only commit authority.
+
+**Alternatives considered**: A generic peer-to-runtime bridge would expose privileges.
+Byzantine consensus or a new identity service would add scope without preventing a partner
+from painting valid pixels; neither is required for canvas/page isolation.
+
+**Sources**: [Chrome messaging security](https://developer.chrome.com/docs/extensions/develop/concepts/messaging#security-considerations),
+[Chrome secure extension guidance](https://developer.chrome.com/docs/extensions/develop/security-privacy/stay-secure),
+[Data-channel transport security](https://www.rfc-editor.org/rfc/rfc8831.html#section-7).

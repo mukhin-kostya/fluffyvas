@@ -15,29 +15,30 @@ The canvas cannot be used alone: access opens only after connecting."
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Pair Privately Without Hosted Infrastructure (Priority: P1)
+### User Story 1 - Pair Without Hosted Infrastructure (Priority: P1)
 
 As a person seeking connection, I can send my partner a complete connection message,
 receive their reply and import it to unlock our shared canvas. FluffyVas requires no
 hosted application service or paid connectivity fallback. Drawing alone is unavailable.
 
 **Why this priority**: A live two-person connection is the prerequisite for all drawing;
-private manual pairing makes it possible without application infrastructure costs.
+manual pairing makes it possible without application infrastructure costs.
 
-**Independent Test**: On two computers, copy an offer through an existing private
-conversation, generate and return a reply, and import it on the first computer. Confirm
-both stay locked until authenticated and synchronized. Repeat without a partner and with
-an additional installation; neither may obtain unauthorized drawing access.
+**Independent Test**: On two computers, share an offer using a user-chosen method,
+generate and return a reply, and import it on the first computer. Confirm both stay
+locked until the selected WebRTC connection is established and synchronized. Repeat without a partner and with
+an additional installation; neither may obtain access outside the selected session.
 
 **Acceptance Scenarios**:
 
 1. **Given** no active session, **When** extension controls open, **Then** they explain
    that a partner is required and offer Create connection message or Paste partner's message.
-2. **Given** a generated offer, **When** the intended partner pastes and accepts it,
+2. **Given** a generated offer, **When** the other participant pastes and accepts it,
    **Then** they receive a complete reply to send back and stay locked while waiting
    for the inviter to import it.
 3. **Given** the inviter imports the matching selected reply, **When** both participants
-   authenticate and synchronize, **Then** both show Connected and the same blank canvas.
+   complete native transport checks and synchronize, **Then** both show Connected and
+   the same blank canvas, without a login or human-identity-verification step.
 4. **Given** an invalid, locally cancelled, used or expired invitation, **When** its owner
    receives a reply, **Then** it is rejected with an explanation and a fresh-pairing action.
    A remote copy cannot query global invitation status; it may only learn failure when
@@ -200,8 +201,9 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
 
 - **FR-001**: Users MUST be able to create/copy a complete connection offer, paste a
   partner's offer, generate/copy its reply, and explicitly import the selected reply.
-  Sharing uses an existing private authenticated channel outside FluffyVas; the extension
-  MUST NOT send messages on users' behalf or require hosted application infrastructure.
+  Users choose the sharing method outside FluffyVas; the extension MUST NOT require an
+  account, authenticated private channel or independent human-identity verification, send
+  messages on users' behalf, or require hosted application infrastructure.
 - **FR-002**: An invitation MUST expire within ten minutes and admit at most one selected
   other installation. Its owner MUST locally reject additional answers after selection,
   cancellation, replacement or expiry. No global status lookup is promised. Native
@@ -210,9 +212,10 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   A third answer MUST NOT replace an occupied peer, and self-pairing MUST be rejected.
   Code possession or a matching public identifier alone MUST NOT authorize canvas access.
 - **FR-004**: A fresh established session MUST start with a blank grid. Neither side
-  may open or edit its drawing surface before both are authenticated, mutually reachable
-  and synchronized. Initial peer identity relies on the private authenticated code exchange;
-  resumption MUST prove the same previously selected peer identity.
+  may open or edit its drawing surface before native WebRTC transport checks complete and
+  both are mutually reachable and synchronized. Pairing selects connection keys, not a
+  verified human identity; resumption MUST preserve the original connection-key continuity.
+  Every connected participant MUST remain untrusted for application input.
 - **FR-005**: Either participant MUST be able to leave at any time, end local access,
   delete local session material and prevent local resumption immediately. Send peer notice
   when reachable. An unreachable peer locks on readiness expiry and clears its own data
@@ -289,20 +292,28 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
 
 #### Privacy, Security, and Accessibility
 
-- **FR-024**: Only the two authorized participants MUST be allowed to view or modify
-  their session. An invitation, page script, or unrelated session MUST NOT grant access
-  after its authorization has expired or been revoked.
+- **FR-024**: Only the selected two peers may use the session. Even a malicious connected
+  peer MUST be limited to valid canvas pixel changes and the documented bounded session
+  protocol. It MUST NOT control unrelated page DOM, local overlay position/color, permission
+  grants, navigation, clipboard, arbitrary storage/network operations or browser APIs.
+  Expired or ended local state MUST NOT be restored by an old code or unrelated session.
 - **FR-025**: Before pairing completes, users MUST be told that pixel changes are shared
   with their partner and what recovery retention applies. Acceptance MUST require an
   explicit action. Page content, URLs, browsing history, and unrelated personal information
   MUST NOT be collected or transmitted for pairing or canvas synchronization.
-- **FR-026**: Canvas data MUST be protected in transit; users MUST be instructed to
-  share connection messages only through a private authenticated channel. Credentials MUST
+- **FR-026**: Canvas data MUST use native encrypted WebRTC with transport validation
+  enabled. Users MUST be told that peers/STUN see connection addresses, copied codes
+  contain address/ICE metadata, and substituted codes may select a different peer. No
+  verified-person or anonymity claim is permitted. The sharing method is their choice.
+  Credentials MUST
   NOT appear in page-readable controls, URLs, user-facing errors, diagnostic logs, or
   telemetry. Untrusted pages MUST NOT be able to invoke privileged session actions.
-- **FR-027**: Invalid, oversized, out-of-range, unauthorized, or obsolete-session input
-  MUST be rejected without changing confirmed pixels or disrupting the legitimate pair.
-  Data received from a partner or page MUST never be executed as code or active content.
+- **FR-027**: Invalid, oversized, out-of-range, wrong-phase or obsolete-session input
+  MUST apply none of its requested effects. Safe rejection, throttling or termination of
+  this session is allowed. Every message MUST pass finite schema/role/state validation
+  before typed canvas/session effects are constructed. Peer data MUST NOT become internal
+  runtime commands, HTML/code, DOM selectors, arbitrary storage keys or network/browser
+  actions. Floods MUST NOT cause unbounded application processing or queues.
 - **FR-028**: Leave MUST immediately remove local canvas, pending work, connection
   descriptions, session identity material and invitation data. A notified online partner
   MUST clear within five seconds; an unreachable partner MUST purge on its local recovery
@@ -327,7 +338,7 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
 
 - **Participant**: One extension installation with session-specific access; at most one
   active or pending pairing per installation. Tabs are views, not separate participants.
-- **Invitation and Reply**: Complete private connection messages with sender identity,
+- **Invitation and Reply**: Complete connection messages with selected connection-key data,
   expiry, challenge and a binding to the matching offer; one peer is selected locally.
 - **Shared Session**: A pair of participants, access lifetime, connection readiness,
   last confirmed contact, and one shared drawing; ends on Leave or recovery expiry.
@@ -341,6 +352,10 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
+
+Convergence and remote-durability outcomes assume conforming implementations. Connected-peer
+containment is tested against a malicious participant after successful pairing; encryption
+or pairing alone does not prove honest remote storage, rendering or human identity.
 
 - **SC-001**: At least 9 of 10 first-time user pairs can complete both manual message
   handoffs using in-extension guidance and exchange a first pixel within two minutes
@@ -367,9 +382,12 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   manual resume when a new path is needed, both canvases restore identical confirmed work
   and original peer identity before unlocking; no repeated action is applied and any
   discarded unconfirmed work is disclosed. Missing identity/state remains locked.
-- **SC-009**: All attempts in the unauthorized-access acceptance suite are denied
-  without revealing canvas contents. Inspection of transmitted data and diagnostics
-  finds no page content, browsing URLs, history, or logged canvas content or credentials.
+- **SC-009**: In every connected-attacker case, forged internal commands, HTML/code, DOM
+  selectors, arbitrary browser/storage/network actions, preference changes, fake status,
+  invalid snapshots and floods produce zero effects outside bounded canvas/session handling.
+  Unrelated page DOM, local placement/color, permissions and clipboard remain unchanged.
+  Unselected peers/page frames obtain no canvas access; diagnostics contain no browsing
+  data, logged canvas content or credentials.
 - **SC-010**: In all lifecycle checks, local session storage and identity storage contain
   no session content or usable identity material after FR-028's deletion deadlines. A
   notified online partner clears within five seconds; inactive installations purge before
@@ -393,7 +411,8 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
 - The canvas size is fixed in v1. An overlay includes space for palette, status, and
   edge handles; compact mode is used only when the available viewport cannot fit it.
 - Pairing requires two complete message handoffs: offer to partner, reply back to inviter.
-  Users supply an existing authenticated private channel. No account, automatic message
+  Users choose how to exchange codes; no verified-person or private-channel check is
+  required. No account, automatic message
   delivery, short server-resolved room code, hosted rendezvous or paid fallback is provided.
 - Canvas content belongs to a live session. Brief interruptions retain only the last
   confirmed drawing for up to ten minutes; explicit Leave ends it immediately. Browser
@@ -415,3 +434,8 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   bounded retries, and failure checks required by the project constitution. This
   specification preserves user-visible behavior while the plan records the selected
   direct browser networking and framework-free rendering technologies.
+
+- The threat model includes a malicious successfully connected participant and hostile
+  host page. Such a peer can paint any valid pixels, lie about its own state, withhold
+  responses or leave. The application contains its effects rather than promising honest
+  cooperation or preventing an authorized participant from copying the drawing.

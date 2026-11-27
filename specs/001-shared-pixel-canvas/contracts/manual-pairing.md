@@ -4,7 +4,8 @@
 
 FluffyVas has no signaling endpoint, WebSocket connection, TURN configuration, polling,
 hosted mailbox or relay. STUN only discovers candidates. Users manually exchange the
-complete offer and reply through an existing private authenticated conversation. The
+complete offer and reply using any method they choose. No account, authenticated private
+channel or independent human-identity verification is required. The
 extension never sends those messages on their behalf or opens arbitrary URLs from them.
 
 A code is `FV1:` followed by base64url of one UTF-8 JSON object. Maximum encoded input
@@ -41,7 +42,7 @@ must match the exact offer bytes/hash and current pending context, not only a se
 2. Create/set the local offer. Wait at most 30 seconds for `iceGatheringState` complete;
    export the resulting `localDescription` with its complete candidates. On timeout/native
    failure show an actionable error; never export a partial description as complete.
-3. Show “Offer ready — send privately to your partner.” Keep this exact pending connection
+3. Show “Offer ready — send this connection message.” Keep this exact pending connection
    alive while the owner waits for a reply, subject to the ten-minute maximum and native
    viability. Cancel/replacement destroys its state and invalidates its codes locally.
 4. Guest explicitly pastes the offer, reviews sharing/address/retention information and
@@ -65,10 +66,13 @@ can pause native ICE while a person copies text. Ten minutes is an upper bound, 
 guarantee that a pending description stays viable. A browser shutdown during initial
 exchange requires fresh pairing.
 
-The private exchange is the initial identity trust boundary. Matching fields/fingerprints
-within a substituted code cannot identify a human. Display full fingerprints for independent
-comparison if desired; no custom invitation-MAC scheme is implied. Never select a network
-answer automatically or let a third frame/person take an occupied slot.
+Pairing selects connection details; it does not verify a real-world person. If those
+details are substituted, the selected peer may be someone else. Explain that codes expose
+address/ICE metadata and let users choose their exchange method without a channel check
+or extra identity ceremony. Native DTLS/fingerprint validation remains enabled. It proves
+the selected key's possession, never trustworthiness of the participant or their messages.
+The same [peer capability limits](peer-protocol.md#connected-peer-capability-boundary)
+apply to every successfully connected participant.
 
 ## Manual Resume and Retry
 

@@ -5,12 +5,13 @@
 
 **Input**: Amend the existing design to use TypeScript without React, Canvas 2D,
 direct WebRTC and free Cloudflare STUN, with no application server, WebSockets or TURN.
+Governing document: [constitution v2.0.0](../../.specify/memory/constitution.md).
 The setup tool reports the feature identifier as BRANCH; no Git branch was created.
 
 ## Summary
 
 Ship one small Chrome extension. Two people manually exchange complete connection
-messages through an existing private authenticated conversation, then share a pixel
+messages through any user-chosen method, then share a pixel
 canvas directly over a WebRTC data channel. Cloudflare STUN discovers candidates;
 it does not exchange messages, find the partner or relay data. FluffyVas has no hosted
 application component, backend deployment, accounts, database service, paid fallback,
@@ -23,7 +24,7 @@ Remove the signaling application, WSS protocol, SQLite, server leases and server
 
 ```mermaid
 flowchart LR
-  A["A: trusted pairing popup"] -.->|"Copy complete offer"| M["Existing private conversation"]
+  A["A: trusted pairing popup"] -.->|"Copy complete offer"| M["User-chosen message exchange"]
   M -.->|"Paste offer; return reply"| B["B: trusted pairing popup"]
   M -.->|"Paste reply"| A
   P["A: offscreen WebRTC"] <-->|"DTLS: shared pixels"| Q["B: offscreen WebRTC"]
@@ -32,7 +33,7 @@ flowchart LR
 ```
 
 No FluffyVas server forwards those messages. “Zero cost” means no application hosting or
-connectivity bill; users still supply devices, internet and a private exchange channel.
+connectivity bill; users still supply devices, internet and a method of exchanging codes.
 Some NAT/firewall paths cannot connect without TURN; return an actionable bounded failure
 instead of silently adding a relay. New negotiation after a complete path failure needs
 another manual exchange. This command produces design artifacts, not application code.
@@ -77,24 +78,26 @@ WebSockets, HTTP polling, TURN, server-based signaling, React, drawing history o
 
 ## Constitution Check
 
-*Pre-research and post-design review complete; no unjustified violations remain.*
+*Pre-research and post-design review use constitution v2.0.0. PASS below assesses the
+written design; application behavior and security tests have not yet been implemented.*
 
-| Principle | Initial gate | Post-design evidence |
+| Principle | Design gate | Required evidence before release |
 | --- | --- | --- |
-| I. Reviewable networking | PASS | One native RTC adapter, explicit manual signaling, separate ordering/persistence/UI; no backend framework. |
-| II. Truthful status | PASS | Human waiting, gathering and connection states are distinct; matching state, authenticated peer proof and active-view authority gate drawing. |
-| III. Security by default | PASS with documented STUN exception | Fingerprint-pinned DTLS, private authenticated code exchange, exact local answer admission, bounded validation, isolated frame and least permissions. |
-| IV. Privacy | PASS | Canvas stays on the two peers; codes stay in trusted controls; local expiry and external-copy retention are explicit. |
-| V. Failure verification | PASS | Manual renegotiation, identity persistence, replay, lost acknowledgments, suspension and direct-path failure are tested. |
-| English and review | PASS | English artifacts/UI; human review required before merging or release. |
+| I. Reviewable networking | PASS | Separate RTC adapter, bounded validator/reducer and typed effects; inspect the entire peer-input path. |
+| II. Truthful status | PASS | Local readiness/phase/proof checks drive fixed status copy; a peer cannot set arbitrary UI status. |
+| III. Contain Every Connected Peer | PASS | Successfully paired malicious clients cannot reach page DOM, preferences, permissions, navigation, clipboard, arbitrary storage or network/browser APIs. |
+| IV. Privacy | PASS | Disclose peer/STUN address visibility and copied-code metadata; no browsing-data collection or false remote-deletion claims. |
+| V. Verifiable failure behavior | PASS | Connected-attacker, snapshot/commit tampering, floods, suspension and direct-path failure checks are specified. |
+| English and review | PASS | English artifacts/UI; human review before merging or release. |
 
-The user's explicit Cloudflare STUN directive remains a narrow exception to the blanket
-encrypted-external-transport rule for STUN/ICE discovery metadata only. Pixels use DTLS;
-complete pairing messages must be exchanged through an authenticated private channel.
-The constitution source is unchanged. Its server-side authorization clause is inapplicable
-to this architecture: no application server exists or stores remote data; peers enforce
-admission and session access locally. There is no replacement central authority hidden
-behind the word “serverless.”
+Native encrypted WebRTC application traffic and STUN/ICE UDP discovery are directly
+covered by v2.0.0; no informal exception remains. Pairing needs only the user-directed
+exchange and the normal WebRTC transport handshake. No account, hosted authorization,
+mandatory authenticated private channel or independent human-identity ceremony is required.
+Native fingerprint checks and stored machine-key continuity remain protocol protections;
+they never make received content trusted or prove who the person is. A substituted
+exchange can connect a different peer, whose capabilities are still limited by the same
+canvas/session boundary.
 
 ## Project Structure
 
@@ -144,19 +147,20 @@ modules within the extension project; a multi-application workspace is no longer
 
 ## Phase 0 — Research Decisions
 
-[research.md](research.md) resolves non-trickle exchange, private-channel trust, certificate
-continuity, native ICE limits, local expiry and zero-infrastructure boundaries. Native
+[research.md](research.md) resolves non-trickle exchange, user-chosen pairing, certificate
+continuity, native ICE limits, local expiry, peer containment and zero-infrastructure boundaries. Native
 browser certificate persistence avoids custom key rotation or application authentication
 cryptography. No unknown provider, backend endpoint or hosting choice remains.
 
 ## Phase 1 — Runtime and Pairing Flow
 
 1. Trusted popup creates an offer, gathers complete candidates with Cloudflare STUN and
-   shows a separate Copy button. A user sends it manually; the recipient pastes it, accepts
+   shows a separate Copy button. The user chooses how to send it; the recipient pastes it, accepts
    disclosure, generates a reply and sends that back. Owner imports one chosen reply.
 2. Bind offer hash, challenge, IDs, role and peer fingerprint. Pin the selected guest
    locally; no automatic first-responder admission and no global invitation lookup.
-3. Native DTLS proves possession of the pinned private key. Exchange application hello,
+3. Native DTLS proves possession of the selected connection key, not a human identity.
+   Exchange application hello,
    matching blank state, persisted paired identity and fresh ready/heartbeat proof.
    Only then show the drawing and enable canvas/palette input.
 4. The worker manages one active view across focused supported tabs. The singleton
@@ -203,12 +207,38 @@ must not erase a valid commit. Compare committed/prepared states, reconcile at m
 revision of lag, persist and exchange applied proofs before unlocking. A normal in-flight
 commit is expected lag, not a reason to repeatedly disconnect healthy peers.
 
-### Security, Storage and Leaving
+### Security: Contain a Malicious Connected Peer
 
-Private code exchange is the initial trust boundary; fingerprint text inside a substituted
-code does not prove a human identity. Display fingerprints for independent checking and
-never claim resistance to a compromised exchange or an authorized partner copying pixels.
-Codes contain address/ICE metadata and must not be in URLs, page DOM or diagnostics.
+Every paired participant remains untrusted. Received bytes follow one path:
+
+`RTC bytes → size/rate bounds → exact schema + role/phase validation → pure reducer → typed effects`
+
+The only effects are validated pixel deltas, fixed session-status transitions and bounded
+current-session persistence/cleanup. The renderer receives `CanvasSnapshot`/`CanvasDiff` and locally derived
+`SessionStatus`, never a raw peer object. Persistence receives locally constructed records
+under the current session's locally selected key. Recompute candidate grids, hashes and
+watermarks from validated bounded changes. Snapshots are accepted only in an expected
+synchronization phase and cannot override commit authority.
+
+The RTC dispatcher and extension runtime dispatcher have separate allowlists. Never use
+peer `type`, actor IDs, field names or strings to construct runtime messages, DOM selectors,
+HTML, browser calls, navigation, clipboard access, storage keys or network requests. Keep
+local placement/color/permission handling outside the peer reducer. Successful pairing,
+transport encryption or an offscreen sender identity does not bypass these checks.
+
+A malicious peer may paint any valid pixels, withhold responses, end the session or lie
+about its own persistence. Hash/ACK exchange cannot guarantee honest remote storage or
+Byzantine convergence. Convergence and remote durability goals apply to conforming peers;
+containment and bounded rejection apply even to an adversary. In recovery, only the fixed
+owner's durable commit can advance a lagging guest. A guest's claimed higher revision
+cannot promote the owner's prepared transaction; remain locked on impossible state.
+
+### Storage and Leaving
+
+Users choose their code-exchange method. Explain that codes contain address/ICE metadata
+and that substituted details can connect a different person. Do not require verified
+identity or gate the UI on channel confidentiality. Keep code input/output in trusted
+extension controls and out of page DOM, logs and URLs.
 
 Persist one session certificate via native IndexedDB structured cloning, never JSON or
 runtime message export. Store it with TTL membership and canvas snapshots in one IndexedDB
@@ -234,25 +264,25 @@ through code policy/CSP and explicitly test that WebRTC remains functional.
 
 ## Validation and Delivery Sequence
 
-1. Implement typed local state, validation and unchanged grid/commit logic; test bounded
-   buffers, replay, ack loss, local deadlines and deletion.
+1. Implement typed local state, a separate bounded peer validator/reducer and the grid/commit
+   protocol; test role/phase violations, forged snapshots/ACKs, bounded buffers, replay,
+   ack loss, local deadlines and deletion.
 2. Prove RTCCertificate IndexedDB round-trip and stable fingerprint reuse on supported
    Chrome; failed persistence requires explicit fresh-pairing UX, never identity rotation.
 3. Implement complete manual offer/reply exchange, exact local one-answer admission,
    peer authentication, readiness and manual resume. Validate two peers before UI integration.
-4. Add trusted popup, isolated canvas, palette, drag shell and tab/view authority.
+4. Add trusted popup, isolated canvas, palette, drag shell and tab/view authority. Inject
+   hostile messages after successful pairing and verify zero effects outside canvas/session
+   state, unchanged local preferences and no arbitrary privileged operations.
 5. Follow [quickstart.md](quickstart.md), measure SC-001–SC-012, and verify no backend,
    WebSocket, HTTP signaling, TURN/relay candidate, runtime React or server dependency exists.
 
 ## Complexity Tracking
 
-| Exception / component | Reason | Simpler alternative rejected because |
-| --- | --- | --- |
-| Narrow STUN/ICE UDP metadata exception | Explicit user instruction | Calling UDP encrypted would be false; application data remains DTLS-protected. |
-| Manual two-way signaling | No hosted rendezvous is permitted | STUN does not exchange descriptions; a short global room code would need infrastructure. |
-| Offscreen owner and isolated frame | Tab continuity and page-origin isolation | Tab-owned RTC breaks continuity; shared page DOM can expose pixels. |
-| Persistent per-session certificate | Authenticate same peers after manual reconnect/restart | Unpinned fresh certificates weaken identity; custom key rotation adds avoidable surface. |
-| Bounded durable commit handshake | Preserve confirmed work across lost acknowledgments | Ordered transport alone cannot prove persistence on both peers. |
+No constitution violations or exceptions are required. Manual signaling, the offscreen
+owner, isolated frame, persistent per-session certificate and bounded commit protocol
+remain justified by the existing tab-continuity, page-isolation and recovery requirements.
+No account or human-identity subsystem is introduced.
 
-Post-design result: PASS with the explicit STUN discovery exception and private-channel
-prerequisite above. No hosted fallback or unresolved technical decision remains.
+Post-design result: PASS against constitution v2.0.0 with no unresolved clarification.
+This is a design review result; malicious-peer and functional checks remain release work.

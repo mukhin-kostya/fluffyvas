@@ -7,8 +7,9 @@ The build/test commands below are the implementation's required interface and ar
 claimed to run yet. `$speckit-tasks` and implementation must supply them first.
 
 You need Node.js 26.x LTS/npm for development, desktop Chrome for manual validation,
-and two computers with a potentially reachable direct network path. Users need an
-existing private authenticated conversation to exchange complete offer/reply messages.
+and two computers with a potentially reachable direct network path. Users need a
+method they choose to exchange complete offer/reply messages; no account, verified human
+identity or authenticated private-channel check is required.
 No cloud account, application server, certificate for a hosted endpoint, billing account,
 TURN allocation, WebSocket service or signaling deployment is required.
 
@@ -53,11 +54,12 @@ TLS secret, application endpoint configuration or server-start step exists.
 1. Open both extensions' trusted popups. Confirm no editable canvas exists while alone.
 2. On A, select Create connection message. Within 30 seconds receive either a complete
    copyable offer or a specific failure. Click Copy only after it is ready.
-3. Send the complete offer through your existing private authenticated conversation.
-   It contains address/ICE metadata; never post it publicly or convert it into a URL.
+3. Share the complete offer using your chosen method. Explain that it contains address/ICE
+   metadata and that substituted details can select another peer. No extra channel or
+   person-verification step blocks progress. The extension never puts codes in URLs.
 4. On B, paste the offer and accept the sharing/retention disclosure. Generate the complete
    reply; B stays locked with “Waiting for your partner to import the reply.”
-5. Send B's reply privately back to A. On A, explicitly paste the matching reply. A must
+5. Send B's reply back to A using your chosen method. On A, explicitly paste the matching reply. A must
    reject wrong-offer, expired, changed-identity or already-selected replies.
 6. Within the active connection budget, both authenticate pinned peers, synchronize,
    show Connected and unlock the same blank canvas. Neither STUN success nor an exported
@@ -79,9 +81,39 @@ Do not require an extra “Reply sent” button or claim that native ICE timers 
 | SC-006 | Drag all four edges, release outside, scroll both axes, zoom, resize and test transformed-root fixtures. No painting from dragging/color selection, at most one displayed pixel drift while scrolling, compact controls remain reachable. |
 | SC-007 | Interrupt the path or stop peer responses. Lock within five seconds of the last valid challenge proof. Automated stages finish or offer next action within 30 seconds; human waiting is explicitly separate. |
 | SC-008 | Across 20 interruptions, test unchanged-path automatic recovery and manual resume with new candidates; retain confirmed work and original peer identity before unlocking. |
-| SC-009 | Reject extra answers, self-pairing, wrong offer hashes/challenges, stale generations, malformed/oversized input, changed fingerprints and unauthenticated page-created frames without content leakage. |
+| SC-009 | After successful pairing, malicious peer commands/payloads cannot affect unrelated page DOM, browser APIs, local preferences, permissions, clipboard or arbitrary storage/network operations. Also reject unselected peers and unbound page frames. |
 | SC-010 | Leave/expire/restart and inspect local JSON plus IndexedDB. Clear at documented deadlines and before hydration; no old code recreates ended membership. Inspect production bundle/runtime for absence of application backend/WebSocket/HTTP signaling/relay traffic and React runtime. |
 | SC-011, SC-012 | Ten usability participants identify connected/waiting/recovery states and next actions. Keyboard-accessible named non-drawing controls, visible focus and text status do not rely on color alone. |
+
+## Connected-Attacker Containment Gate
+
+First complete ordinary pairing and synchronization; test an already connected adversary,
+not only rejected invitations. Run against both owner and guest roles.
+
+1. Send RTC types copied from internal APIs: pair.*, view.*, preferences.commit, storage
+   reads/writes, clipboard, navigation, permission and browser calls. Verify wire dispatch
+   never reaches internal runtime handlers or arbitrary privileged operations.
+2. Send HTML/code, DOM selectors, URLs, prototype-like extra keys, invalid palette/cell
+   values, oversized/nested input and fake status/error text. Verify bounded rejection,
+   no execution/rendered markup and no changes to unrelated page fixture DOM or controls.
+3. Forge actors, future/stale revisions, unsolicited snapshots, wrong-phase ACK/commit,
+   inconsistent watermarks/hashes and a guest commit ahead of the owner's durable record.
+   Verify local recomputation, no invented commit/persistence and explicit locked mismatch.
+4. Send ready after proof expiry or before local sync is complete. Connected must still
+   depend on locally checked phase/state and a fresh challenge response; never display a
+   peer's free-form Connected label or treat its persistence claim as verified fact.
+5. Send a valid pixel transaction: only expected canvas cells/current-session records may
+   change. Local placement, selected color, permission grants, clipboard, browser navigation
+   and unrelated storage remain unchanged. Valid Leave may terminate only this session.
+6. Repeat valid duplicate frames and flood malformed input. Assert fixed queue/memory/work
+   bounds, idempotency without repeated persistence, and bounded throttle/termination.
+   Application checks do not claim immunity from OS/browser-level network denial of service.
+
+Observe effects with synthetic page sentinels and browser/persistence/network test hooks.
+An encrypted, correctly paired malicious peer must not gain more capabilities than an
+untrusted wire message. Hashes, ready and ACKs never establish trust in arbitrary content.
+Convergence/durability tests use conforming peers; the adversarial gate asserts containment,
+not that a dishonest participant keeps an honest copy or cooperates with drawing.
 
 ## Manual Resume and Lifecycle Checks
 
@@ -135,5 +167,7 @@ safe error codes. Do not include real drawings, connection codes, SDP, IP addres
 browsing data in committed evidence. A same-machine pass does not prove all NAT paths work.
 
 Release review must verify TypeScript without React, native Canvas 2D/WebRTC, the single
-Cloudflare STUN endpoint, no application hosting/deployment, private-exchange trust,
-local lifetime assumptions and the narrow STUN/ICE metadata encryption exception.
+Cloudflare STUN endpoint, no application hosting/deployment, user-chosen code exchange,
+local lifetime assumptions and constitution v2.0.0's explicit discovery allowance. Security
+review must trace every peer byte to typed canvas/session effects and prove no path to
+host-page, preference or browser control; no account or human-identity system is expected.

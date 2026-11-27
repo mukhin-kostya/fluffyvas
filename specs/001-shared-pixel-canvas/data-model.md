@@ -1,5 +1,8 @@
 # Data Model: Direct Two-Person Canvas
 
+Governing model: constitution v2.0.0. Every connected peer remains untrusted.
+Pairing has no account, mandatory private-channel or human-identity-verification field.
+
 All records are local to one extension installation. There is no remote application
 store, participant registry, capability service, central time source or global quota.
 
@@ -44,7 +47,7 @@ Pending codes remain in trusted extension memory/UI only and expire no later tha
 invitation deadline; native connection failure can invalidate them earlier. A destroyed
 initial pending connection requires fresh pairing, not resume of an unestablished session.
 
-## Session Identity and Certificate (origin-private IndexedDB)
+## Session Connection Key and Certificate (origin-private IndexedDB)
 
 Fields: `sessionId`, `localParticipantId`, `role`, `localCertificate` as a structured-cloned
 `RTCCertificate`, its SHA-256 fingerprint, and local creation/retention deadlines.
@@ -54,7 +57,8 @@ it and supplies it in new peer connections. The worker coordinates same-origin d
 
 Both peers retain their original peer fingerprint in the session record. A new connection
 must prove possession of the same private key through DTLS; a public fingerprint in a
-copied bundle is not proof by itself. Missing/expired/unreadable certificate means locked
+copied bundle is not proof by itself. This pin provides connection-key continuity only,
+not verified human identity or permission for arbitrary peer commands. Missing/expired/unreadable certificate means locked
 fresh-pairing required, never silently rotated identity. Check native certificate expiry
 before offering/resuming; a certificate cannot extend the session retention deadline.
 
@@ -82,10 +86,28 @@ an offline queue.
 
 Only established sessions with intact paired certificate/state can resume. Store the
 certificate, membership, committed/prepared snapshots and retention deadline in the same
-IndexedDB database; commit each state/retention change in one transaction. Authenticated
+IndexedDB database; commit each state/retention change in one transaction. Transport-verified
 contact renews BOTH session and certificate retention atomically, never beyond the native
 certificate expiry. Preferences alone use Chrome JSON storage. Inconsistent records fail
 closed before hydration; do not rotate identity to repair them.
+
+## Bounded Peer Effects
+
+The selected channel is not a trusted object source. A finite validator/reducer checks
+type, role, session, generation, phase and retained operation before constructing pixel,
+status or persistence effects. Current local context chooses the only affected session key;
+a peer field never chooses database/store names, arbitrary keys or an internal command.
+
+Recompute prepared grids/hashes/watermarks from the local base and validated bounded
+changes. A guest-attributed operation must match its outstanding local proposal. Accept
+snapshots only for an expected sync phase and retained history. The owner's durable commit
+is the sole decision authority; a guest claiming a higher commit cannot promote owner
+prepared state. Inconsistency locks without overwriting the local committed record.
+
+Canvas/status output is typed and locally constructed; peer text/HTML/URL/selectors never
+reach page controls. No peer effect changes local placement/color, permissions, browser
+state, clipboard or unrelated storage. ACKs/hashes do not prove honest remote persistence;
+convergence/durability describe conforming peers, while containment applies to all inputs.
 
 ## Bounded Local Replay Markers
 
