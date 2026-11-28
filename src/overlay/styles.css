@@ -2,7 +2,7 @@
 body { margin: 0; background: #fffaf4; color: #302b33; font-size: 12px; }
 main { padding: 12px; } header { display: flex; justify-content: space-between; align-items: center; }
 button { font: inherit; color: #65508f; border: 0; border-radius: 6px; background: #eae3f2; padding: 5px 9px; cursor: pointer; }
-.hint { color: #817788; font-size: 10px; } #drawing { width: 256px; height: 256px; border: 1px solid #ded8d0; }
+.hint { color: #817788; font-size: 10px; } #drawing { width: 256px; height: 256px; outline: 1px solid #ded8d0; }
 #drawing { position: relative; touch-action: none; }
 #drawing canvas { display: block; width: 256px; height: 256px; }
 #drawing canvas.pending { position: absolute; inset: 0; opacity: .55; pointer-events: none; }
@@ -13,3 +13,10 @@ button { font: inherit; color: #65508f; border: 0; border-radius: 6px; backgroun
 :focus-visible { outline: 3px solid #967bd2; outline-offset: 2px; }
 [hidden] { display: none !important; }
 canvas { image-rendering: pixelated; }
+
+#movement { display:flex; gap:2px; }
+#movement button { padding:3px 4px; min-width:20px; }
+body.compact #movement,body.compact #drawing,body.compact #palette { display:none !important; }
+body.compact header { flex-wrap:wrap; gap:6px; }
+body.compact main { padding:10px; }
+body.compact #compact { font-size:12px; }

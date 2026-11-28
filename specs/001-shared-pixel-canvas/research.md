@@ -424,3 +424,19 @@ late correlated read cannot restore a retired readiness claim.
 
 **Sources**: [InjectionResult and documentIds](https://developer.chrome.com/docs/extensions/reference/api/scripting),
 [tab events and host-granted tab properties](https://developer.chrome.com/docs/extensions/reference/api/tabs).
+
+## 20. Implementation: dedicated local edge space and pointer capture
+
+**Decision**: Reserve a six-pixel shell border outside the fixed canvas frame. During an
+edge gesture disable pointer events only on the retained iframe, restoring them on all
+end/dispose paths. Keep normalized worker-owned placement, compact viewport clamping and
+keyboard controls independent of peer drawing readiness. Bundle the static shadow CSS as
+text using esbuild's text import attribute; do not fetch styles at runtime.
+
+**Evidence**: Native hit testing reached the correct side handle, but a subsequent move
+entered the cross-origin frame before its pending local capture completed. Isolating that
+owned frame during the gesture allowed every edge and outside release to pass without
+pixel changes. No unrelated page element or whole-page backdrop is needed.
+
+**Sources**: [Build-time text imports](https://esbuild.github.io/content-types/#text),
+[local popup action available on the minimum browser](https://developer.chrome.com/docs/extensions/reference/api/action#method-openPopup).

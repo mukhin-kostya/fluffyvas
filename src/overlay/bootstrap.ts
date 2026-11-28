@@ -6,13 +6,15 @@ import { statusLabel, recoveryHint } from './status.js';
 import { CanvasRenderer } from './render.js';
 import { Palette } from './palette.js';
 import { PendingLayer } from './pending.js';
+import { MovementControls } from './movement.js';
+import { CompactView } from './compact.js';
 import { CanvasInput } from './input.js';
 import { DomainError, errorCode } from '../protocol/errors.js';
 import { errors } from '../popup/copy.js';
 const status = document.getElementById('status')!, drawing = document.getElementById('drawing')!;
 const renderer = new CanvasRenderer(drawing), proof = new StatusDeadline(), leaseProof = new StatusDeadline();
 let client: RuntimeClient | null = null, lease: Lease | null = null, lastState: ViewState | null = null;
-let canvas: CanvasOutput | null = null, polling = false, renewing = false;
+let canvas: CanvasOutput | null = null, polling = false, renewing = false, compactMode = false;
 const pending = new PendingLayer(drawing, document.getElementById('delivery')!);
 const palette = new Palette(document.getElementById('palette')!, ready, async color => {
   if (!client || !ready()) throw new DomainError('UNAUTHORIZED');
@@ -28,8 +30,16 @@ const input = new CanvasInput(drawing, pending, {
     if (!result.outcome.ok) throw new DomainError(result.outcome.code);
   },
 });
+const movement = new MovementControls(document.getElementById('movement')!, bound, async position => {
+  if (!client || !bound()) throw new DomainError('UNAUTHORIZED');
+  const result = await client.request('preferences.commit', { target: 'position', position });
+  if (!result.outcome.ok) throw new DomainError(result.outcome.code);
+  if (!('position' in result.outcome.result)) throw new DomainError('INVALID_MESSAGE'); return result.outcome.result;
+}, () => { document.getElementById('delivery')!.textContent = 'Canvas position could not be saved'; });
+const compact = new CompactView(bound, value => { compactMode = value; input.lock(); palette.refresh(); paint(); });
+function bound(): boolean { return !!client && !!lease && !!lastState && lastState.lease?.leaseId === lease.leaseId && leaseProof.valid(); }
 function lock(): void { drawing.hidden = true; input.lock(); palette.refresh(); renderer.clear(); }
-function ready(): boolean { return !!lastState && lastState.status.state === 'connected' && lastState.status.drawingEnabled && proof.valid() && leaseProof.valid() && !!lease; }
+function ready(): boolean { return !compactMode && !!lastState && lastState.status.state === 'connected' && lastState.status.drawingEnabled && proof.valid() && leaseProof.valid() && !!lease; }
 function paint(): void {
   if (!ready() || !canvas) { lock(); return; }
   drawing.hidden = false; if (!renderer.apply(canvas)) queueMicrotask(() => { void read(); }); pending.paint(); palette.refresh();
@@ -41,6 +51,7 @@ function apply(state: ViewState, issuedAt?: number): void {
   if (issuedAt !== undefined) proof.acceptCorrelated(issuedAt, state.status.proofExpiresInMs);
   if (state.status.state !== 'connected' || state.status.proofExpiresInMs === 0) proof.invalidate();
   status.textContent = statusLabel(state.status, proof.valid()); if (state.canvas) canvas = state.canvas; paint();
+  movement.hydrate(state.preferences.position, issuedAt); compact.refresh();
   palette.hydrate(state.preferences, issuedAt); input.observe(state, issuedAt);
 }
 async function read(): Promise<void> {
@@ -78,7 +89,7 @@ async function bootstrap(event: MessageEvent<unknown>): Promise<void> {
 window.addEventListener('message', bootstrap);
 let lastRenew = 0;
 const ticker = setInterval(() => {
-  if (!ready()) lock(); if (performance.now() - lastRenew >= 1000) { lastRenew = performance.now(); void renew(); } void read();
+  if (!ready()) lock(); movement.refresh(); compact.refresh(); if (performance.now() - lastRenew >= 1000) { lastRenew = performance.now(); void renew(); } void read();
 }, 250);
 document.addEventListener('visibilitychange', () => { if (!ready()) lock(); if (!document.hidden) { void renew(); void read(); } });
 document.getElementById('retry')!.addEventListener('click', event => { if (event.isTrusted && client) void client.request('session.retry', {}).then(() => read()); });

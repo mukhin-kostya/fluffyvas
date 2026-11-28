@@ -25,7 +25,7 @@ test('real local palette writes and continuous strokes converge on both native c
       const expected = COLORS[index]!.slice(1).match(/../g)!.map(value => parseInt(value, 16)); expected.push(255);
       await expect.poll(() => remote.evaluate((canvas, x) => Array.from((canvas as HTMLCanvasElement).getContext('2d')!.getImageData(x, 0, 1, 1).data), index)).toEqual(expected);
     }
-    const shell = (await pair.ownerHost.locator('[popover]').boundingBox())!;
+    const shell = await (await pair.owner.frameElement()).evaluate(element => { const rect = (element as HTMLIFrameElement).getBoundingClientRect(); return { x: rect.x, y: rect.y }; });
     const localBox = await local.evaluate(canvas => { const box = canvas.getBoundingClientRect(); return { x: box.x, y: box.y }; });
     const box = { x: shell.x + localBox.x, y: shell.y + localBox.y };
     await pair.ownerHost.mouse.move(box.x + 2, box.y + 18); await pair.ownerHost.mouse.down();

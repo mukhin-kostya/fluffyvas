@@ -255,21 +255,21 @@ preference rules when disconnected; palette changes remain locked when required.
 
 ### Tests
 
-- [ ] T061 [P] [US4] Define edge-drag/scroll/zoom/resize/compact-mode browser checks in `tests/e2e/placement.spec.ts`, including transformed page roots, release outside, no click-through/painting and unchanged peer placement.
+- [X] T061 [P] [US4] Define edge-drag/scroll/zoom/resize/compact-mode browser checks in `tests/e2e/placement.spec.ts`, including transformed page roots, release outside, no click-through/painting and unchanged peer placement.
 
-- [ ] T062 [P] [US4] Define normalized-position/clamping/local-only preference checks in `tests/unit/placement.test.ts`, including out-of-bounds saved positions, viewport changes and sender-specific position/color permissions.
+- [X] T062 [P] [US4] Define normalized-position/clamping/local-only preference checks in `tests/unit/placement.test.ts`, including out-of-bounds saved positions, viewport changes and sender-specific position/color permissions.
 
 ### Implementation
 
-- [ ] T063 [P] [US4] Implement the retained non-modal top-layer fixed shell and four local drag handles in `src/content/shell.ts` and `src/content/shell.css`; stop capture on release/cancel/blur and touch no unrelated page elements.
+- [X] T063 [P] [US4] Implement the retained non-modal top-layer fixed shell and four local drag handles in `src/content/shell.ts` and `src/content/shell.css`; stop capture on release/cancel/blur and touch no unrelated page elements.
 
-- [ ] T064 [P] [US4] Implement viewport normalization, clamping and drag/zoom/resize placement calculations in `src/content/placement.ts`, using the canonical local position model rather than page scroll coordinates.
+- [X] T064 [P] [US4] Implement viewport normalization, clamping and drag/zoom/resize placement calculations in `src/content/placement.ts`, using the canonical local position model rather than page scroll coordinates.
 
-- [ ] T065 [US4] Wire local movement intents in `src/overlay/movement.ts` and `src/content/shell.ts` through T038's existing preferences.commit handler; keep one write route, enforce shell-position-only provenance, and route view.place from local storage without introducing a second handler.
+- [X] T065 [US4] Wire local movement intents in `src/overlay/movement.ts` and `src/content/shell.ts` through T038's existing preferences.commit handler; keep one write route, enforce shell-position-only provenance, and route view.place from local storage without introducing a second handler.
 
-- [ ] T066 [US4] Implement responsive compact status/reopen controls inside the authorized frame in `src/overlay/compact.ts` and `src/overlay/styles.css`; shell sizing uses local viewport data, without a new host-page bridge or peer-derived placement.
+- [X] T066 [US4] Implement responsive compact status/reopen controls inside the authorized frame in `src/overlay/compact.ts` and `src/overlay/styles.css`; shell sizing uses local viewport data, without a new host-page bridge or peer-derived placement.
 
-- [ ] T067 [US4] Integrate shell/bootstrap placement in `src/content/main.ts`, run T061/T062, and record measured scroll drift, reachability and local-preference independence in `docs/evidence/us4.md` against SC-006/012.
+- [X] T067 [US4] Integrate shell/bootstrap placement in `src/content/main.ts`, run T061/T062, and record measured scroll drift, reachability and local-preference independence in `docs/evidence/us4.md` against SC-006/012.
 
 **Checkpoint**: SC-006 and applicable SC-012 controls pass. All five user stories are
 implemented; cross-cutting release evidence remains below.

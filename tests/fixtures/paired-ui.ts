@@ -3,10 +3,12 @@ import { launchExtension } from './extension.js';
 import { website, grantFixtureSite } from './website.js';
 import type { Locator, Page } from '@playwright/test';
 export async function clickOverlay(host: Page, target: Locator, offset?: { x: number; y: number }): Promise<void> {
-  // Playwright's cross-frame click offset cannot traverse the closed host shadow.
-  // Use actual browser pointer input at the retained shell + frame-local coordinates.
+  // Read the retained iframe's native parent rectangle across the closed host shadow,
+  // then send actual pointer input at its frame-local control coordinates.
   await host.bringToFront();
-  const shell = (await host.locator('[popover]').boundingBox())!;
+  const frame = host.frames().find(frame => frame.url().endsWith('/overlay/index.html'));
+  if (!frame) throw new Error('Fixture overlay absent');
+  const shell = await (await frame.frameElement()).evaluate(element => { const rect = (element as HTMLIFrameElement).getBoundingClientRect(); return { x: rect.x, y: rect.y }; });
   const rect = await target.evaluate(element => { const box = element.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height }; });
   const x = shell.x + rect.x + (offset?.x ?? rect.width / 2), y = shell.y + rect.y + (offset?.y ?? rect.height / 2);
   await host.mouse.move(x, y, { steps: 4 });
