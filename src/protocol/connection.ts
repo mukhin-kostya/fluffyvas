@@ -46,7 +46,7 @@ export class ConnectionStateMachine {
   status(): SessionStatus {
     const ready = this.refresh();
     return { state: this.value.state, error: this.error, siteAccess: 'unknown', drawingEnabled: false,
-      paletteEnabled: false, retryMode: 'none', retryRequiresAction: false, proofExpiresInMs: ready ? this.readiness.remainingMs() : 0,
+      paletteEnabled: false, retryMode: 'none', recoveryRole: null, retryRequiresAction: false, proofExpiresInMs: ready ? this.readiness.remainingMs() : 0,
       recoveryRemainingMs: 0, codeRemainingMs: 0, generationWaitMs: 0, invalidImportWaitMs: 0, pendingCells: 0, discardedUnconfirmed: false };
   }
 }

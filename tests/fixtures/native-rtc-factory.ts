@@ -6,6 +6,9 @@ import { controlledRtc, controls } from './controlled-rtc.js';
 let native: RTCPeerConnection | null = null;
 const history: string[] = [];
 chrome.runtime.onMessage.addListener((message: unknown, _sender, respond) => {
+  if (message === 'fluffyvas-test-summary') { respond(controls.summary()); return; }
+  if (message === 'fluffyvas-test-close') { controls.close(); respond({ accepted: true }); return; }
+  if (message === 'fluffyvas-test-hold-pong') { controls.hold('pong'); respond({ accepted: true }); return; }
   if (message === 'fluffyvas-test-hold-final-ack') { controls.hold('commit_ack'); respond({ accepted: true }); return; }
   if (message === 'fluffyvas-test-release') { controls.release(); respond({ accepted: true }); return; }
   if (message !== 'fluffyvas-test-native-state') return;

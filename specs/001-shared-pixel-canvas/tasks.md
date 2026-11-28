@@ -178,29 +178,29 @@ locked. Test challenge issuance and delayed response separately as SC-007 requir
 
 ### Tests
 
-- [ ] T041 [P] [US5] Define `tests/unit/recovery.test.ts` for quiescent same-channel continuity without another handshake, post-entry challenge freshness, preserved message numbers, pending-transaction fallback to manual generation, final-ack loss, owner authority, mismatch and operation retries across generations.
+- [X] T041 [P] [US5] Define `tests/unit/recovery.test.ts` for quiescent same-channel continuity without another handshake, post-entry challenge freshness, preserved message numbers, pending-transaction fallback to manual generation, final-ack loss, owner authority, mismatch and operation retries across generations.
 
-- [ ] T042 [P] [US5] Define persistent-identity/restart/expiry contract checks in `tests/contract/session-recovery.test.ts`, including missing/corrupt/expired certificate/state, provisional guest generation, rollback and old-code rejection.
+- [X] T042 [P] [US5] Define persistent-identity/restart/expiry contract checks in `tests/contract/session-recovery.test.ts`, including missing/corrupt/expired certificate/state, provisional guest generation, rollback and old-code rejection.
 
-- [ ] T043 [P] [US5] Define `tests/e2e/recovery.spec.ts` for repeated idle same-channel recovery with no second hello/snapshot/ready, delayed pre-lock proofs, suspension, valid transaction races, manual replacement for interrupted work, no offline strokes and explicit Retry after actual protocol violations.
+- [X] T043 [P] [US5] Define `tests/e2e/recovery.spec.ts` for repeated idle same-channel recovery with no second hello/snapshot/ready, delayed pre-lock proofs, suspension, valid transaction races, manual replacement for interrupted work, no offline strokes and explicit Retry after actual protocol violations.
 
 ### Implementation
 
-- [ ] T044 [P] [US5] Implement replacement-generation committed/prepared reconciliation and owner-authorized snapshot restoration in `src/protocol/recovery.ts`; preserve durable commits after ack loss, reject invented/future history and disclose discarded work. Keep this full sync separate from the surviving-channel continuity path.
+- [X] T044 [P] [US5] Implement replacement-generation committed/prepared reconciliation and owner-authorized snapshot restoration in `src/protocol/recovery.ts`; preserve durable commits after ack loss, reject invented/future history and disclose discarded work. Keep this full sync separate from the surviving-channel continuity path.
 
-- [ ] T045 [US5] Implement complete manual resume offer/reply exchange in `src/offscreen/resume.ts`, reusing original keys/pins and atomically fencing issued/authenticated generations before restored applied/ready proof; pasted metadata never advances authority.
+- [X] T045 [US5] Implement complete manual resume offer/reply exchange in `src/offscreen/resume.ts`, reusing original keys/pins and atomically fencing issued/authenticated generations before restored applied/ready proof; pasted metadata never advances authority.
 
-- [ ] T046 [US5] Implement the quiescent surviving-channel gate and bounded cancellation owner in `src/offscreen/reconnect.ts`; require intact handshake/state/sequence and a challenge issued during recovery, never resend handshake messages, and close/offer manual replacement for unresolved work, a valid lock-boundary transaction, lost continuity or timeout. Do not renew retention from pre-lock proofs; actual protocol errors suppress automatic recovery.
+- [X] T046 [US5] Implement the quiescent surviving-channel gate and bounded cancellation owner in `src/offscreen/reconnect.ts`; require intact handshake/state/sequence and a challenge issued during recovery, never resend handshake messages, and close/offer manual replacement for unresolved work, a valid lock-boundary transaction, lost continuity or timeout. Do not renew retention from pre-lock proofs; actual protocol errors suppress automatic recovery.
 
-- [ ] T047 [P] [US5] Implement atomic session/key retention renewal and deadline/rollback cleanup in `src/identity/expiry.ts`; purge unsafe/expired state before UI hydration and never renew retention from a code, duplicate, Retry or stale proof.
+- [X] T047 [P] [US5] Implement atomic session/key retention renewal and deadline/rollback cleanup in `src/identity/expiry.ts`; purge unsafe/expired state before UI hydration and never renew retention from a code, duplicate, Retry or stale proof.
 
-- [ ] T048 [P] [US5] Implement complete persisted-record validation and fail-closed hydration in `src/identity/session-record.ts`; reject mismatched membership, keys, counters, committed/prepared history or expiry without silent identity rotation.
+- [X] T048 [P] [US5] Implement complete persisted-record validation and fail-closed hydration in `src/identity/session-record.ts`; reject mismatched membership, keys, counters, committed/prepared history or expiry without silent identity rotation.
 
-- [ ] T049 [P] [US5] Implement explicit recovery/Retry/Leave/fresh-pairing UI and discarded-work explanations in `src/popup/recovery.ts` and `src/overlay/status.ts`, driven by fixed typed states rather than remote text.
+- [X] T049 [P] [US5] Implement explicit recovery/Retry/Leave/fresh-pairing UI and discarded-work explanations in `src/popup/recovery.ts` and `src/overlay/status.ts`, driven by fixed typed states rather than remote text; derive the local SessionStatus.recoveryRole control choice from the validated retained record, as defined in data-model.md#task-field-index.
 
-- [ ] T050 [P] [US5] Implement terminal incoming schema/role/phase/size/rate/queue violation handling in `src/offscreen/protocol-errors.ts`; close/lock immediately without response amplification, keep only permitted recovery state and require a new explicit Retry without extending its deadline.
+- [X] T050 [P] [US5] Implement terminal incoming schema/role/phase/size/rate/queue violation handling in `src/offscreen/protocol-errors.ts`; close/lock immediately without response amplification, keep only permitted recovery state and require a new explicit Retry without extending its deadline.
 
-- [ ] T051 [US5] Integrate both recovery paths and cleanup in `src/offscreen/coordinator.ts`, run T041–T043, and record same-channel continuity, manual reconciliation and issuance-based deadlines in `docs/evidence/us5.md`; demonstrate the current-page MVP from clean installation through palette selection without T057/T065.
+- [X] T051 [US5] Integrate both recovery paths and cleanup in `src/offscreen/coordinator.ts`, run T041–T043, and record same-channel continuity, manual reconciliation and issuance-based deadlines in `docs/evidence/us5.md`; demonstrate the current-page MVP from clean installation through palette selection without T057/T065.
 
 **Checkpoint**: SC-007/008 and applicable deletion/failure criteria pass, including
 final-ack loss and explicit-Retry-only protocol errors. Quiescent same-channel recovery
@@ -504,6 +504,6 @@ Task generation does not change reviewer-owned checklist markers or authorize pu
 
 **Parallel opportunities**: 46 tasks carry `[P]`, subject to their exact prerequisites.
 All 74 tasks use a checkbox, sequential ID, applicable story label and explicit
-repository file paths. All 123 indexed constrained field addresses have resolving citations
+repository file paths. All 124 indexed constrained field addresses have resolving citations
 in implementing tasks. No application test or implementation task has been run by this
 generation command.

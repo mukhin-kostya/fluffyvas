@@ -265,6 +265,7 @@ this local bound and peer readiness.
 | `recoveryRemainingMs`, `codeRemainingMs` | Integers 0–600000; separate lifetime indicators, never new retention |
 | `generationWaitMs`, `invalidImportWaitMs` | Integers 0–60000, reflecting the separate rolling rate-limit counters |
 | `pendingCells` | Integer 0–512; pending changes are never labeled confirmed |
+| `recoveryRole` | `owner`, `guest` or null; locally retained role, for selecting the correct manual recovery controls; never peer-supplied UI authority |
 | `discardedUnconfirmed` | Boolean; fixed local explanation if recovery discarded work |
 
 `ViewState` is exactly `{canvas, status, preferences, lease}`. canvas is null or exactly

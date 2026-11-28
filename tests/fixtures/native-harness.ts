@@ -6,14 +6,18 @@ import { ID, ACTOR } from './protocol.js';
 import { Coordinator } from '../../src/offscreen/coordinator.js';
 import { DomainError } from '../../src/protocol/errors.js';
 import { controls, controlledRtc } from './controlled-rtc.js';
-import type { Operation } from '../../src/protocol/model.js';
+import type { Operation, Session } from '../../src/protocol/model.js';
 import { LocalAdmissionStore } from '../../src/identity/local-admission.js';
 import { ReplayMarkerStore, addReplayMarker } from '../../src/identity/replay-markers.js';
+import { ExpiryStore } from '../../src/identity/expiry.js';
+import { blankSnapshot } from '../../src/protocol/grid.js';
+import { operationDigest } from '../../src/protocol/digests.js';
+import { prepareOperation } from '../../src/protocol/sequencer.js';
 import { ManualClock } from './faults.js';
 import { decodeBundle, encodeBundle } from '../../src/protocol/manual-codec.js';
 // Deterministic native transport fixture: assert the production discovery configuration,
 // then gather host candidates only. External STUN/network acceptance remains separate.
-const coordinator = new Coordinator(undefined, undefined, undefined, undefined, controlledRtc);
+let coordinator = new Coordinator(undefined, undefined, undefined, undefined, controlledRtc);
 const pairing = {
   async create() { await coordinator.initialize();
     const result = await coordinator.handle('popup', { channelId: ID, messageNo: 1 }, { type: 'pair.create', payload: { consent: true } });
@@ -62,6 +66,82 @@ const canvas = {
   },
   state() { const session = coordinator.session; if (!session) throw new Error('Missing native fixture session');
     const value = session.committed; return { revision: value.revision, hash: value.hash, ownerWatermark: value.ownerWatermark, guestWatermark: value.guestWatermark }; },
+};
+type RecordFault = 'valid' | 'missing-key' | 'missing-session' | 'expired' | 'rollback' | 'bad-pin' | 'bad-grid' | 'bad-counter' | 'bad-prepared' | 'renew-fault';
+const recovery = {
+  async cancelCreate(turns: number) {
+    await coordinator.initialize();
+    const pending = coordinator.handle('popup', { channelId: ID, messageNo: 11 }, { type: 'pair.create', payload: { consent: true } });
+    for (let n = 0; n < turns; n++) await Promise.resolve();
+    await coordinator.leave();
+    let result = 'ACCEPTED'; try { await pending; } catch (error) { result = error instanceof DomainError ? error.code : 'UNEXPECTED'; }
+    const stored = await coordinator.database.snapshot();
+    return { result, cleared: stored.session === undefined && stored.sessionKey === undefined, state: coordinator.state().status.state };
+  },
+  async rejected(code: string) {
+    try { await coordinator.handle('popup', { channelId: ID, messageNo: 10 }, { type: 'pair.resumeReply', payload: { code } }); return 'ACCEPTED'; }
+    catch (error) { return error instanceof DomainError ? error.code : 'UNEXPECTED'; }
+  },
+  error: () => coordinator.state().status.error,
+  mode: () => coordinator.state().status.retryMode,
+  retention: () => coordinator.session?.recoveryExpiresAt ?? 0,
+  async withoutRetry() {
+    try { await coordinator.handle('popup', { channelId: ID, messageNo: 9 }, { type: 'pair.resumeOffer', payload: {} }); return 'ACCEPTED'; }
+    catch (error) { return error instanceof DomainError ? error.code : 'UNEXPECTED'; }
+  },
+  async recordProbe(mode: RecordFault) {
+    const faults = new FaultSwitch(), database = new LocalDatabase(indexedDB, faults), clock = new ManualClock();
+    await database.atomic(draft => { draft.session = undefined; draft.sessionKey = undefined; });
+    const installation = await installationId(database), now = clock.wallNow();
+    const key = await new CertificateStore(database).create(ID, ID, 'owner', now);
+    const session: Session = { sessionId: ID, ownerParticipantId: ID, guestParticipantId: ACTOR, ownerInstallationId: installation,
+      guestInstallationId: ACTOR, role: 'owner', localFingerprint: key.fingerprint, peerFingerprint: '1'.repeat(64), established: true,
+      issuedGeneration: 0, lastAuthenticatedGeneration: 0, lastMutualContactWallTime: now, recoveryExpiresAt: key.retentionDeadline,
+      lastSeenWallTime: now, nextLocalCounter: 1, committed: await blankSnapshot(ID), prepared: null };
+    if (mode === 'bad-prepared') {
+      const value = { actorId: ID, counter: 1, operationId: ACTOR, cells: [[0, 2]] as const };
+      const operation = { ...value, operationDigest: await operationDigest(ID, value) };
+      session.prepared = await prepareOperation(session, operation); session.nextLocalCounter = 2; session.prepared.grid[0] = 7;
+    }
+    if (mode === 'bad-grid') session.committed.grid[0] = 7;
+    if (mode === 'bad-counter') session.nextLocalCounter = 0;
+    if (mode === 'rollback') session.lastSeenWallTime = now + 1;
+    await database.atomic(draft => { draft.session = mode === 'missing-session' ? undefined : session;
+      if (mode === 'missing-key') draft.sessionKey = undefined;
+      if (mode === 'bad-pin') draft.sessionKey = { ...key, fingerprint: '0'.repeat(64) };
+    });
+    if (mode === 'expired') clock.advance(600_000);
+    const expiry = new ExpiryStore(database, clock); let accepted = false;
+    try {
+      const hydrated = await expiry.hydrate(installation); accepted = !!hydrated;
+      if (mode === 'renew-fault' && hydrated) {
+        clock.advance(1000); faults.failOnce('before-commit');
+        try { await expiry.renew(hydrated.session, hydrated.key, () => true); } catch { /* Expected atomic abort. */ }
+        const saved = await database.snapshot();
+        const unchanged = (saved.session as Session).recoveryExpiresAt === session.recoveryExpiresAt &&
+          (saved.sessionKey as import('../../src/protocol/model.js').SessionKey).retentionDeadline === key.retentionDeadline;
+        const renewed = await expiry.renew(hydrated.session, hydrated.key, () => true);
+        accepted = unchanged && renewed.session.recoveryExpiresAt === now + 601_000 && renewed.key.retentionDeadline === renewed.session.recoveryExpiresAt;
+      }
+    } catch { /* Unsafe records must be purged before hydration. */ }
+    const saved = await database.snapshot(), cleared = saved.session === undefined && saved.sessionKey === undefined;
+    await database.atomic(draft => { draft.session = undefined; draft.sessionKey = undefined; }); await database.close();
+    return { accepted, cleared };
+  },
+  async restart() { await coordinator.dispose(); coordinator = new Coordinator(undefined, undefined, undefined, undefined, controlledRtc); await coordinator.initialize(); },
+  identity() { const session = coordinator.session; if (!session) throw new Error('Missing test session');
+    return { localPin: session.localFingerprint, peerPin: session.peerFingerprint, generation: session.lastAuthenticatedGeneration, issued: session.issuedGeneration };
+  },
+  async offer() { await coordinator.handle('popup', { channelId: ID, messageNo: 5 }, { type: 'session.retry', payload: {} });
+    const result = await coordinator.handle('popup', { channelId: ID, messageNo: 6 }, { type: 'pair.resumeOffer', payload: {} });
+    if (!('code' in result)) throw new Error('Expected recovery offer'); return result.code;
+  },
+  async reply(code: string) {
+    if ((await decodeBundle(code, Date.now())).bundle.kind === 'resume-offer')
+      await coordinator.handle('popup', { channelId: ID, messageNo: 7 }, { type: 'session.retry', payload: {} });
+    const result = await coordinator.handle('popup', { channelId: ID, messageNo: 8 }, { type: (await decodeBundle(code, Date.now())).bundle.kind === 'resume-offer' ? 'pair.resumeReply' : 'pair.acceptReply', payload: { code } });
+    return 'code' in result ? result.code : '';
+  },
 };
 // This entry is bundled only into .test-build, never the installed extension.
 async function databaseProbe() {
@@ -130,8 +210,8 @@ async function markerProbe() {
   await database.close(); return { rejected, expired: true };
 }
 Object.defineProperty(globalThis, '__fluffyvasTest', {
-  value: Object.freeze({ ready: true, databaseProbe, certificateProbe, admissionProbe, markerProbe, pairing, canvas }), writable: false, configurable: false,
+  value: Object.freeze({ ready: true, databaseProbe, certificateProbe, admissionProbe, markerProbe, pairing, canvas, recovery }), writable: false, configurable: false,
 });
 declare global { var __fluffyvasTest: { ready: boolean; databaseProbe: typeof databaseProbe; certificateProbe: typeof certificateProbe;
-  admissionProbe: typeof admissionProbe; markerProbe: typeof markerProbe; pairing: typeof pairing; canvas: typeof canvas }; }
+  admissionProbe: typeof admissionProbe; markerProbe: typeof markerProbe; pairing: typeof pairing; canvas: typeof canvas; recovery: typeof recovery }; }
 export {};

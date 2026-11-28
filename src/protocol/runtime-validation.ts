@@ -40,11 +40,11 @@ function cells(v: unknown): void {
 export function validateStatus(v: unknown, coordinator: boolean): void {
   record(v, ['state', 'error', 'siteAccess', 'drawingEnabled', 'paletteEnabled', 'retryMode',
     'retryRequiresAction', 'proofExpiresInMs', 'recoveryRemainingMs', 'codeRemainingMs',
-    'generationWaitMs', 'invalidImportWaitMs', 'pendingCells', 'discardedUnconfirmed']);
+    'generationWaitMs', 'invalidImportWaitMs', 'pendingCells', 'discardedUnconfirmed', 'recoveryRole']);
   requireValid(inList(v.state, states) && (v.error === null || inList(v.error, ERROR_CODES)) &&
     inList(v.siteAccess, ['granted', 'not-granted', 'unsupported', 'unknown', 'no-active-page']) &&
     bool(v.drawingEnabled) && bool(v.paletteEnabled) && inList(v.retryMode, modes) &&
-    bool(v.retryRequiresAction) && bounded(v.proofExpiresInMs, LIMITS.proofMs) &&
+    (v.recoveryRole === null || inList(v.recoveryRole, ['owner', 'guest'])) && bool(v.retryRequiresAction) && bounded(v.proofExpiresInMs, LIMITS.proofMs) &&
     bounded(v.recoveryRemainingMs, LIMITS.recoveryMs) && bounded(v.codeRemainingMs, LIMITS.invitationMs) &&
     bounded(v.generationWaitMs, 60_000) && bounded(v.invalidImportWaitMs, 60_000) &&
     bounded(v.pendingCells, LIMITS.pendingCells) && bool(v.discardedUnconfirmed));

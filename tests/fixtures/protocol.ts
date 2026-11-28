@@ -20,7 +20,7 @@ export const payloads: PeerPayloads = {
 };
 export const frame = (type: PeerType) => ({ v: 1, type, sessionId: ID, generation: 0, messageNo: 1, payload: payloads[type] });
 export const status: SessionStatus = { state: 'not-connected', error: null, siteAccess: 'unknown',
-  drawingEnabled: false, paletteEnabled: false, retryMode: 'none', retryRequiresAction: false,
+  drawingEnabled: false, paletteEnabled: false, retryMode: 'none', recoveryRole: null, retryRequiresAction: false,
   proofExpiresInMs: 0, recoveryRemainingMs: 0, codeRemainingMs: 0, generationWaitMs: 0,
   invalidImportWaitMs: 0, pendingCells: 0, discardedUnconfirmed: false };
 export const offer: ManualBundle = { v: 1, kind: 'offer', messageNo: 1, sessionId: ID, invitationId: OP,

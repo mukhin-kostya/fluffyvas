@@ -131,6 +131,11 @@ export class CanvasSession {
     }
   }
   tick(): void { if (this.stopped) return; if (this.stalled()) this.hooks.failed(); else void this.pump(); }
+  discardUnsent(): boolean {
+    const discarded = this.strokes.pendingCells > 0; this.strokes.clear();
+    for (let i = this.order.length - 1; i >= 0; i--) if (this.order[i]!.kind === 'local') this.order.splice(i, 1);
+    return discarded;
+  }
   stop(): void {
     this.stopped = true; if (this.deadline) clearTimeout(this.deadline); this.deadline = null;
     this.strokes.clear(); this.order.length = 0; this.ownProposal = null; this.guestProposal = null;

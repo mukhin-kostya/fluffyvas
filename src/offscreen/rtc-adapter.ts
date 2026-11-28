@@ -14,6 +14,9 @@ export class NativeRtc {
   private closed = false;
   private readonly outgoing: string[] = [];
   private outgoingBytes = 0;
+  private applicationOpened = false;
+  private readonly openingFrames: string[] = [];
+  private openingBytes = 0;
   private expectedFingerprint: string | null = null;
   private readonly abort = new AbortController();
   constructor(readonly role: Role, key: SessionKey, private readonly hooks: RtcHooks, private readonly clock: Clock = systemClock,
@@ -37,11 +40,20 @@ export class NativeRtc {
     channel.onbufferedamountlow = () => { try { this.drain(); } catch { this.hooks.failed(); } };
     channel.onmessage = event => {
       if (this.closed) return;
-      try { requireValid(typeof event.data === 'string'); utf8Length(event.data, LIMITS.peerBytes); this.hooks.frame(event.data); }
+      try {
+        requireValid(typeof event.data === 'string'); const bytes = utf8Length(event.data, LIMITS.peerBytes);
+        if (!this.applicationOpened) {
+          requireValid(this.openingFrames.length < LIMITS.inboundFrames && this.openingBytes + bytes <= LIMITS.inboundBytes);
+          this.openingFrames.push(event.data); this.openingBytes += bytes;
+        } else this.hooks.frame(event.data);
+      }
       catch { this.hooks.violation(); }
     };
-    channel.onopen = () => { void this.verifyNativeIdentity().then(() => {
-      if (!this.closed) return this.hooks.opened();
+    channel.onopen = () => { void this.verifyNativeIdentity().then(async () => {
+      if (this.closed) return; await this.hooks.opened(); if (this.closed) return;
+      this.applicationOpened = true;
+      const frames = this.openingFrames.splice(0); this.openingBytes = 0;
+      for (const frame of frames) { if (this.closed) break; this.hooks.frame(frame); }
     }).catch(() => { if (!this.closed) this.hooks.failed(); }); };
     channel.onclose = channel.onerror = () => { if (!this.closed) this.hooks.failed(); };
   }
@@ -98,5 +110,5 @@ export class NativeRtc {
   }
   get open(): boolean { return !this.closed && this.channel?.readyState === 'open' && this.pc.connectionState === 'connected'; }
   get bufferedAmount(): number { return (this.channel?.bufferedAmount ?? 0) + this.outgoingBytes; }
-  close(): void { if (this.closed) return; this.closed = true; this.abort.abort(); this.outgoing.length = 0; this.outgoingBytes = 0; this.channel?.close(); this.pc.close(); }
+  close(): void { if (this.closed) return; this.closed = true; this.abort.abort(); this.outgoing.length = 0; this.outgoingBytes = 0; this.openingFrames.length = 0; this.openingBytes = 0; this.channel?.close(); this.pc.close(); }
 }

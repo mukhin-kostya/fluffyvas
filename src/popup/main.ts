@@ -5,6 +5,7 @@ import { systemClock, StatusDeadline } from '../protocol/clock.js';
 import { LIMITS } from '../protocol/constants.js';
 import { utf8Length } from '../protocol/validation.js';
 import { labels, errors } from './copy.js';
+import { recoveryControls } from './recovery.js';
 import { siteStatus } from './site-access.js';
 const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const consent = element<HTMLInputElement>('consent'), incoming = element<HTMLTextAreaElement>('incoming'), outgoing = element<HTMLTextAreaElement>('outgoing');
@@ -17,9 +18,17 @@ function showError(code: keyof typeof errors): void { const box = element('error
 function clearCode(): void { outgoing.value = ''; codeDeadline = 0; element('code-section').hidden = true; }
 function controls(): void {
   const phase = state?.status.state ?? 'not-connected';
+  const retained = !!state?.status.recoveryRole;
   const generationWait = state?.status.generationWaitMs ?? 0, importWait = state?.status.invalidImportWaitMs ?? 0;
-  element<HTMLButtonElement>('create').disabled = !opened || busy || generationWait > 0 || !consent.checked || !['not-connected', 'error'].includes(phase);
-  element<HTMLButtonElement>('accept').disabled = !opened || busy || importWait > 0 || !consent.checked || !incoming.value || !['not-connected', 'error'].includes(phase);
+  element<HTMLButtonElement>('create').disabled = !opened || busy || retained || generationWait > 0 || !consent.checked || !['not-connected', 'error'].includes(phase);
+  element<HTMLButtonElement>('accept').disabled = !opened || busy || retained || importWait > 0 || !consent.checked || !incoming.value || !['not-connected', 'error'].includes(phase);
+  element('create').hidden = retained; element('accept').hidden = retained;
+  const recovery = state ? recoveryControls(state.status) : { owner: false, guest: false, text: '' };
+  element('recovery-create').hidden = !recovery.owner; element('recovery-accept').hidden = !recovery.guest;
+  element<HTMLButtonElement>('recovery-create').disabled = busy || generationWait > 0;
+  element<HTMLButtonElement>('recovery-accept').disabled = busy || importWait > 0 || !incoming.value;
+  element('recovery-help').textContent = recovery.text; element('recovery-help').hidden = !recovery.text;
+  element('cancel').hidden = !['gathering-offer', 'gathering-reply', 'waiting-for-reply', 'waiting-for-owner', 'connecting', 'synchronizing'].includes(phase);
   element('import').hidden = phase !== 'waiting-for-reply';
   element<HTMLButtonElement>('import').disabled = busy || importWait > 0 || !incoming.value;
   const waits = [generationWait > 0 ? `Create another message in ${Math.ceil(generationWait / 1000)}s.` : '',
@@ -55,7 +64,7 @@ async function action<K extends RequestType>(type: K, payload: RuntimeRequests[K
       element('code-help').textContent = code.kind.endsWith('offer') ? 'Send this complete offer. Your partner will send a reply to import here.' : 'Send this complete reply back. Your partner must import it before you can draw.';
       element('code-section').hidden = systemClock.now() >= codeDeadline;
     }
-    if (['pair.acceptOffer', 'pair.acceptReply'].includes(type)) incoming.value = '';
+    if (['pair.acceptOffer', 'pair.acceptReply', 'pair.resumeReply'].includes(type)) incoming.value = '';
     if (type === 'session.leave' || type === 'pair.cancel') clearCode();
   } catch { if (owner === intent) showError('CHANNEL_CLOSED'); }
   finally { if (owner === intent) { busy = false; controls(); void refresh(); } }
@@ -70,6 +79,9 @@ async function refresh(): Promise<void> {
 function click(id: string, work: () => void): void { element(id).addEventListener('click', event => { if (event.isTrusted) work(); }); }
 click('create', () => { void action('pair.create', { consent: true }); });
 click('accept', () => { void action('pair.acceptOffer', { consent: true, code: incoming.value }); });
+click('recovery-create', () => { void action('pair.resumeOffer', {}); });
+click('recovery-accept', () => { void action('pair.resumeReply', { code: incoming.value }); });
+click('cancel', () => { void action('pair.cancel', {}); });
 click('import', () => { void action('pair.acceptReply', { code: incoming.value }); });
 click('leave', () => { void action('session.leave', {}); });
 click('retry', () => { void action('session.retry', {}); });

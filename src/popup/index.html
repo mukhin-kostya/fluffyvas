@@ -10,10 +10,11 @@
 <label class="consent"><input id="consent" type="checkbox"> <span>I understand how sharing works</span></label>
 <button id="create" type="button" disabled>Create offer</button>
 <label for="incoming">Connection message from your partner</label><textarea id="incoming" rows="3" placeholder="Paste the complete FV1: message" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-<div class="actions"><button id="accept" type="button" disabled>Accept offer</button><button id="import" type="button" hidden>Import reply</button></div>
+<p id="recovery-help" class="small" hidden></p><button id="recovery-create" type="button" hidden>Create recovery offer</button>
+<div class="actions"><button id="recovery-accept" type="button" hidden>Accept recovery offer</button><button id="accept" type="button" disabled>Accept offer</button><button id="import" type="button" hidden>Import reply</button></div>
 </section>
 <section id="code-section" hidden><h2>Your connection message</h2><p id="code-help"></p><textarea id="outgoing" aria-label="Your connection message" readonly rows="3" spellcheck="false"></textarea><div class="actions"><button id="copy" type="button">Copy message</button><span id="countdown"></span></div></section>
 <section class="site"><h2>Keep your canvas nearby</h2><p data-testid="site-status" id="site-status">No active page</p><button id="site" type="button">Allow on this site</button><p id="site-help" class="small">Click Allow, then accept Chrome’s site-access request in the address bar. Declining keeps your peer session intact.</p></section>
-<div class="actions"><button id="retry" type="button" hidden>Retry</button><button id="leave" type="button" class="secondary" hidden>Leave session</button></div>
+<div class="actions"><button id="cancel" type="button" hidden>Cancel exchange</button><button id="retry" type="button" hidden>Retry</button><button id="leave" type="button" class="secondary" hidden>Leave session</button></div>
 <p class="small" id="leave-help" hidden>Leaving clears this device now. Your partner is notified when reachable; otherwise their session locks when its proof expires and clears on its own deadline.</p>
 </main><script type="module" src="main.js"></script></body></html>

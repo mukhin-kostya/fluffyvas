@@ -393,3 +393,16 @@ merely because its acknowledgment is ready while the native send buffer is full.
 queue preserves order without introducing retransmission timers or an offline drawing
 queue. Existing progress/proof deadlines still apply. A deterministic adapter test checks
 both watermarks, order, capacity and closure cleanup.
+
+
+## 18. Implementation: role-specific manual recovery controls
+
+**Decision**: Include recoveryRole (owner, guest or null) in the exact local SessionStatus
+schema. Derive it only from the validated retained session. The popup offers generation
+creation to the original owner and recovery-offer acceptance to the original guest.
+The owner imports the resume-answer through existing pair.acceptReply, as contracted.
+
+**Rationale**: The previous local status shape could not select the two different recovery
+controls without exposing membership records or deliberately offering an unauthorized
+button. This is local output metadata only; the fourteen peer schemas and permissions
+are unchanged. The constitution/specification recovery behavior is preserved.

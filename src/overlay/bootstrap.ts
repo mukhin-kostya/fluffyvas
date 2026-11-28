@@ -2,7 +2,7 @@ import { RuntimeClient } from '../protocol/runtime-client.js';
 import { StatusDeadline } from '../protocol/clock.js';
 import type { CanvasOutput, Lease, ViewState } from '../protocol/model.js';
 import { validateBootstrap } from '../protocol/runtime-validation.js';
-import { statusLabel } from './status.js';
+import { statusLabel, recoveryHint } from './status.js';
 import { CanvasRenderer } from './render.js';
 import { Palette } from './palette.js';
 import { PendingLayer } from './pending.js';
@@ -36,6 +36,8 @@ function paint(): void {
 }
 function apply(state: ViewState, issuedAt?: number): void {
   lastState = state;
+  const hint = document.getElementById('recovery-note')!; hint.textContent = recoveryHint(state.status); hint.hidden = !hint.textContent;
+  document.getElementById('retry')!.hidden = !state.status.retryRequiresAction;
   if (issuedAt !== undefined) proof.acceptCorrelated(issuedAt, state.status.proofExpiresInMs);
   if (state.status.state !== 'connected' || state.status.proofExpiresInMs === 0) proof.invalidate();
   status.textContent = statusLabel(state.status, proof.valid()); if (state.canvas) canvas = state.canvas; paint();
@@ -79,6 +81,7 @@ const ticker = setInterval(() => {
   if (!ready()) lock(); if (performance.now() - lastRenew >= 1000) { lastRenew = performance.now(); void renew(); } void read();
 }, 250);
 document.addEventListener('visibilitychange', () => { if (!ready()) lock(); if (!document.hidden) { void renew(); void read(); } });
+document.getElementById('retry')!.addEventListener('click', event => { if (event.isTrusted && client) void client.request('session.retry', {}).then(() => read()); });
 document.getElementById('leave')!.addEventListener('click', event => {
   if (!event.isTrusted || !client) return; proof.invalidate(); lock(); void client.request('session.leave', {});
 });

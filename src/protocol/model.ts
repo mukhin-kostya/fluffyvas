@@ -54,7 +54,7 @@ export type CanvasOutput = { kind: 'snapshot'; value: CanvasSnapshot } | { kind:
 export interface SessionStatus {
   state: ConnectionState; error: ErrorCode | null;
   siteAccess: 'granted' | 'not-granted' | 'unsupported' | 'unknown' | 'no-active-page';
-  drawingEnabled: boolean; paletteEnabled: boolean; retryMode: RetryMode;
+  drawingEnabled: boolean; paletteEnabled: boolean; retryMode: RetryMode; recoveryRole: Role | null;
   retryRequiresAction: boolean; proofExpiresInMs: number; recoveryRemainingMs: number; codeRemainingMs: number;
   generationWaitMs: number; invalidImportWaitMs: number; pendingCells: number; discardedUnconfirmed: boolean;
 }

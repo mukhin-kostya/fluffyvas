@@ -185,6 +185,9 @@ matching session/roles/generation, completed state synchronization, and a fresh 
 Normal one-revision prepared/commit lag is allowed; unexplained divergence locks.
 No service lease exists. Never persist readiness or trust an old open-channel indication.
 
+`SessionStatus.recoveryRole` is the local retained owner/guest role, or null without an
+established session. It selects recovery controls; it does not authorize peer commands.
+
 `SessionStatus.proofExpiresInMs` is a local-output integer from zero through 5,000,
 derived from the validated monotonic peer-proof deadline at status construction. It is
 zero unless the protocol state also permits readiness. Receivers clamp it from their
@@ -310,6 +313,7 @@ trusting it after restart.
 | `ReplayMarker.invitationId`, `ReplayMarker.sessionId`, `ReplayMarker.createdAt`, `ReplayMarker.rejectUntil` | [Definition](#bounded-local-replay-markers). |
 | `Connection.state`, `Connection.attemptOwner`, `Connection.generation`, `Connection.offerDigest`, `Connection.answerDigest`, `Connection.challenge`, `Connection.peerFingerprint`, `Connection.workDeadline`, `Connection.appliedRevision`, `Connection.appliedHash` | [Definition](#connection-readiness-and-negotiation-volatile). |
 | `PeerProof.nonce`, `PeerProof.issuedAt`, `PeerProof.expiresAt`, `PeerProof.messageNo` | [Definition](#connection-readiness-and-negotiation-volatile). |
+| `SessionStatus.recoveryRole` | [Definition](#connection-readiness-and-negotiation-volatile); role-specific local controls are implemented in T049. |
 | `SessionStatus.proofExpiresInMs` | [Definition](#connection-readiness-and-negotiation-volatile); exact local output shape is in contracts/runtime-schemas.md. |
 | `PeerMessageWindow.nextSendMessageNo`, `PeerMessageWindow.lastReceivedNo`, `PeerMessageWindow.recentDigests`, `PeerMessageWindow.generation` | [Definition](#message-number-windows-and-recovery-fences). |
 | `RuntimeChannel.channelId`, `RuntimeChannel.nextSendMessageNo`, `RuntimeChannel.lastReceivedNo`, `RuntimeChannel.recentDigests`, `RuntimeChannel.inFlight`, `RuntimeChannel.cachedResults` | [Definition](#message-number-windows-and-recovery-fences). |
