@@ -41,3 +41,21 @@ A private rejection probe initially failed to recognize fixed validation errors.
 probe was corrected; the product already rejected the input. The final clean-install
 run passed all four measurement tests, including all 100 refusal and 20 recovery trials.
 Functional regression results are in validation.md.
+
+## Independent Linux CI checkpoint
+
+[GitHub run 46190238897](https://github.com/mukhin-kostya/fluffyvas/actions/runs/46190238897)
+passed the same four isolated tests on Ubuntu 24.04 after all functional suites:
+
+| Measurement | Observed Linux result |
+| --- | --- |
+| Locked input | 100/100 rejected |
+| Accepted changes | 2,000 cells; p95 427 ms; maximum 429 ms |
+| Transport envelope | Sampled native RTT maximum 2.00 ms plus configured 90 ms round trip |
+| Simultaneous conflicts | 100 trials; maximum convergence 450 ms |
+| View return | 20 selections + 10 reloads; maximum 112 ms; one original handshake |
+| Recovery | 10 same-channel + 10 manual replacement; maximum 296 ms |
+
+The functional Linux placement suite also observed 0 px drift across 20 scrolls.
+These are a second controlled implementation/toolchain checkpoint; physical-network
+and human acceptance remain pending as stated above.

@@ -24,10 +24,14 @@ Strict TypeScript including unused locals/parameters, production audits and diff
 whitespace checks passed. The final production audit inspected 12 local assets and
 399,178 JavaScript bytes. Timing results are in performance.md.
 
-The first GitHub-hosted run passed all 62 contracts and 26 browser cases, then exposed
-a compact-view test retaining an iframe across native toolbar-popup focus changes.
-The test now reacquires the current authorized frame; a hosted follow-up is pending.
-The production behavior and permissions did not change for this test correction.
+GitHub-hosted CI: **PASS** on source commit `e2b4108`,
+[run 46190238897](https://github.com/mukhin-kostya/fluffyvas/actions/runs/46190238897).
+The Ubuntu 24.04 clean install, production build/audits, 45 unit, 7 integration,
+62 native contract, 27 browser and 4 isolated performance tests all passed (145 total).
+The compact-view test reacquires the current authorized iframe after real toolbar-popup
+focus changes; it also passed on Linux. The optional ten-minute retention step was
+skipped in routine CI; its separately executed real observation is recorded in release.md.
+Documentation-only status updates do not rerun the unchanged source through CI.
 
 CI uses `.github/workflows/ci.yml`, pinned official
 [checkout](https://github.com/actions/checkout/releases/tag/v7.0.1) and

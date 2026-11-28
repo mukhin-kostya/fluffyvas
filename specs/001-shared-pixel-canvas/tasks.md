@@ -291,7 +291,7 @@ measurements run after them without contention.
 
 - [X] T072 Implement and run controlled acceptance measurements in `tests/e2e/performance.spec.ts` and `docs/evidence/performance.md` for SC-002–SC-008, including required trial counts, latency envelope, simultaneous drawings and view-return timing; isolate timing runs from competing browser tests.
 
-- [ ] T073 Add the reproducible build/unit/contract/browser validation pipeline in `.github/workflows/ci.yml`, retaining only sanitized reports; run the documented quickstart commands and keep real-network/manual acceptance separate from deterministic CI.
+- [X] T073 Add the reproducible build/unit/contract/browser validation pipeline in `.github/workflows/ci.yml`, retaining only sanitized reports; run the documented quickstart commands and keep real-network/manual acceptance separate from deterministic CI.
 
 - [ ] T074 Complete the two-physical-computer direct-path, actual retention-expiry and network-flow/permission review evidence in `docs/evidence/release.md`, and document installation/usage in `README.md` using quickstart.md; mark release evidence passed only after actual observations, with human network/security review before merge/release per constitution.
 
