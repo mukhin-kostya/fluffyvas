@@ -57,13 +57,13 @@ another actor, local storage key, session, runtime command or peer connection.
 
 | Type | Exact payload | Sender and accepted phase/correlation |
 | --- | --- | --- |
-| `hello` | `{role: Role, participantId: Id, peerParticipantId: Id, fingerprint: Fingerprint, peerFingerprint: Fingerprint, offerHash: Digest, readyChallenge: Nonce}` | Both peers, once as their first new frame (`messageNo=1`) after pinned native DTLS. IDs/role/pins must match local selection; `offerHash` is the selected current initial/resume offer's exact decoded-byte digest. No state is installed from hello. |
+| `hello` | `{role: Role, participantId: Id, peerParticipantId: Id, fingerprint: Fingerprint, peerFingerprint: Fingerprint, offerHash: Digest, readyChallenge: Nonce}` | Both peers, once per native channel/generation as their first new frame (`messageNo=1`) after pinned native DTLS. IDs/role/pins must match local selection; `offerHash` is the selected current initial/resume offer's exact decoded-byte digest. No state is installed from hello. |
 | `sync.summary` | `{committed: State, lastOperations: LastOperations, prepared: PreparedSummary|null}` | Both peers, once after valid hello and before snapshot installation. Compare against local committed/prepared history under recovery rules. Initial pairing permits only the known initial state and null preparation/stamps. |
 | `sync.snapshot` | `{state: State, lastOperations: LastOperations, pixels: Pixels}` | Owner only, once after both summaries and a locally valid reconciliation decision; guest accepts only its expected owner-authorized committed state. Locally recompute pixels/hash/watermarks/history. A snapshot cannot bypass a required retained preparation or replace a valid commit. |
 | `sync.applied` | `{state: State}` | Both peers, after local durable installation of the selected snapshot, identifying exactly that state. Owner sends only after exporting the expected snapshot. |
 | `ready` | `{state: State, challengeResponse: Nonce}` | Both peers, once after local installation and receipt of the peer's matching `sync.applied`. State must match; response must equal this receiver's own hello challenge. Fresh heartbeat proof is also required to unlock. |
-| `proposal` | `Operation` | Guest only while ready, or an exact idempotent/stale operation retry as defined below. Actor must be guest; at most one operation outstanding per actor. Owner-local proposals use the same validator internally and never impersonate a guest frame. |
-| `prepare` | `{base: State, next: State, operation: Operation}` | Owner only while ready, one expected revision at a time. `base` equals guest's committed state and next revision is base+1. Guest-attributed operations must exactly match its retained local proposal; owner-attributed operations may change only valid pixels and owner watermark. Recompute next state. |
+| `proposal` | `Operation` | Guest only after the operational handshake; new drawing is admitted only while ready, or an exact idempotent/stale retry follows the rules below. Actor must be guest; at most one operation outstanding per actor. A valid lock-boundary race follows the recovery disposition below. Owner-local proposals never impersonate a guest frame. |
+| `prepare` | `{base: State, next: State, operation: Operation}` | Owner only after the operational handshake, one expected revision at a time; apply new work only while ready. `base` equals guest's committed state and next revision is base+1. Guest-attributed work matches its retained local proposal; owner-attributed work advances only owner watermark. Recompute next state; a valid lock-boundary race follows the recovery disposition below. |
 | `prepared` | `TransactionAck` | Guest only; `refMessageNo` identifies the owner's retained `prepare`. Guest has durably stored that exact preparation. Owner accepts only in the corresponding prepared-wait stage. |
 | `commit` | `TransactionAck` | Owner only; `refMessageNo` identifies the guest's `prepared`. Owner has already atomically committed that preparation. Guest accepts only its matching retained preparation. |
 | `commit_ack` | `TransactionAck` | Guest only; `refMessageNo` identifies the owner's `commit`. Guest has atomically installed that exact commit; owner accepts only its corresponding commit-wait stage. |
@@ -91,7 +91,8 @@ in-flight commit, expected prepared/committed lag is not unexplained divergence 
 not itself disable Connected. An exact `prepared`, `commit` or `commit_ack` matching the
 retained transaction remains a valid phase transition if a reachability timeout has
 already locked drawing; it cannot by itself unlock drawing or renew proof/retention.
-A two-second progress stall locks and reconciles under the protocol; do not rewrite a
+A two-second progress stall locks and requires manual replacement/reconciliation if work
+is unresolved; it cannot start a second same-generation handshake. Do not rewrite a
 valid late transaction message as an unsolicited future message solely because UI is
 locked. Numbered repeats still follow the earlier no-effect rule.
 
@@ -100,6 +101,19 @@ local durable installation and applied proofs from both, ready from both, and fr
 heartbeat proof. Do not wait for peer ready before sending local ready once its conditions
 are met. Owner commits only its locally durable record; a guest summary cannot authorize a
 new owner commit. Impossible reconciliation remains locked and closes with STATE_MISMATCH.
+
+Hello and the full sync/applied/ready sequence occur once per native channel/generation.
+[Quiescent same-channel recovery](peer-protocol.md#surviving-channel-quiescent-continuity-only)
+preserves that completed synchronization and the sequence windows; it emits only new
+ping/pong liveness work, never another hello/snapshot/ready exchange. The new challenge
+must be issued during the current recovery attempt; an older response cannot restore
+readiness or renew retention. The fast path requires no unresolved transaction at entry.
+An otherwise schema/context-valid proposal or prepare racing with that local lock is
+not admitted, applies no pixels, and closes the old channel for ordinary manual recovery;
+it is not treated as malformed solely because readiness changed in transit. All remaining
+invalid-role/phase/correlation/limit cases still close as protocol violations. Full state
+reconciliation, a progress stall with unresolved work or lost sequence context uses a
+replacement generation with original pins, never an in-band re-run of this handshake.
 
 ## Numbering, Duplicates and Retransmission
 

@@ -209,10 +209,19 @@ coordinator state before a new user intent; do not automatically repeat an unkno
 under a new number. Results containing codes/pixels remain only in authorized volatile
 contexts. No runtime dedup log becomes preference storage or survives session deletion.
 
-Existing ICE paths can recover automatically within 30 seconds except after a protocol
-violation, which requires explicit Retry as below. New candidates or a
-replacement peer connection require manual resume bundles, with the same pinned
-certificates, an increasing owner generation and fresh challenges. Time spent waiting
+Same-channel automatic recovery is limited to a quiescent established generation with
+intact completed-handshake/state provenance and sequence windows, and no unresolved
+proposal/preparation/commit at lock entry. It preserves those windows and requires a new
+challenge from the current recovery attempt, never a pre-lock response or repeated
+hello/sync/applied/ready. Check the gate in
+[the peer recovery contract](contracts/peer-protocol.md#surviving-channel-quiescent-continuity-only).
+The attempt is bounded by 30 seconds; protocol violations require explicit Retry as below.
+Unresolved work, a valid transaction racing with the lock, lost continuity/sequence state,
+channel closure or timeout requires manual replacement even if the old path is reachable.
+Only a replacement generation performs full committed/prepared reconciliation and new
+applied/ready proofs, using the same pinned certificates and a newer owner generation.
+Ordinary healthy one-revision transaction lag alone does not trigger this recovery gate.
+Time spent waiting
 for a person to copy/paste is separate from bounded gathering/active connection work;
 all waiting is capped by the remaining invitation/recovery lifetime and native ICE viability.
 

@@ -26,8 +26,10 @@ Only the fixed inviter may sequence revisions. No peer becomes a replacement seq
 3. `sync.applied`: revision/hash after durable installation on the receiver.
 4. `ready`: matching revision/hash, generation and a fresh nonce challenge response.
 
-Only unlock after pinned peer identity, both applied/ready proofs and a fresh RTC
-heartbeat. No service lease or external admission authority exists. During normal commits,
+Initial pairing and each replacement generation unlock only after pinned peer identity,
+both applied/ready proofs and a fresh RTC heartbeat. A temporary lock on the same channel
+uses the narrowly defined continuity check below, not another handshake. No service lease
+or external admission authority exists. During normal commits,
 expected lag of the single identified in-flight revision
 is allowed without a full re-sync or disabling Connected. Unexplained divergence or
 progress timeout locks. Readiness is not persisted. Re-synchronization or storage failure
@@ -131,6 +133,43 @@ retransmissions are idempotent; no unbounded historical log is required.
 
 Drawing remains locked for the whole recovery, with both original selected connection keys.
 Fingerprint continuity is a transport/session check, not human verification or trust in data.
+
+### Surviving Channel: Quiescent Continuity Only
+
+Automatic recovery on the same native channel is permitted only for an established
+generation whose completed handshake, original pins, message-number windows and locally
+validated confirmed state all remain intact. At entry to the lock there must be no sent
+proposal awaiting a decision, retained preparation, unacknowledged commit, or other
+unresolved transaction. Clear unsent gesture/transport input with a pending-work notice;
+it is not a transaction to replay. A normal healthy in-flight commit remains allowed;
+this restriction applies when liveness loss has actually entered recovery.
+
+Keep the same session, generation, native channel and increasing message numbers. The
+completed handshake's synchronization provenance remains valid for this quiescent state;
+do not resend hello, summary, snapshot, applied or ready. Send a new ping during the current
+recovery attempt. Only its matching unexpired pong, together with the intact state above,
+may restore Connected and renew established-contact retention. A response to a pre-lock
+challenge cannot unlock or renew retention. Recheck the site/view lease before local input.
+Do not infer continuity from a heartbeat alone if the retained state/provenance is missing.
+
+Keep this automatic attempt within the existing 30-second budget. If the entry conditions
+are absent, a valid transaction arrives across the lock boundary, or the attempt expires,
+abandon this fast path, close the old channel and offer explicit manual resume. A schema/
+context-valid proposal or prepare racing with this lock applies no pixels and triggers
+ordinary manual recovery, not an invented malformed-peer accusation. Schema, role,
+correlation and limit violations retain the immediate protocol-error/Retry policy.
+Never queue that raced input as an offline stroke. Lost sequence context likewise requires
+replacement. Native channel closure always ends the fast path. Closing for replacement
+is not Leave: send no leave notice and keep only permitted recovery records until their
+existing deadline, rather than ending membership or starting a new retention window.
+
+### Replacement Generation: Full State Reconciliation
+
+Unresolved transactions or lost continuity require a fresh manual offer/reply exchange,
+even if the previous network path is reachable. The owner persists a newer generation;
+both reuse the original certificates. The new channel starts its own message sequences
+at one and performs hello and the full synchronization exactly once. Retained durable
+transaction history, not new message numbers, prevents duplicate pixels.
 Compare committed and prepared summaries before discarding anything:
 
 - Same committed revision/hash: keep it; discard only prepared-only work if neither
@@ -184,7 +223,7 @@ from [data-model.md](../data-model.md).
 | Drawing admission | 256 cell changes/second/actor, burst 512 |
 | Message admission | 500 messages/second/peer, burst 1,000 |
 | Data-channel bufferedAmount | Pause new drawing at 64 KiB; resume below 16 KiB only if still ready |
-| Unacknowledged commit progress | After two seconds without progress, lock and synchronize/recover |
+| Unacknowledged commit progress | After two seconds without progress, lock; unresolved work requires manual replacement/reconciliation |
 
 Incoming malformed, extra-field, size, queue or rate violations immediately close/lock
 under [peer-schemas.md](peer-schemas.md#bounded-decoder-and-processing), preserving confirmed
@@ -197,8 +236,9 @@ grow an unbounded application queue.
 On disconnection, clear unsent transport/gesture buffers; never replay an offline stroke.
 Offer/reply preparation and active connection work follow the separate bounded stages
 in the plan; human code handoff is not an automatic networking retry. Existing paths may
-recover within 30 seconds except after a protocol error, which requires explicit Retry.
-A replacement connection or lost sequence state requires the manual resume
+recover quiescent retained state within 30 seconds under the continuity rule above, except
+after a protocol error, which requires explicit Retry. A replacement connection, unresolved
+transaction or lost sequence state requires the manual resume
 exchange in [manual-pairing.md](manual-pairing.md). Never send new SDP via STUN.
 An explicit `leave` is a best-effort authenticated peer message. Close RTC and clear
 local canvas, certificate/session material and pending codes regardless of delivery

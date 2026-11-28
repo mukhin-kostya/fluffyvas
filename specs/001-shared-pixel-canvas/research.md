@@ -3,7 +3,7 @@
 **Date**: 2026-11-28
 **Status**: Complete; aligned with constitution v2.0.0 and connected-peer containment.
 **Amendment**: Accepted clarification policies, exact schemas and message numbering are
-incorporated in decisions 9–13; no application implementation is implied.
+incorporated in decisions 9–14; no application implementation is implied.
 
 ## 1. Zero application infrastructure cost
 
@@ -90,10 +90,14 @@ A shared recovery secret plus fingerprint rotation adds protocol surface without
 
 ## 5. Recovery, deadlines and leaving
 
-**Decision**: Existing candidate paths may recover automatically for up to 30 seconds.
-A new connection/ICE negotiation requires another complete manual offer/answer exchange,
+**Decision**: A quiescent established channel may recover automatically for up to 30 seconds
+only while its completed handshake, confirmed state and message windows remain intact.
+Require a response to a new challenge from that attempt; do not repeat its handshake.
+Unresolved transactions, lost continuity, a valid lock-boundary transaction, closure or
+timeout require manual replacement even if the old network path remains reachable.
+A new generation/ICE negotiation requires another complete manual offer/answer exchange,
 with an increasing owner generation and fresh challenges. Keep drawing locked until
-pinned identity, live peer proof, and matching committed state are restored. Retain
+pinned identity, live peer proof and provable state continuity/reconciliation are restored. Retain
 recovery material for at most ten minutes after last mutually confirmed contact.
 
 Human handoff is a separate waiting state. Gathering and active negotiation have bounded
@@ -304,3 +308,35 @@ among conflicting contracts leave authorization and acceptance behavior ambiguou
 
 **Sources**: [Constitution governance](../../.specify/memory/constitution.md#governance),
 [Plan alignment gate](plan.md#document-authority-and-alignment-gate).
+
+## 14. Post-task analysis: recovery paths and executable MVP
+
+**Decision**: Keep all fourteen peer types and the once-per-generation handshake. Limit
+same-channel automatic recovery to quiescent retained state: no unresolved sent proposal,
+preparation or unacknowledged commit at lock entry. Preserve the generation and message
+numbers and require a challenge issued during the current attempt. Full summary/snapshot/
+applied/ready reconciliation runs only on a replacement generation after manual exchange.
+A valid proposal/prepare racing with a quiescent lock applies no pixels and falls back to
+ordinary manual recovery; malformed/unauthorized input retains the protocol-error policy.
+The same existing retention and automatic-work deadlines apply to both paths.
+
+Move the first-site grant/removal implementation into T027/US1 and the existing single
+preference-write handler into T038/US2. Later T057/US3 and T065/US4 extend/use those modules;
+they do not introduce prerequisites for first-site consent or palette selection.
+
+**Rationale**: Analysis A1 found that a second full sync on the surviving channel had no
+legal phase under the one-shot schemas. The conservative continuity gate removes that
+contradiction without adding wire types, round IDs, another challenge protocol or an
+in-band synchronization initiator. Interrupted/uncertain transactions still preserve
+durable commits and use the already designed manual reconciliation. Analysis I1 found
+that the recommended MVP relied on later P2 permission/preference handlers; its happy-path
+test now starts from a clean install and uses real palette persistence.
+
+**Alternatives considered**: Repeating hello at message one on the old generation breaks
+numbering and replay fences. A new in-band synchronization-round protocol adds barriers
+and correlation fields unnecessary for this fix. Calling a pregranted test fixture a
+clean-install MVP hides a dependency instead of completing its user flow.
+
+**Sources**: [Surviving-channel contract](contracts/peer-protocol.md#surviving-channel-quiescent-continuity-only),
+[replacement reconciliation](contracts/peer-protocol.md#replacement-generation-full-state-reconciliation),
+[MVP ownership](plan.md#executable-mvp-boundaries), [task dependencies](tasks.md#exact-task-prerequisites).

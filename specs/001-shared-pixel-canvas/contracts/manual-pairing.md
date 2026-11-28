@@ -165,10 +165,14 @@ apply to every successfully connected participant.
 
 ## Manual Resume and Retry
 
-- An unchanged existing ICE path may recover on its own within 30 seconds while input
-  is locked, except after an incoming protocol violation. Such a violation closes the
-  connection, locks drawing, preserves the confirmed canvas only until the existing
-  recovery deadline, and requires explicit Retry before manual resume begins. Neither
+- A surviving channel may recover quiescent state within 30 seconds under the
+  [continuity gate](peer-protocol.md#surviving-channel-quiescent-continuity-only), keeping
+  its generation and message numbers and using a new recovery-attempt challenge. It
+  never repeats hello/sync/ready on that channel. Unresolved transactions, lost continuity,
+  channel closure or timeout instead need manual replacement even on a reachable path.
+  Incoming protocol violations always close the
+  connection, lock drawing, preserve the confirmed canvas only until the existing
+  recovery deadline, and require explicit Retry before manual resume begins. Neither
   the error nor Retry extends that deadline. Retry cannot silently create new descriptions
   and exchange them through STUN.
 - If new negotiation is needed, the original owner chooses Create recovery offer, persists

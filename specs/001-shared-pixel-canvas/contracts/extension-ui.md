@@ -196,7 +196,7 @@ capability even if unwanted; the local user can Leave.
 | Connecting | Covered / disabled | Attempt in progress, Cancel/Leave; no readiness claim. |
 | Synchronizing | Covered / disabled | Restoring the shared drawing; no empty-canvas substitute. |
 | Connected | Enabled only with fresh peer proof and active-view lease | Partner connected; pending work separately labeled. |
-| Reconnecting | Covered / disabled | Trying the existing path; if new negotiation is needed, open manual recovery-code exchange. |
+| Reconnecting | Covered / disabled | Try only quiescent retained-channel continuity; unresolved work/lost continuity needs manual recovery-code exchange, even on a reachable path. |
 | Error | Covered / disabled | Safe known cause or acknowledged uncertainty; Retry/Leave or fresh pairing. |
 
 Unsupported or ungranted pages display no overlay; popup explains site-access availability

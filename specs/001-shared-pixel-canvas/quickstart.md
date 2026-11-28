@@ -58,6 +58,11 @@ TLS secret, application endpoint configuration or server-start step exists.
 ## Two-Computer Pairing Walkthrough
 
 1. Open both extensions' trusted popups. Confirm no editable canvas exists while alone.
+   Start with clean profiles and no pregranted site. On a supported current page use the
+   popup's explicit site-access action and Chrome's native grant; declining must preserve
+   peer controls without automatically prompting again. This first-site flow belongs to
+   US1, not a later tab-following phase. After US2, palette choice must use the real
+   preferences.commit handler and survive an authorized view remount before US4 exists.
 2. On A, select Create connection message. Within 30 seconds receive either a complete
    copyable offer or a specific failure. Click Copy only after it is ready.
 3. Share the complete offer using your chosen method. Explain that it contains address/ICE
@@ -86,7 +91,7 @@ Do not require an extra “Reply sent” button or claim that native ICE timers 
 | SC-005 | Switch/reload/navigate 30 supported tabs, including multiple windows. Preserve session, drawing and local preferences with one current view; unsupported pages use popup controls. |
 | SC-006 | Drag all four edges, release outside, scroll both axes, zoom, resize and test transformed-root fixtures. No painting from dragging/color selection, at most one displayed pixel drift while scrolling, compact controls remain reachable. |
 | SC-007 | Observe challenge issuance, receipt and locking independently. For t=0 issuance and t=4 receipt, proof expires and drawing locks by t=5 unless a newer valid proof exists. Known loss locks immediately; suspension must check expiry before editing. Automated stages finish or offer next action within 30 seconds; human waiting is separate. |
-| SC-008 | Across 20 interruptions, test unchanged-path automatic recovery and manual resume with new candidates; retain confirmed work and original peer identity before unlocking. |
+| SC-008 | Across 20 interruptions, test quiescent same-channel recovery with preserved numbers and no second handshake; use a new manual generation for unresolved work/lost continuity even on a reachable path. Confirm original identity and identical committed work before unlocking. |
 | SC-009 | After successful pairing, malicious peer commands/payloads cannot affect unrelated page DOM, browser APIs, local preferences, permissions, clipboard or arbitrary storage/network operations. Also reject unselected peers and unbound page frames. |
 | SC-010 | Leave/expire/restart and inspect local JSON plus IndexedDB. Clear at documented deadlines and before hydration; no old code recreates ended membership. Inspect production bundle/runtime for absence of application backend/WebSocket/HTTP signaling/relay traffic and React runtime. |
 | SC-011, SC-012 | Ten usability participants identify connected/waiting/recovery states and next actions. Keyboard-accessible named non-drawing controls, visible focus and text status do not rely on color alone. |
@@ -149,6 +154,18 @@ not that a dishonest participant keeps an honest copy or cooperates with drawing
   control; extension logs, telemetry and app-managed backups contain no code or session data.
 
 ## Mandatory Failure and Security Cases
+
+- Interrupt an established idle channel with no unresolved transaction: lock, preserve
+  handshake/state/number windows, and issue a new recovery-attempt challenge. A matching
+  unexpired response may restore readiness within the automatic budget; no second hello,
+  summary, snapshot, applied or ready is sent. Repeat this cycle without resetting numbers.
+  Deliver a delayed pre-lock pong: it cannot unlock or renew retention.
+- Interrupt with a sent proposal, prepared revision or unacknowledged commit: remain
+  locked, close the old channel and require a newer manually exchanged generation even if
+  the network becomes reachable. Reconcile once on the new channel before unlocking.
+  A valid proposal/prepare racing with an idle fast-recovery lock applies no pixels and
+  triggers ordinary manual recovery; malformed/role/limit violations remain protocol errors.
+  Native closure, lost sequence state or the automatic deadline also ends the fast path.
 
 - Exercise every peer type and runtime registry variant, including responses/events:
   valid maximum shape, unknown type, extra/duplicate key, wrong scalar, role/phase/context,

@@ -179,8 +179,9 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
    stop, **Then** the interface shows an actionable error with Retry and Leave controls.
 6. **Given** the recovery window expires or the local participant has left, **When** they retry,
    **Then** the old session cannot resume and a new invitation is required.
-7. **Given** the previous direct path cannot recover automatically, **When** users choose
-   to resume within the recovery window, **Then** they exchange new complete connection
+7. **Given** the previous direct path or its session state cannot safely recover
+   automatically, **When** users choose to resume within the recovery window, **Then**
+   they exchange new complete connection
    messages and reauthenticate the same original participants before restoring work.
 8. **Given** expired or ended local session state, missing identity material or a different
    peer identity, **When** resume is attempted, **Then** the canvas stays locked and fresh
@@ -315,9 +316,12 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   or Leave. Manual Retry MUST NOT create parallel negotiations or pretend discovery
   automatically delivers new connection messages.
 - **FR-022**: A session interrupted without local Leave MAY resume for up to ten minutes
-  after last established mutual contact. Existing paths may recover automatically except
-  after a protocol violation, which requires explicit Retry under FR-027; a new negotiation
-  requires a fresh manual offer/reply exchange. Retain and restore the same
+  after last established mutual contact. A surviving connection MAY recover automatically
+  only when its original synchronization, confirmed-state continuity and message sequence
+  remain provable with no unresolved transaction at interruption, and fresh reachability
+  is confirmed during that recovery attempt. Otherwise require manual resume even if the
+  network path is reachable. A protocol violation requires explicit Retry under FR-027;
+  a new negotiation requires a fresh manual offer/reply exchange. Retain and restore the same
   confirmed drawing and original peer identities before unlocking; disclose discarded
   unconfirmed work. Old-generation updates MUST NOT apply. Local expiry across restart
   assumes a normally maintained device clock; detected rollback or unsafe state fails closed.
@@ -442,7 +446,8 @@ or pairing alone does not prove honest remote storage, rendering or human identi
   a result or next action within 30 seconds; human waiting is explicitly bounded by the
   remaining code/session lifetime.
 - **SC-008**: Across 20 recoverable interruptions lasting less than ten minutes, including
-  manual resume when a new path is needed, both canvases restore identical confirmed work
+  manual resume when replacement or state reconciliation is needed, both canvases restore
+  identical confirmed work
   and original peer identity before unlocking; no repeated action is applied and any
   discarded unconfirmed work is disclosed. Missing identity/state remains locked.
 - **SC-009**: In every connected-attacker case, forged internal commands, HTML/code, DOM

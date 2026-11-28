@@ -92,14 +92,15 @@ initialized blank canvas only after native key proof, synchronization and live r
 **Independent test**: On two native peers/profiles, complete both handoffs through the
 trusted popup and inspect the authorized initial view. Missing/self/third/expired peers
 stay denied, human waiting is distinct from connection work, and Leave clears locally
-with truthful peer-cleanup messaging. Requires a granted current supported page; automatic
-tab following and edge placement arrive in US3/US4. First-pixel SC-001 also needs US2.
+with truthful peer-cleanup messaging. Start without a pregranted site: the popup explains
+and requests first-site access before mounting. Automatic tab following and edge placement
+arrive in US3/US4. First-pixel SC-001 also needs US2.
 
 ### Tests
 
 - [ ] T019 [P] [US1] Define contract checks for both manual handoffs, transcript/pin binding, one-answer selection, cancellation, exact reimport, invalid/oversized paste accounting and pending native failure in `tests/contract/pairing.test.ts`, using the foundation adapters.
 
-- [ ] T020 [P] [US1] Define trusted-popup and initial-view acceptance checks in `tests/e2e/pairing.spec.ts`: no solo access, all waiting states, explicit consent/copy, third/self participant rejection and truthful reachable/unreachable Leave behavior.
+- [ ] T020 [P] [US1] Define clean-install popup/current-page acceptance in `tests/e2e/pairing.spec.ts`: explicit first-site request and denial without automatic reprompt, no solo access, waiting/consent/copy states, third/self participant rejection and truthful Leave behavior; do not pregrant the site in the primary happy-path fixture.
 
 ### Implementation
 
@@ -115,13 +116,13 @@ tab following and edge placement arrive in US3/US4. First-pixel SC-001 also need
 
 - [ ] T026 [US1] Implement idempotent Cancel/Leave and current-session-only purge in `src/offscreen/lifecycle.ts`; clear session/key/code/volatile state atomically as applicable, retain only allowed non-session metadata/replay markers and never claim an unreachable peer already deleted its copy.
 
-- [ ] T027 [US1] Implement the minimum secure current-page mount/bootstrap and issuance-bound view lease in `src/background/mount.ts`, `src/content/bootstrap.ts` and `src/overlay/bootstrap.ts`; authorize only the exact child before state release and ignore all other page messages. Model: [data-model.md: OverlayView.mountCapability, OverlayView.mountDeadline, OverlayView.parentDocumentId, OverlayView.tabId, OverlayView.frameId, OverlayView.documentId, OverlayView.leaseId, OverlayView.leaseDeadline, OverlayView.active](data-model.md#task-field-index).
+- [ ] T027 [US1] Implement first-site grant/removal in `src/background/site-access.ts` and `src/popup/site-access.ts`, then the minimum secure current-page mount/bootstrap and issuance-bound lease renewal/revocation in `src/background/mount.ts`, `src/content/bootstrap.ts` and `src/overlay/bootstrap.ts`; bind site.requestAccess to the explicit popup/native host request, preserve RTC on denied/revoked access, and authorize the exact child before state release. Model: [data-model.md: OverlayView.mountCapability, OverlayView.mountDeadline, OverlayView.parentDocumentId, OverlayView.tabId, OverlayView.frameId, OverlayView.documentId, OverlayView.leaseId, OverlayView.leaseDeadline, OverlayView.active](data-model.md#task-field-index).
 
-- [ ] T028 [P] [US1] Implement consent, generate/paste/copy, separate human waiting, admission countdowns and fixed actionable errors in `src/popup/main.ts` and `src/popup/pairing.ts`; oversized raw/escaped input uses the bounded count-only route and never enters logs or the page.
+- [ ] T028 [P] [US1] Implement first-site access explanation/action, consent, generate/paste/copy, separate human waiting, admission countdowns and fixed errors in `src/popup/main.ts` and `src/popup/pairing.ts`, integrating T027's permission module; oversized raw/escaped input uses the count-only route and never enters logs or the page.
 
 - [ ] T029 [P] [US1] Implement the initial blank canvas, text readiness/status and accessible Leave control in `src/overlay/main.ts`, `src/overlay/render.ts` and `src/overlay/status.ts`; consume typed output only, and gate the drawing surface on peer proof plus the current lease.
 
-- [ ] T030 [US1] Wire the initial worker/coordinator/overlay entrypoints in `src/background/main.ts` and `src/offscreen/main.ts`, run T019/T020, and record observed initial-pairing/Leave outcomes in `docs/evidence/us1.md`; this checkpoint does not claim drawing or manual-recovery completion.
+- [ ] T030 [US1] Wire initial worker/coordinator/overlay and site.requestAccess handlers in `src/background/main.ts` and `src/offscreen/main.ts`, run T019/T020 from a clean profile, and record initial grant/pairing/Leave outcomes in `docs/evidence/us1.md`; no P2 task may be needed for first-site consent.
 
 **Checkpoint**: US1's pairing/blank-state/Leave scenarios pass without a server or a
 separate human identity ceremony. This is a technical pairing increment, not yet the
@@ -143,7 +144,7 @@ No tab-following or drag implementation is required to exercise this story.
 
 - [ ] T032 [P] [US2] Define two-native-peer canvas contract checks in `tests/contract/canvas.test.ts` for every transaction stage/correlation, numbered repeats, stale operation counters, outgoing backpressure and conforming-peer convergence.
 
-- [ ] T033 [P] [US2] Define canvas/palette/pending-delivery browser acceptance checks in `tests/e2e/drawing.spec.ts`, including continuous diagonal strokes, zoom/device scaling, pointer release/focus loss and locked-control behavior.
+- [ ] T033 [P] [US2] Define canvas/palette/pending-delivery browser acceptance in `tests/e2e/drawing.spec.ts`, including each color through the real preferences.commit route, persisted local selection after frame reload, continuous strokes, scaling, pointer loss and locked controls; exercise this before P2 movement exists.
 
 ### Implementation
 
@@ -155,11 +156,11 @@ No tab-following or drag implementation is required to exercise this story.
 
 - [ ] T037 [US2] Implement bounded stroke coalescing, admission, outgoing queues and channel backpressure in `src/offscreen/send-queue.ts`; preserve operation order, distinguish local pause from incoming violations and clear unsent work on lock/disconnection. Model: [data-model.md: VolatileInput.cells, VolatileInput.pendingProposal, VolatileInput.preparedRevision](data-model.md#task-field-index).
 
-- [ ] T038 [P] [US2] Implement local palette selection and interpolated pointer input in `src/overlay/palette.ts` and `src/overlay/input.ts`; submit only validated local draw intents, end capture on loss/lock, and prevent underlying page interactions.
+- [ ] T038 [P] [US2] Implement the single sender-restricted preferences.commit handler in `src/background/preference-commands.ts` over T014 persistence, plus palette and interpolated input in `src/overlay/palette.ts` and `src/overlay/input.ts`; enforce the exact position/color/both sender union, local readiness/provenance and lease, and wire real palette writes before drawing. Model: [data-model.md: Preferences.position, Preferences.color](data-model.md#task-field-index).
 
 - [ ] T039 [P] [US2] Extend confirmed/pending rendering and typed snapshot/diff reconciliation in `src/overlay/render.ts` and `src/overlay/pending.ts`; never label preview as confirmed, and request fresh state on a base/session/generation mismatch.
 
-- [ ] T040 [US2] Wire proposal/transaction handlers and typed output through `src/offscreen/canvas.ts` and `src/offscreen/main.ts`, run T031–T033, and record convergence/pending-delivery results in `docs/evidence/us2.md`; no new frame number may repeat a committed operation.
+- [ ] T040 [US2] Wire preference and transaction handlers in `src/background/main.ts`, `src/offscreen/canvas.ts` and `src/offscreen/main.ts`, run T031–T033, and record persisted palette choice, convergence and pending delivery in `docs/evidence/us2.md`; no later movement task may be needed to select a color.
 
 **Checkpoint**: SC-003/004 core drawing and pending-delivery behavior pass for conforming
 peers; containment remains required for adversarial peers. Recovery of interrupted durable
@@ -177,19 +178,19 @@ locked. Test challenge issuance and delayed response separately as SC-007 requir
 
 ### Tests
 
-- [ ] T041 [P] [US5] Define recovery reconciliation tests in `tests/unit/recovery.test.ts` for final-ack loss, prepared-only cuts, owner/guest authority, one-revision lag, mismatch and exact operation retries across generations.
+- [ ] T041 [P] [US5] Define `tests/unit/recovery.test.ts` for quiescent same-channel continuity without another handshake, post-entry challenge freshness, preserved message numbers, pending-transaction fallback to manual generation, final-ack loss, owner authority, mismatch and operation retries across generations.
 
 - [ ] T042 [P] [US5] Define persistent-identity/restart/expiry contract checks in `tests/contract/session-recovery.test.ts`, including missing/corrupt/expired certificate/state, provisional guest generation, rollback and old-code rejection.
 
-- [ ] T043 [P] [US5] Define interruption/resumption browser checks in `tests/e2e/recovery.spec.ts`, including late proof receipt, timer suspension, no offline strokes, bounded automatic work and explicit Retry after protocol violations.
+- [ ] T043 [P] [US5] Define `tests/e2e/recovery.spec.ts` for repeated idle same-channel recovery with no second hello/snapshot/ready, delayed pre-lock proofs, suspension, valid transaction races, manual replacement for interrupted work, no offline strokes and explicit Retry after actual protocol violations.
 
 ### Implementation
 
-- [ ] T044 [P] [US5] Implement committed/prepared reconciliation and owner-authorized snapshot restoration in `src/protocol/recovery.ts`; preserve a durable commit after ack loss, reject invented/future guest history and disclose discarded unconfirmed work.
+- [ ] T044 [P] [US5] Implement replacement-generation committed/prepared reconciliation and owner-authorized snapshot restoration in `src/protocol/recovery.ts`; preserve durable commits after ack loss, reject invented/future history and disclose discarded work. Keep this full sync separate from the surviving-channel continuity path.
 
 - [ ] T045 [US5] Implement complete manual resume offer/reply exchange in `src/offscreen/resume.ts`, reusing original keys/pins and atomically fencing issued/authenticated generations before restored applied/ready proof; pasted metadata never advances authority.
 
-- [ ] T046 [US5] Implement bounded unchanged-path recovery and cancellation ownership in `src/offscreen/reconnect.ts`; replacement descriptions require manual exchange, attempts cannot overlap, and protocol-error state suppresses automatic recovery.
+- [ ] T046 [US5] Implement the quiescent surviving-channel gate and bounded cancellation owner in `src/offscreen/reconnect.ts`; require intact handshake/state/sequence and a challenge issued during recovery, never resend handshake messages, and close/offer manual replacement for unresolved work, a valid lock-boundary transaction, lost continuity or timeout. Do not renew retention from pre-lock proofs; actual protocol errors suppress automatic recovery.
 
 - [ ] T047 [P] [US5] Implement atomic session/key retention renewal and deadline/rollback cleanup in `src/identity/expiry.ts`; purge unsafe/expired state before UI hydration and never renew retention from a code, duplicate, Retry or stale proof.
 
@@ -199,11 +200,13 @@ locked. Test challenge issuance and delayed response separately as SC-007 requir
 
 - [ ] T050 [P] [US5] Implement terminal incoming schema/role/phase/size/rate/queue violation handling in `src/offscreen/protocol-errors.ts`; close/lock immediately without response amplification, keep only permitted recovery state and require a new explicit Retry without extending its deadline.
 
-- [ ] T051 [US5] Integrate recovery and cleanup transitions in `src/offscreen/coordinator.ts`, run T041–T043 and record observed lock, recovery and retention outcomes in `docs/evidence/us5.md`, including the exact challenge-issuance boundary.
+- [ ] T051 [US5] Integrate both recovery paths and cleanup in `src/offscreen/coordinator.ts`, run T041–T043, and record same-channel continuity, manual reconciliation and issuance-based deadlines in `docs/evidence/us5.md`; demonstrate the current-page MVP from clean installation through palette selection without T057/T065.
 
 **Checkpoint**: SC-007/008 and applicable deletion/failure criteria pass, including
-final-ack loss and explicit-Retry-only protocol errors. Ordinary same-channel ICE recovery
-preserves numbering; replacement uses the original keys and a new generation.
+final-ack loss and explicit-Retry-only protocol errors. Quiescent same-channel recovery
+preserves handshake provenance/numbering without a second sync; unresolved transactions
+use the original keys and a new manually negotiated generation for full reconciliation.
+First-site permission and real palette writes already work before the following P2 phases.
 
 ## Phase 6: US3 — Keep the Canvas Nearby Across Tabs (Priority: P2)
 
@@ -227,9 +230,9 @@ hydration/lease/readiness precede input on return.
 
 - [ ] T055 [US3] Implement focused-normal-window/current-tab/document authority tracking in `src/background/active-view.ts`; retire the previous view on focus/navigation/document changes while keeping the same offscreen session.
 
-- [ ] T056 [P] [US3] Implement the single active-view lease authority, renewal/revocation and stale-child denial in `src/background/view-leases.ts`, extending the minimum mount from T027; bound deadlines to issuance and remove only the retained overlay on revocation.
+- [ ] T056 [P] [US3] Extend T027's existing single lease authority to focused-tab/document renewal, revocation and stale-child denial in `src/background/view-leases.ts`; bound deadlines to issuance and remove only the retained overlay on revocation.
 
-- [ ] T057 [P] [US3] Implement the explicit current-site permission flow and denied/revoked access handling in `src/background/site-access.ts` and `src/popup/site-access.ts` using the contract's native Chrome host request; derive tab identity locally and preserve RTC/confirmed work.
+- [ ] T057 [P] [US3] Extend T027's existing `src/background/site-access.ts` and `src/popup/site-access.ts` for focused-tab/document changes and live revocation/regrant, preserving RTC/confirmed work; reuse the existing native current-site requester rather than introducing the MVP's first permission flow here.
 
 - [ ] T058 [P] [US3] Implement worker/coordinator Port rebinding and unknown-outcome reconciliation in `src/background/coordinator-link.ts`; invalidate old channel IDs/leases and never create another participant or silently repeat an uncertain intent.
 
@@ -262,7 +265,7 @@ preference rules when disconnected; palette changes remain locked when required.
 
 - [ ] T064 [P] [US4] Implement viewport normalization, clamping and drag/zoom/resize placement calculations in `src/content/placement.ts`, using the canonical local position model rather than page scroll coordinates.
 
-- [ ] T065 [US4] Implement the single sender-restricted preference-write command and local movement controls in `src/background/preference-commands.ts` and `src/overlay/movement.ts`; shell writes position only, bound local controls may write color/position and view.place updates the shell from local storage only.
+- [ ] T065 [US4] Wire local movement intents in `src/overlay/movement.ts` and `src/content/shell.ts` through T038's existing preferences.commit handler; keep one write route, enforce shell-position-only provenance, and route view.place from local storage without introducing a second handler.
 
 - [ ] T066 [US4] Implement responsive compact status/reopen controls inside the authorized frame in `src/overlay/compact.ts` and `src/overlay/styles.css`; shell sizing uses local viewport data, without a new host-page bridge or peer-derived placement.
 
@@ -315,8 +318,9 @@ The graph is the default integrated completion order, not a claim that all stori
 be completed without their prerequisites. US2/US5 can be validated with protocol/session
 fixtures; US3/US4 can be validated with authorized-view fixtures. This keeps tests focused
 without requiring a later story to make an earlier story's acceptance possible. The
-minimum safe current-page mount is deliberately in US1; US3 extends authority across
-tabs and US4 adds movement instead of making pairing depend on a later P2 story.
+minimum current-page grant/mount is deliberately in US1 and the preference-write handler
+in US2. US3 extends authority across tabs and US4 adds movement through the existing
+handler, so neither basic permission consent nor palette choice depends on a later P2 story.
 
 ### Exact Task Prerequisites
 
@@ -389,7 +393,7 @@ The table is normative for scheduling. Shared-file edits and integration tasks a
 | T062 | T060 |
 | T063 | T061, T062 |
 | T064 | T061, T062 |
-| T065 | T063, T064 |
+| T065 | T038, T063, T064 |
 | T066 | T065 |
 | T067 | T066 |
 | T068 | T067 |
@@ -431,15 +435,15 @@ measurements against competing browser workloads.
 | Requirement / contract | Implementing tasks and acceptance evidence |
 | --- | --- |
 | FR-001–FR-005; manual exchange and selected-pair admission | T018–T030; T019/T020; recovery-specific cases T041–T051 |
-| FR-006–FR-010; grid, palette, drawing, pending delivery | T012, T027/T029, T031–T040; T071/T072 acceptance |
+| FR-006–FR-010; grid, palette, drawing, pending delivery | T012, T027/T029, T031–T040 (T038 owns palette preference writes); T071/T072 acceptance |
 | FR-011–FR-013; placement and local preference authority | T014, T061–T067; T054/T068 adversarial authority |
 | FR-014–FR-017; focused view, page isolation, permission changes | T027, T052–T060, T063–T067; T054/T068 |
 | FR-018–FR-023; truthful phases, readiness, work bounds and recovery | T013/T025/T028/T029, T041–T051; T043/T072 |
 | FR-024–FR-028; containment, disclosure, native transport and deletion | T008–T018, T024–T026, T041–T051, T054, T068/T069/T071/T074 |
-| FR-029–FR-030; accessible controls and explicit least-permission flow | T028/T029/T038/T049/T057/T066; T070 |
+| FR-029–FR-030; accessible controls and explicit least-permission flow | T027/T028 first-site access; T029/T038/T049/T057/T066; T070 |
 | FR-031; transcript binding and rolling local admission | T010/T021/T022/T025; T019 and T071 |
 | Peer exact schemas / numbering / durable transactions | T008/T011/T012/T016, T025, T031–T040, T044/T050, T068 |
-| Runtime exact schemas / bootstrap / sender permissions | T009/T011/T015/T016, T027, T054–T059, T065/T068 |
+| Runtime exact schemas / bootstrap / sender permissions | T009/T011/T015/T016, T027 first-site access, T038 preference handler, T054–T059, T065/T068 |
 | Data model constrained fields | Explicit implementing-task citations cover every address in the task field index; no test-only citation substitutes for implementation. |
 
 | Success criterion | Responsible acceptance tasks |
@@ -469,7 +473,9 @@ measurements against competing browser workloads.
    There is no hosted component to deploy.
 
 **Recommended MVP**: Setup + Foundation + US1 + US2 + US5 (T001–T051), with the minimum
-authorized current-page view. US1 alone is a valid pairing milestone but does not deliver
+authorized current-page view, including first-site consent and real persisted palette
+selection. T057/T065 extend existing handlers and are not hidden MVP prerequisites.
+US1 alone is a valid pairing milestone but does not deliver
 the user's shared-drawing goal. Minimal/readiness/Leave/containment obligations are never
 optional even at an intermediate checkpoint.
 

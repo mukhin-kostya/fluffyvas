@@ -256,10 +256,20 @@ state divergence covers the canvas and locks immediately. No service lease is in
 
 ### Recovery and Identity
 
-One live peer connection may recover on unchanged candidates within 30 seconds. Do not
-create new peer connections on a 0/2/6-second automatic loop: STUN cannot deliver the new
-SDP to the other person. When replacement is needed, offer manual resume for up to ten
-minutes from last established mutual contact, while all drawing remains locked.
+A surviving native channel may recover quiescent state within 30 seconds only when its
+completed handshake, original pins, sequence windows and confirmed-state continuity remain
+intact, with no unresolved transaction at lock entry. Discard unsent gestures, then require
+a matching unexpired response to a challenge issued during this recovery attempt before
+unlocking. Keep the generation and increasing message numbers; do not repeat hello/sync/
+applied/ready. A late pre-lock proof cannot unlock or renew retention.
+
+An unresolved proposal/preparation/commit, lost sequence/provenance, a valid transaction
+racing with the lock, native closure or automatic timeout requires closing the old channel
+and explicit manual resume with a newer generation. This may be needed even on the same
+reachable network path. Valid lock-boundary races apply no pixels and use ordinary recovery;
+actual schema/role/limit violations keep their protocol-error policy. Do not create new
+peer connections on an automatic loop: STUN cannot deliver their SDP. Offer manual resume
+only within the existing ten-minute recovery deadline, with all drawing locked.
 
 An incoming protocol/limit violation immediately closes RTC, leaves Connected and locks
 drawing/palette with a fixed safe error and Retry/Leave. Keep the confirmed drawing only
@@ -276,9 +286,23 @@ closed and requires fresh pairing. An initial pending exchange destroyed before 
 readiness cannot resume as an established session.
 
 Keep the existing bounded durable commit protocol. A lost final commit acknowledgment
-must not erase a valid commit. Compare committed/prepared states, reconcile at most one
-revision of lag, persist and exchange applied proofs before unlocking. A normal in-flight
-commit is expected lag, not a reason to repeatedly disconnect healthy peers.
+must not erase a valid commit. On a replacement generation, compare committed/prepared
+states, reconcile at most one revision of lag, persist and exchange new applied/ready
+proofs before unlocking. The surviving-channel fast path instead preserves its completed
+synchronization as defined above; a heartbeat alone cannot replace lost state evidence.
+A normal healthy in-flight commit is expected lag, not itself a reason to disconnect.
+
+### Executable MVP Boundaries
+
+The current-page MVP must work from a clean installation. T027 owns its first-site
+grant/removal flow and current-page lease renewal/revocation; T028 exposes site access in
+the popup before mounting. T056 extends that existing lease authority across focused tabs.
+T038 owns the single
+validated preferences.commit handler used by palette selection, backed by T014 storage.
+T057 extends the existing permission modules for focused-tab changes and T065 wires local
+movement into that existing preference handler. Neither later P2 task is a prerequisite
+for initial permission consent or choosing a drawing color in T001–T051. No new command
+alias, duplicated permission requester or competing preference-write handler is introduced.
 
 ### Security: Contain a Malicious Connected Peer
 
