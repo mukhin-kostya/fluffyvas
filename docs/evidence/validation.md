@@ -56,10 +56,11 @@ contain aggregate test names/counts/timings only.
 - Deletion, rollback, storage failures, metadata exceptions: privacy.md.
 - Required controlled trial counts and timing: performance.md.
 - Automated accessibility and missing human observations: usability.md.
-- Actual elapsed expiry and pending physical-path/human-review gate: release.md.
+- Actual elapsed expiry, completed AI security review and pending physical path: release.md.
 
 T070 stays unchecked until the required first-time pairs and status-comprehension
 observations exist. T074 stays unchecked until the two physical computers/different
-networks and constitutional human network/security review are observed. Automated
-success does not complete those observations. The package is locally installable;
-this document does not declare it approved for release.
+networks are observed. The AI security review is recorded in release.md under
+constitution v3.0.0; human security sign-off is not required. Automated success does
+not complete the missing usability or physical-path observations. The package is locally
+installable; this document does not declare it approved for release.

@@ -5,8 +5,9 @@ Desktop Chrome 133+ in normal windows is supported. TypeScript, Canvas 2D and na
 WebRTC; no React, accounts, application backend, hosted signaling, WebSockets or TURN.
 
 This is a pre-release implementation. Automated evidence is in [docs/evidence](docs/evidence).
-First-time human usability, the two-physical-computer/network observation and the
-constitution's human security review remain pending; see [release status](docs/evidence/release.md).
+First-time human usability and the two-physical-computer/network observation remain
+pending. The AI security review is recorded in [release status](docs/evidence/release.md);
+constitution v3.0.0 does not require human security sign-off.
 
 ## Build and install
 

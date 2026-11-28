@@ -1,6 +1,7 @@
 # Release evidence and outstanding observations
 
-Evidence date: 2026-11-28. Status: **pre-release; physical-path and human review pending**.
+Status updated: 2026-11-29. **Pre-release; physical-path and first-time usability
+observations pending. AI security review recorded; no human security sign-off required.**
 
 ## Actual retention observation
 
@@ -28,11 +29,41 @@ the successful path uses native direct WebRTC and Cloudflare discovery, with no
 signaling service, TURN, WebSocket or fallback. A failed direct path must remain locked
 with actionable text. No such physical-network observation has been made in this run.
 
-## Human network/security review — pending
+## AI network/security review — completed for the reviewed source
 
-Constitution v2.0.0, Development and Review Workflow item 4 requires a human review
-before merge/release of network flow, permissions, data handling, the full path from
-peer input to effects, and truthful UI states. The automated evidence in network.md,
-containment.md and privacy.md supports this review; it does not substitute for it.
-No human review result is asserted. T074 therefore remains unchecked. Installation
-and usage instructions are maintained in the project README.
+On 2026-11-29 the project owner removed mandatory human security sign-off through
+constitution v3.0.0. The existing AI source review and its verified corrections satisfy
+the review requirement for source revision `994fbffaef06e65f283f5936f42579c43a67b375`.
+This records the implementation/convergence review already performed, not a new
+independent audit or an assertion that automated tests alone constitute a review.
+
+Reviewed scope and evidence:
+
+- Network flow and production permissions/resources: the native RTC adapter and factory,
+  bounded send queue and page/site-access boundary; [network.md](network.md), the
+  production manifest/policy audits and native configuration contracts.
+- The complete peer-input-to-effect path: `src/protocol/peer-validation.ts`, protocol
+  sequencing/follower handlers, `src/offscreen/coordinator.ts` and the effect runner;
+  [containment.md](containment.md) records malicious connected peers in both roles and
+  unchanged unrelated page/browser/preferences/permissions/storage.
+- Local sender authority and page isolation: runtime validation/router/endpoint,
+  active-view ownership and the content shell; native runtime and containment checks,
+  including the corrected end-to-end reserved Leave slot.
+- Data handling: identity/session storage, expiry and lifecycle cleanup;
+  [privacy.md](privacy.md) and [convergence.md](convergence.md) cover retention, failed
+  deletion, stale results, managed input/output cleanup and copied-code disclosures.
+- Truthful UI: popup status/error ownership and overlay input/pending confirmation;
+  [convergence.md](convergence.md) records cancellation, stale-alert and boundary-input
+  corrections with regression evidence.
+
+The convergence review found seven gaps; T075–T081 corrected all seven. The final
+[CI run](https://github.com/mukhin-kostya/fluffyvas/actions/runs/46196576976) passed
+161 tests and the production policy audit for that source. No unresolved security
+finding is recorded within the reviewed scope. Future security-relevant source changes
+require review and verification of their affected paths under the same constitution.
+
+Limitations: these checks do not establish immunity to all attacks, external Cloudflare
+reachability or a successful path between two physical networks. T074 stays unchecked
+for the missing physical-path observation; first-time human usability under T070 also
+remains pending. No human security review is claimed or required. Installation and usage
+instructions are maintained in the project README.

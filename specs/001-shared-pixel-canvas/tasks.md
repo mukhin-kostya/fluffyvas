@@ -4,7 +4,7 @@
 **Input**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md),
 [data-model.md](data-model.md), [contracts](contracts/peer-protocol.md) and
 [quickstart.md](quickstart.md).
-**Governing rules**: [Constitution v2.0.0](../../.specify/memory/constitution.md) and
+**Governing rules**: [Constitution v3.0.0](../../.specify/memory/constitution.md) and
 [document alignment gate](plan.md#document-authority-and-alignment-gate).
 
 This backlog implements the existing design; task generation implements no application
@@ -293,10 +293,10 @@ measurements run after them without contention.
 
 - [X] T073 Add the reproducible build/unit/contract/browser validation pipeline in `.github/workflows/ci.yml`, retaining only sanitized reports; run the documented quickstart commands and keep real-network/manual acceptance separate from deterministic CI.
 
-- [ ] T074 Complete the two-physical-computer direct-path, actual retention-expiry and network-flow/permission review evidence in `docs/evidence/release.md`, and document installation/usage in `README.md` using quickstart.md; mark release evidence passed only after actual observations, with human network/security review before merge/release per constitution.
+- [ ] T074 Complete the two-physical-computer direct-path, actual retention-expiry and network-flow/permission review evidence in `docs/evidence/release.md`, and document installation/usage in `README.md` using quickstart.md; mark release evidence passed only after actual observations. Constitution v3.0.0 permits the recorded AI network/security review without human sign-off; the physical-path observation remains pending.
 
 **Checkpoint**: The documented acceptance evidence is real and reproducible. Missing
-external-network, human-usability or human-review observations remain explicitly pending
+external-network or human-usability observations remain explicitly pending
 with the corresponding task unchecked; continue unaffected work without inventing a pass.
 
 ## Dependencies and Execution Order
@@ -520,8 +520,10 @@ close a corrective task below. No application code was changed by this assessmen
 (SC-002–SC-010 and SC-012); 32 user-story acceptance scenarios; 10 edge-case groups;
 18 grouped technical decisions; 5 constitutional principles; all 74 existing tasks.
 All 103 explicitly referenced implementation/test/tooling paths exist. SC-001/SC-011
-human observations and the physical-network/human-review gates remain pending under
-T070/T074; they are not duplicated as new product implementation work here.
+human observations and the physical-network gate remain pending under T070/T074; they
+are not duplicated as new product implementation work here. At assessment time v2.0.0
+also required human security review; v3.0.0 subsequently removed that qualification,
+and the completed AI review is recorded in docs/evidence/release.md.
 
 **Findings**: 7 actionable gaps: 4 partial, 3 contradicts; 4 CRITICAL, 3 HIGH;
 0 missing, 0 unrequested. CRITICAL denotes a violated constitutional MUST under the

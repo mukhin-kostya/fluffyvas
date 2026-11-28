@@ -97,8 +97,9 @@ intent. Both final escaped-input browser regressions passed after this adjustmen
 The exact final production package passed both audits: 12 local assets, 403,533 JavaScript
 bytes, one fixed STUN endpoint, no application fetch/WebSocket/relay/remote code/test
 bridge. Strict TypeScript including unused locals/parameters and patch whitespace passed.
-T070/T074 human/physical acceptance remains pending; these corrections do not complete
-those gates.
+T070 usability and T074 physical-path acceptance remain pending; these corrections do
+not complete those observations. Constitution v3.0.0 subsequently removed mandatory
+human security sign-off; the completed AI review is recorded in [release.md](release.md).
 
 ## GitHub-hosted final checkpoint
 

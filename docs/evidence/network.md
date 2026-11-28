@@ -35,4 +35,5 @@ Native STUN/ICE metadata is not anonymous or encrypted application content. Canv
 application-session frames use native DTLS/SCTP; pairing does not verify a person's
 identity. Controlled functional tests replace only discovery with host candidates in a
 separately built private package. Successful external Cloudflare discovery, two physical
-machines/networks and human network/permission review remain pending in `release.md`.
+machines/networks remain pending in `release.md`. The AI network/permission review is
+recorded there under constitution v3.0.0; human security sign-off is not required.

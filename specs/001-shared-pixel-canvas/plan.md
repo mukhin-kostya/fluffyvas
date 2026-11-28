@@ -9,7 +9,7 @@ Apply the accepted permission, rolling-limit and protocol-error clarifications. 
 incoming message must match a finite exact schema and carry a scoped message number;
 repeated delivery must not repeat effects. The shell controls position only; bound local
 controls may change position/color, and a remote participant may change neither.
-Governing document: [constitution v2.0.0](../../.specify/memory/constitution.md).
+Governing document: [constitution v3.0.0](../../.specify/memory/constitution.md).
 The setup tool reports the feature identifier as BRANCH; no Git branch was created.
 
 ## Summary
@@ -91,8 +91,9 @@ WebSockets, HTTP polling, TURN, server-based signaling, React, drawing history o
 
 ## Constitution Check
 
-*Pre-research and post-design review use constitution v2.0.0. PASS below assesses the
-written design; application behavior and security tests have not yet been implemented.*
+*Pre-research and post-design checks originally used constitution v2.0.0. The review
+gate below was synchronized to v3.0.0 on 2026-11-29. PASS assesses the written design;
+actual implementation evidence is maintained in docs/evidence.*
 
 | Principle | Design gate | Required evidence before release |
 | --- | --- | --- |
@@ -101,7 +102,7 @@ written design; application behavior and security tests have not yet been implem
 | III. Contain Every Connected Peer | PASS | Successfully paired malicious clients cannot reach page DOM, preferences, permissions, navigation, clipboard, arbitrary storage or network/browser APIs. |
 | IV. Privacy | PASS | Disclose peer/STUN address visibility and copied-code metadata; no browsing-data collection or false remote-deletion claims. |
 | V. Verifiable failure behavior | PASS | Connected-attacker, snapshot/commit tampering, floods, suspension and direct-path failure checks are specified. |
-| English and review | PASS | English artifacts/UI; human review before merging or release. |
+| English and review | PASS | English artifacts/UI; documented network/security review before merging or release, which may be performed by AI without human sign-off. |
 
 Native encrypted WebRTC application traffic and STUN/ICE UDP discovery are directly
 covered by v2.0.0; no informal exception remains. Pairing needs only the user-directed

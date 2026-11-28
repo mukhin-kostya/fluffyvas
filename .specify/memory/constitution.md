@@ -148,11 +148,15 @@ known, without exposing sensitive data in user messages or logs.
 1. Specifications MUST define user outcomes, interface states, and measurable acceptance
    criteria, including applicable failure scenarios.
 2. Plans MUST be checked against all five principles. Network changes MUST document
-   threats and controls with enough detail for a human review.
+   threats and controls with enough detail for a review traceable to code and evidence.
 3. Changes MUST remain small enough to review; independent changes MUST be separated.
    Descriptions MUST explain the purpose, behavior changes, and verification results.
-4. Before merging, a human MUST review network flow, permissions, data handling, the
-   complete path from peer input to effects, and whether interface states match behavior.
+4. Before merging or release, network flow, permissions, data handling, the complete
+   path from peer input to effects, and whether interface states match behavior MUST
+   be reviewed. An AI reviewer MAY perform this review; human review or sign-off is
+   not required. The review MUST record its source revision, scope, supporting code/test
+   evidence, findings and unresolved limitations. Passing tests alone MUST NOT be
+   described as a complete review or as observations that were not actually performed.
 5. A constitutional violation, escape from the canvas/session capability boundary,
    execution of untrusted code, or sensitive data disclosure MUST block merging and
    release until corrected and verified again.
@@ -178,4 +182,11 @@ clarifications that do not change obligations. The ratification date MUST remain
 The amendment date MUST be updated for each amendment. Initial adoption is version 1.0.0.
 Temporary Sync Impact Reports MUST be removed before committing the constitution.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+On 2026-11-29, the project owner authorized v3.0.0 to allow AI security review without
+mandatory human sign-off. This removes the reviewer qualification imposed by v2.0.0;
+all capability, privacy, verification and release-observation requirements remain in
+force. Existing review evidence may satisfy the amended workflow when its source,
+scope, findings and limitations are documented. Dependent status documents must reflect
+the changed gate without claiming missing physical or usability observations.
+
+**Version**: 3.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29
