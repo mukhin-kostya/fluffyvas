@@ -140,27 +140,27 @@ No tab-following or drag implementation is required to exercise this story.
 
 ### Tests
 
-- [ ] T031 [P] [US2] Define deterministic transaction-cut and ordering tests in `tests/unit/commit.test.ts`, covering actor attribution, same-cell conflicts, durable prepare/commit cuts, expected replica lag, altered operation repeats and no duplicate effects.
+- [X] T031 [P] [US2] Define deterministic transaction-cut and ordering tests in `tests/unit/commit.test.ts`, covering actor attribution, same-cell conflicts, durable prepare/commit cuts, expected replica lag, altered operation repeats and no duplicate effects.
 
-- [ ] T032 [P] [US2] Define two-native-peer canvas contract checks in `tests/contract/canvas.test.ts` for every transaction stage/correlation, numbered repeats, stale operation counters, outgoing backpressure and conforming-peer convergence.
+- [X] T032 [P] [US2] Define two-native-peer canvas contract checks in `tests/contract/canvas.test.ts` for every transaction stage/correlation, numbered repeats, stale operation counters, outgoing backpressure and conforming-peer convergence.
 
-- [ ] T033 [P] [US2] Define canvas/palette/pending-delivery browser acceptance in `tests/e2e/drawing.spec.ts`, including each color through the real preferences.commit route, persisted local selection after frame reload, continuous strokes, scaling, pointer loss and locked controls; exercise this before P2 movement exists.
+- [X] T033 [P] [US2] Define canvas/palette/pending-delivery browser acceptance in `tests/e2e/drawing.spec.ts`, including each color through the real preferences.commit route, persisted local selection after frame reload, continuous strokes, scaling, pointer loss and locked controls; exercise this before P2 movement exists.
 
 ### Implementation
 
-- [ ] T034 [US2] Implement atomic local operation-counter reservation and operation identity/digest construction in `src/identity/operations.ts`; deduplicate local draw intents before reservation and retain durable identity across connection generations. Model: [data-model.md: PixelOperation.actorId, PixelOperation.counter, PixelOperation.operationId, PixelOperation.operationDigest, PixelOperation.cells, Session.nextLocalCounter](data-model.md#task-field-index).
+- [X] T034 [US2] Implement atomic local operation-counter reservation and operation identity/digest construction in `src/identity/operations.ts`; deduplicate local draw intents before reservation and retain durable identity across connection generations. Model: [data-model.md: PixelOperation.actorId, PixelOperation.counter, PixelOperation.operationId, PixelOperation.operationDigest, PixelOperation.cells, Session.nextLocalCounter](data-model.md#task-field-index).
 
-- [ ] T035 [P] [US2] Implement fixed-owner proposal sequencing, validated preparation and durable commit decisions in `src/protocol/sequencer.ts`, with exact base/state/watermark recomputation and retained no-effect operation retry handling. Model: [data-model.md: PreparedSnapshot.baseRevision, PreparedSnapshot.baseHash, PreparedSnapshot.revision, PreparedSnapshot.hash, PreparedSnapshot.operation, PreparedSnapshot.grid, PreparedSnapshot.ownerWatermark, PreparedSnapshot.guestWatermark](data-model.md#task-field-index).
+- [X] T035 [P] [US2] Implement fixed-owner proposal sequencing, validated preparation and durable commit decisions in `src/protocol/sequencer.ts`, with exact base/state/watermark recomputation and retained no-effect operation retry handling. Model: [data-model.md: PreparedSnapshot.baseRevision, PreparedSnapshot.baseHash, PreparedSnapshot.revision, PreparedSnapshot.hash, PreparedSnapshot.operation, PreparedSnapshot.grid, PreparedSnapshot.ownerWatermark, PreparedSnapshot.guestWatermark](data-model.md#task-field-index).
 
-- [ ] T036 [P] [US2] Implement the guest prepare/commit validator and persistence acknowledgments in `src/protocol/follower.ts`; guest-attributed work must match its own outstanding proposal, and remote claims cannot invent an owner commit.
+- [X] T036 [P] [US2] Implement the guest prepare/commit validator and persistence acknowledgments in `src/protocol/follower.ts`; guest-attributed work must match its own outstanding proposal, and remote claims cannot invent an owner commit.
 
-- [ ] T037 [US2] Implement bounded stroke coalescing, admission, outgoing queues and channel backpressure in `src/offscreen/send-queue.ts`; preserve operation order, distinguish local pause from incoming violations and clear unsent work on lock/disconnection. Model: [data-model.md: VolatileInput.cells, VolatileInput.pendingProposal, VolatileInput.preparedRevision](data-model.md#task-field-index).
+- [X] T037 [US2] Implement bounded stroke coalescing, admission, outgoing queues and channel backpressure in `src/offscreen/send-queue.ts`; preserve operation order, distinguish local pause from incoming violations and clear unsent work on lock/disconnection. Model: [data-model.md: VolatileInput.cells, VolatileInput.pendingProposal, VolatileInput.preparedRevision](data-model.md#task-field-index).
 
-- [ ] T038 [P] [US2] Implement the single sender-restricted preferences.commit handler in `src/background/preference-commands.ts` over T014 persistence, plus palette and interpolated input in `src/overlay/palette.ts` and `src/overlay/input.ts`; enforce the exact position/color/both sender union, local readiness/provenance and lease, and wire real palette writes before drawing. Model: [data-model.md: Preferences.position, Preferences.color](data-model.md#task-field-index).
+- [X] T038 [P] [US2] Implement the single sender-restricted preferences.commit handler in `src/background/preference-commands.ts` over T014 persistence, plus palette and interpolated input in `src/overlay/palette.ts` and `src/overlay/input.ts`; enforce the exact position/color/both sender union, local readiness/provenance and lease, and wire real palette writes before drawing. Model: [data-model.md: Preferences.position, Preferences.color](data-model.md#task-field-index).
 
-- [ ] T039 [P] [US2] Extend confirmed/pending rendering and typed snapshot/diff reconciliation in `src/overlay/render.ts` and `src/overlay/pending.ts`; never label preview as confirmed, and request fresh state on a base/session/generation mismatch.
+- [X] T039 [P] [US2] Extend confirmed/pending rendering and typed snapshot/diff reconciliation in `src/overlay/render.ts` and `src/overlay/pending.ts`; never label preview as confirmed, and request fresh state on a base/session/generation mismatch.
 
-- [ ] T040 [US2] Wire preference and transaction handlers in `src/background/main.ts`, `src/offscreen/canvas.ts` and `src/offscreen/main.ts`, run T031–T033, and record persisted palette choice, convergence and pending delivery in `docs/evidence/us2.md`; no later movement task may be needed to select a color.
+- [X] T040 [US2] Wire preference and transaction handlers in `src/background/main.ts`, `src/offscreen/canvas.ts` and `src/offscreen/main.ts`, run T031–T033, and record persisted palette choice, convergence and pending delivery in `docs/evidence/us2.md`; no later movement task may be needed to select a color.
 
 **Checkpoint**: SC-003/004 core drawing and pending-delivery behavior pass for conforming
 peers; containment remains required for adversarial peers. Recovery of interrupted durable

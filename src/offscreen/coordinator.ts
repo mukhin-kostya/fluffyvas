@@ -19,6 +19,10 @@ import { InitialHandshake } from '../protocol/handshake.js';
 import { createRtc as nativeRtcFactory } from './rtc-factory.js';
 import { purgeSession } from './lifecycle.js';
 import { initialSession } from './pairing.js';
+import { CanvasSession } from './canvas.js';
+import { OperationStore } from '../identity/operations.js';
+import { EffectRunner } from './effect-runner.js';
+import { BufferGate } from './send-queue.js';
 
 export class Coordinator {
   readonly connection: ConnectionStateMachine;
@@ -40,6 +44,7 @@ export class Coordinator {
   private disposed = false;
   private ticking = false;
   private waits = { generationWaitMs: 0, invalidImportWaitMs: 0 };
+  private canvas: CanvasSession | null = null;
   constructor(readonly database: LocalDatabase = new LocalDatabase(), private readonly publish: (state: CoordinatorState) => void = () => {},
     private readonly clearCaches: (scope: 'code' | 'session') => void = () => {}, private readonly clock: Clock = systemClock,
     private readonly createRtc: (role: 'owner' | 'guest', key: SessionKey, hooks: RtcHooks, clock: Clock) => NativeRtc = nativeRtcFactory) {
@@ -68,6 +73,11 @@ export class Coordinator {
       case 'pair.acceptReply': return this.invitations.exclusive(() => this.acceptReply(command.payload.code));
       case 'pair.cancel': case 'session.leave': await this.leave(); return { accepted: true };
       case 'pair.rejectOversized': await this.admission.checkImport(); await this.admission.invalidImport(); throw new DomainError('INVALID_CODE');
+      case 'draw.propose': {
+        requireValid(source === 'overlay' && this.session && this.canvas && command.payload.sessionId === this.session.sessionId &&
+          command.payload.generation === this.session.lastAuthenticatedGeneration);
+        return { accepted: true, actorCounter: await this.canvas.propose(command.payload.cells) };
+      }
       case 'session.retry': return { mode: 'fresh-pairing' };
       default: throw new DomainError('UNAUTHORIZED');
     }
@@ -181,9 +191,14 @@ export class Coordinator {
         if (fresh === 'fresh' && this.handshake.complete && (this.connection.value.state === 'synchronizing' || this.connection.refresh())) {
           await this.renewRetention(epoch); this.connection.synchronized(); this.connection.refresh();
         }
+      } else if (['proposal', 'prepare', 'prepared', 'commit', 'commit_ack', 'reject'].includes(message.type)) {
+        requireValid(this.handshake?.complete && this.canvas); await this.canvas.receive(message);
       } else { requireValid(this.handshake); await this.handshake.receive(message); }
       this.numbers.commit(message.messageNo); this.emit();
-    }, () => { void this.failure('PROTOCOL_VIOLATION'); });
+    }, error => {
+      const code = errorCode(error, 'PROTOCOL_VIOLATION');
+      void this.failure(['DIRECT_CONNECTION_FAILED', 'STATE_MISMATCH', 'STORAGE_FAILED'].includes(code) ? code : 'PROTOCOL_VIOLATION');
+    });
     const rtc = this.createRtc(role, key, {
       opened: async () => {
         this.check(epoch); requireValid(this.handshake);
@@ -195,7 +210,7 @@ export class Coordinator {
         try { requireValid(typeof raw === 'string' && rate.consume()); this.inbound?.push(raw, utf8Length(raw, LIMITS.peerBytes)); }
         catch { void this.failure('PROTOCOL_VIOLATION'); }
       },
-      lost: () => { if (epoch === this.epoch) { this.connection.lock(null, 'reconnecting'); this.emit(); } },
+      lost: () => { if (epoch === this.epoch) void this.failure('DIRECT_CONNECTION_FAILED'); },
       failed: () => { if (epoch === this.epoch) void this.failure('DIRECT_CONNECTION_FAILED'); },
       violation: () => { if (epoch === this.epoch) void this.failure('PROTOCOL_VIOLATION'); },
     }, this.clock);
@@ -213,12 +228,14 @@ export class Coordinator {
   private async renewRetention(epoch: number): Promise<void> {
     const session = this.session; requireValid(session && this.handshake?.complete);
     const now = this.clock.wallNow(), expiresAt = Math.min(now + LIMITS.recoveryMs, this.key!.nativeExpiresAt);
-    const next = { ...session, established: true, recoveryExpiresAt: expiresAt, lastMutualContactWallTime: now, lastSeenWallTime: now };
-    await this.database.atomic(draft => {
-      this.check(epoch); requireValid(draft.sessionKey);
-      draft.session = next; draft.sessionKey = { ...this.key!, retentionDeadline: expiresAt };
+    const next = await this.database.atomic(draft => {
+      this.check(epoch); const saved = draft.session as Session | undefined;
+      requireValid(draft.sessionKey && saved?.sessionId === session.sessionId);
+      const next = { ...saved, established: true, recoveryExpiresAt: expiresAt, lastMutualContactWallTime: now, lastSeenWallTime: now };
+      draft.session = next; draft.sessionKey = { ...this.key!, retentionDeadline: expiresAt }; return next;
     });
     this.check(epoch); this.session = next; this.key = { ...this.key!, retentionDeadline: expiresAt }; this.work = null;
+    if (!this.canvas) this.initializeCanvas(epoch);
     if (this.invitations.current) { this.invitations.clear(); this.clearCaches('code'); }
   }
   private codeResult(kind: 'offer' | 'answer'): CodeResult {
@@ -228,12 +245,37 @@ export class Coordinator {
   state(): CoordinatorState {
     const status = this.connection.status();
     Object.assign(status, this.waits);
+    status.pendingCells = this.canvas?.pendingCells ?? 0;
     const current = this.invitations.current;
     if (current) status.codeRemainingMs = Math.max(0, Math.floor(current.invitation.monotonicDeadline - this.clock.now()));
     if (this.session) status.recoveryRemainingMs = Math.max(0, Math.min(600_000, this.session.recoveryExpiresAt - this.clock.wallNow()));
     if (status.state === 'error' || status.state === 'reconnecting') { status.retryMode = this.session?.established ? 'manual-exchange' : 'fresh-pairing'; status.retryRequiresAction = true; }
-    return { status, canvas: this.session?.established ? { kind: 'snapshot', value: { sessionId: this.session.sessionId,
-      generation: this.session.lastAuthenticatedGeneration, revision: this.session.committed.revision, pixels: gridToPixels(this.session.committed.grid) } } : null };
+    const visible = this.canvas?.visible ?? this.session?.committed;
+    return { status, canvas: this.session?.established && visible ? { kind: 'snapshot', value: { sessionId: this.session.sessionId,
+      generation: this.session.lastAuthenticatedGeneration, revision: visible.revision, pixels: gridToPixels(visible.grid) } } : null };
+  }
+  private canEdit(): boolean {
+    return !!this.session?.established && !!this.rtc?.open && this.connection.refresh() &&
+      this.clock.wallNow() < this.session.recoveryExpiresAt && !this.canvas?.stalled();
+  }
+  private initializeCanvas(epoch: number): void {
+    const pressure = new BufferGate();
+    const current = () => { this.check(epoch); requireValid(this.session); return this.session; };
+    const operations = new OperationStore(this.database, current, session => { this.check(epoch); this.session = session; }, () => epoch === this.epoch && this.canEdit());
+    const effects = new EffectRunner(this.database, {
+      current: () => this.session, active: () => epoch === this.epoch,
+      send: async message => { requireValid(this.rtc); this.rtc.send(message); }, publish: () => this.emit(),
+      leave: () => this.leave(), close: code => { void this.failure(code); },
+    });
+    this.canvas = new CanvasSession({
+      current, ready: () => this.canEdit(), backpressured: () => !this.rtc || pressure.blocked(this.rtc.bufferedAmount),
+      reserve: cells => operations.reserve(cells),
+      persist: async (committed, prepared) => {
+        await effects.run([{ type: 'session.persist', committed, prepared }]); this.check(epoch);
+        requireValid(this.session); this.session = { ...this.session, committed, prepared };
+      },
+      send: (type, payload) => this.send(type, payload), changed: () => this.emit(), failed: () => { void this.failure('DIRECT_CONNECTION_FAILED'); },
+    }, this.clock);
   }
   private emit(): void { if (!this.disposed) this.publish(this.state()); }
   private async tick(): Promise<void> {
@@ -243,7 +285,8 @@ export class Coordinator {
       if ((this.invitations.current && now >= this.invitations.current.invitation.monotonicDeadline) ||
         (this.session && wall >= this.session.recoveryExpiresAt)) { await this.leave(); return; }
       if (this.work) this.work.check(this.work.owner);
-      if (this.handshake?.authenticated && this.rtc?.open) this.ping();
+      this.canvas?.tick();
+      if (this.handshake?.authenticated && this.rtc?.open && this.rtc.bufferedAmount < LIMITS.highWater) this.ping();
       this.connection.refresh(); this.emit();
     } catch (error) {
       const gathering = ['gathering-offer', 'gathering-reply'].includes(this.connection.value.state);
@@ -261,6 +304,7 @@ export class Coordinator {
     catch { if (epoch === this.epoch) { this.connection.lock('STORAGE_FAILED'); this.emit(); } }
   }
   private async failure(code: Parameters<ConnectionStateMachine['lock']>[0]): Promise<void> {
+    this.canvas?.stop();
     if (!this.session?.established) { await this.failPending(code); return; }
     this.rtc?.close(); this.rtc = null; this.work?.cancel(); this.work = null; this.inbound?.close();
     this.connection.lock(code); this.invitations.clear(); this.clearCaches('code'); this.emit();
@@ -269,6 +313,7 @@ export class Coordinator {
     ++this.epoch; this.work?.cancel(); this.work = null;
     if (notify && this.session && this.rtc?.open) { try { this.send('leave', {}); } catch { /* Peer notices proof expiry. */ } }
     this.rtc?.close(); this.rtc = null; this.inbound?.close(); this.handshake = null;
+    this.canvas?.stop(); this.canvas = null;
     const current = this.invitations.current, session = this.session, now = this.clock.wallNow(), sessionId = session?.sessionId ?? this.key?.sessionId ?? current?.offer.sessionId ?? null;
     this.invitations.clear(); this.clearCaches('code'); this.clearCaches('session'); this.connection.lock(null, 'not-connected');
     this.session = null; this.key = null; this.emit();
@@ -278,6 +323,6 @@ export class Coordinator {
   }
   disconnected(): void { /* RTC ownership and persisted session outlive worker Ports. */ }
   async dispose(): Promise<void> {
-    this.disposed = true; this.epoch++; if (this.timer) clearInterval(this.timer); this.rtc?.close(); this.inbound?.close(); await this.database.close();
+    this.disposed = true; this.epoch++; if (this.timer) clearInterval(this.timer); this.canvas?.stop(); this.rtc?.close(); this.inbound?.close(); await this.database.close();
   }
 }

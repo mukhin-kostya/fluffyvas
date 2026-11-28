@@ -5,18 +5,15 @@ import { FaultSwitch } from './faults.js';
 import { ID, ACTOR } from './protocol.js';
 import { Coordinator } from '../../src/offscreen/coordinator.js';
 import { DomainError } from '../../src/protocol/errors.js';
-import { NativeRtc, DISCOVERY } from '../../src/offscreen/rtc-adapter.js';
+import { controls, controlledRtc } from './controlled-rtc.js';
+import type { Operation } from '../../src/protocol/model.js';
 import { LocalAdmissionStore } from '../../src/identity/local-admission.js';
 import { ReplayMarkerStore, addReplayMarker } from '../../src/identity/replay-markers.js';
 import { ManualClock } from './faults.js';
 import { decodeBundle, encodeBundle } from '../../src/protocol/manual-codec.js';
 // Deterministic native transport fixture: assert the production discovery configuration,
 // then gather host candidates only. External STUN/network acceptance remains separate.
-const coordinator = new Coordinator(undefined, undefined, undefined, undefined, (role, key, hooks, clock) =>
-  new NativeRtc(role, key, hooks, clock, configuration => {
-    if (configuration.iceServers?.length !== 1 || configuration.iceServers[0]?.urls !== DISCOVERY) throw new Error('Discovery policy mismatch');
-    return new RTCPeerConnection({ ...configuration, iceServers: [] });
-  }));
+const coordinator = new Coordinator(undefined, undefined, undefined, undefined, controlledRtc);
 const pairing = {
   async create() { await coordinator.initialize();
     const result = await coordinator.handle('popup', { channelId: ID, messageNo: 1 }, { type: 'pair.create', payload: { consent: true } });
@@ -36,6 +33,35 @@ const pairing = {
   blank: () => coordinator.session?.committed.grid.every(value => value === 0) === true,
   leave: () => coordinator.leave(),
   async cleared() { const snapshot = await coordinator.database.snapshot(); return snapshot.session === undefined && snapshot.sessionKey === undefined; },
+};
+let rememberedOperation: Operation | null = null;
+const canvas = {
+  controls,
+  remember() { rememberedOperation = structuredClone(controls.operation() ?? null); },
+  async repeatOperation(stale = false) {
+    const operation = stale ? rememberedOperation : controls.operation(); if (!operation) throw new Error('No test operation');
+    const payload = structuredClone(operation);
+    (coordinator as unknown as { send(type: 'proposal', payload: Operation): number }).send('proposal', payload);
+  },
+  async durable() { const stored = await coordinator.database.snapshot();
+    const session = stored.session as import('../../src/protocol/model.js').Session;
+    return { committed: session.committed.revision, prepared: session.prepared?.revision ?? null,
+      visible: coordinator.state().canvas?.kind === 'snapshot' ? coordinator.state().canvas!.value.revision : -1 };
+  },
+  async drawResult() { try { await canvas.draw([{ index: 42, color: 2 }]); return 'ACCEPTED'; }
+    catch (error) { return error instanceof DomainError ? error.code : 'UNEXPECTED'; } },
+  async draw(cells: { index: number; color: number }[]) {
+    const session = coordinator.session; if (!session) throw new Error('Missing native fixture session');
+    await coordinator.handle('overlay', { channelId: ID, messageNo: 4 }, { type: 'draw.propose', payload: {
+      leaseId: 'A'.repeat(43), sessionId: session.sessionId, generation: session.lastAuthenticatedGeneration, cells,
+    } });
+  },
+  pixel(index: number) {
+    const output = coordinator.state().canvas;
+    return output?.kind === 'snapshot' ? Number(output.value.pixels[index]) : -1;
+  },
+  state() { const session = coordinator.session; if (!session) throw new Error('Missing native fixture session');
+    const value = session.committed; return { revision: value.revision, hash: value.hash, ownerWatermark: value.ownerWatermark, guestWatermark: value.guestWatermark }; },
 };
 // This entry is bundled only into .test-build, never the installed extension.
 async function databaseProbe() {
@@ -104,8 +130,8 @@ async function markerProbe() {
   await database.close(); return { rejected, expired: true };
 }
 Object.defineProperty(globalThis, '__fluffyvasTest', {
-  value: Object.freeze({ ready: true, databaseProbe, certificateProbe, admissionProbe, markerProbe, pairing }), writable: false, configurable: false,
+  value: Object.freeze({ ready: true, databaseProbe, certificateProbe, admissionProbe, markerProbe, pairing, canvas }), writable: false, configurable: false,
 });
 declare global { var __fluffyvasTest: { ready: boolean; databaseProbe: typeof databaseProbe; certificateProbe: typeof certificateProbe;
-  admissionProbe: typeof admissionProbe; markerProbe: typeof markerProbe; pairing: typeof pairing }; }
+  admissionProbe: typeof admissionProbe; markerProbe: typeof markerProbe; pairing: typeof pairing; canvas: typeof canvas }; }
 export {};

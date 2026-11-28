@@ -380,3 +380,16 @@ review risk. Only the packaged SHA-256 submodule is imported, with no remote exe
 dependency or additional network endpoint.
 
 **Source**: [Library implementation and usage](https://github.com/paulmillr/noble-hashes).
+
+## 17. Implementation: bounded outgoing control frames
+
+**Decision**: Pause admission of new drawing at the existing high-water mark. Preserve
+already numbered transaction/control frames in an ordered native-adapter queue bounded
+at 32 frames / 512 KiB; drain below the existing low-water mark. Do not enqueue periodic
+heartbeats while high-water pressure remains. Clear this volatile queue on closure.
+
+**Rationale**: A local high-water check must not fail an already-started durable transaction
+merely because its acknowledgment is ready while the native send buffer is full. This
+queue preserves order without introducing retransmission timers or an offline drawing
+queue. Existing progress/proof deadlines still apply. A deterministic adapter test checks
+both watermarks, order, capacity and closure cleanup.

@@ -12,6 +12,8 @@ export class NativeRtc {
   private readonly pc: RTCPeerConnection;
   private channel: RTCDataChannel | null = null;
   private closed = false;
+  private readonly outgoing: string[] = [];
+  private outgoingBytes = 0;
   private expectedFingerprint: string | null = null;
   private readonly abort = new AbortController();
   constructor(readonly role: Role, key: SessionKey, private readonly hooks: RtcHooks, private readonly clock: Clock = systemClock,
@@ -31,6 +33,8 @@ export class NativeRtc {
   private bind(channel: RTCDataChannel): void {
     requireValid(channel.label === CHANNEL_LABEL && channel.ordered && channel.maxPacketLifeTime === null && channel.maxRetransmits === null && !channel.negotiated);
     this.channel = channel;
+    channel.bufferedAmountLowThreshold = LIMITS.lowWater - 1;
+    channel.onbufferedamountlow = () => { try { this.drain(); } catch { this.hooks.failed(); } };
     channel.onmessage = event => {
       if (this.closed) return;
       try { requireValid(typeof event.data === 'string'); utf8Length(event.data, LIMITS.peerBytes); this.hooks.frame(event.data); }
@@ -79,10 +83,20 @@ export class NativeRtc {
   send(frame: PeerMessage): void {
     requireValid(!this.closed && this.channel?.readyState === 'open');
     const text = canonicalPeerFrame(frame); utf8Length(text, LIMITS.peerBytes);
-    if (this.channel.bufferedAmount >= LIMITS.highWater) throw new DomainError('BUSY');
+    if (this.outgoing.length || this.channel.bufferedAmount >= LIMITS.highWater) {
+      if (this.outgoing.length >= 32 || this.outgoingBytes + text.length > 512 * 1024) throw new DomainError('BUSY');
+      this.outgoing.push(text); this.outgoingBytes += text.length; this.drain(); return;
+    }
     try { this.channel.send(text); } catch { throw new DomainError('DIRECT_CONNECTION_FAILED'); }
   }
+  private drain(): void {
+    if (this.closed || !this.channel || this.channel.bufferedAmount >= LIMITS.lowWater) return;
+    while (this.outgoing.length && this.channel.bufferedAmount < LIMITS.highWater) {
+      const text = this.outgoing.shift()!; this.outgoingBytes -= text.length;
+      try { this.channel.send(text); } catch { throw new DomainError('DIRECT_CONNECTION_FAILED'); }
+    }
+  }
   get open(): boolean { return !this.closed && this.channel?.readyState === 'open' && this.pc.connectionState === 'connected'; }
-  get bufferedAmount(): number { return this.channel?.bufferedAmount ?? 0; }
-  close(): void { if (this.closed) return; this.closed = true; this.abort.abort(); this.channel?.close(); this.pc.close(); }
+  get bufferedAmount(): number { return (this.channel?.bufferedAmount ?? 0) + this.outgoingBytes; }
+  close(): void { if (this.closed) return; this.closed = true; this.abort.abort(); this.outgoing.length = 0; this.outgoingBytes = 0; this.channel?.close(); this.pc.close(); }
 }

@@ -18,6 +18,9 @@ test('a clean site request remains denied until browser acceptance, then mounts 
     const overlay = host.frames().find(frame => frame.url().endsWith('/overlay/index.html'))!;
     await expect(overlay.getByRole('status')).toHaveText('Not connected');
     await expect(overlay.locator('canvas')).toHaveCount(0);
+    await overlay.evaluate(() => document.addEventListener('click', () => Reflect.set(globalThis, '__fixtureClicked', true), { once: true }));
+    await overlay.getByRole('button', { name: 'Leave', exact: true }).click();
+    expect(await overlay.evaluate(() => Reflect.get(globalThis, '__fixtureClicked') === true)).toBe(true);
     await expect(host.locator('#sentinel')).toHaveText('Page content remains unchanged');
     await worker.evaluate(() => chrome.permissions.remove({ origins: ['http://127.0.0.1/*'] }));
     await expect.poll(() => host.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(0);

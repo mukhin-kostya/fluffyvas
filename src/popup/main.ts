@@ -36,7 +36,9 @@ function apply(value: ViewState, issuedAt?: number): void {
   state = value; element('status').textContent = value.status.state === 'connected' && !proof.valid() ? 'Checking the connection…' : labels[value.status.state];
   element('dot').classList.toggle('connected', value.status.state === 'connected' && proof.valid());
   element('site-status').textContent = siteStatus(value.status.siteAccess);
-  element<HTMLButtonElement>('site').disabled = value.status.siteAccess === 'granted';
+  element<HTMLButtonElement>('site').textContent = value.status.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
+  element('site-help').textContent = value.status.siteAccess === 'granted' ? 'Canvas access is allowed here. Show it again if its frame was closed.' :
+    'Click Allow, then accept Chrome’s site-access request in the address bar. Declining keeps your peer session intact.';
   if (value.status.error) showError(value.status.error);
   if (['connected', 'error', 'not-connected'].includes(value.status.state)) clearCode(); controls();
 }

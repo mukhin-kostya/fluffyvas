@@ -6,6 +6,7 @@ import { CoordinatorLink } from './coordinator-link.js';
 import { DomainError } from '../protocol/errors.js';
 import type { CoordinatorCommand, ResultValue, RuntimeMessage, ViewState } from '../protocol/model.js';
 import { requireValid } from '../protocol/validation.js';
+import { commitPreferences } from './preference-commands.js';
 const preferences = new PreferenceStore(), site = new SiteAccess();
 let link: CoordinatorLink;
 let leases: ViewLeases;
@@ -54,11 +55,11 @@ async function handle(context: LocalContext, message: RuntimeMessage): Promise<R
     case 'view.detach': requireValid(leases.valid(context, message.payload.leaseId)); leases.revoke('inactive-view'); return { accepted: true };
     case 'preferences.read': return preferences.read(context.kind, () => context.kind === 'popup' || leases.valid(context) || leases.shell(context));
     case 'preferences.commit': {
-      const color = message.payload.target !== 'position';
-      if (color && (!link.proof.valid() || link.state?.status.state !== 'connected')) throw new DomainError('UNAUTHORIZED');
-      const result = await preferences.commit(context.kind, message.payload, () => context.active && (context.kind === 'popup' || leases.valid(context) || leases.shell(context)));
-      if (message.payload.target !== 'color') for (const target of router.contexts) if (leases.shell(target)) router.event(target, 'view.place', { position: result.position });
-      return result;
+      await site.refresh();
+      return commitPreferences(context, message.payload, preferences,
+        () => context.kind === 'popup' || leases.valid(context) || leases.shell(context),
+        () => link.proof.valid() && link.state?.status.state === 'connected',
+        position => { for (const target of router.contexts) if (leases.shell(target)) router.event(target, 'view.place', { position }); });
     }
     case 'site.requestAccess': { const result = await site.request(); await site.inject(); return result; }
     case 'view.read': {

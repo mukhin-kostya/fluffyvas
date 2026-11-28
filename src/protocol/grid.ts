@@ -11,10 +11,11 @@ export async function blankSnapshot(sessionId: string): Promise<CommittedSnapsho
     lastOperations: { owner: null, guest: null } };
 }
 export async function committedSnapshot(sessionId: string, state: State, grid: Uint8Array, lastOperations: LastOperations): Promise<CommittedSnapshot> {
+  const metadata = { revision: state.revision, hash: state.hash, ownerWatermark: state.ownerWatermark, guestWatermark: state.guestWatermark };
   validatePeerMessage({ v: 1, type: 'sync.snapshot', sessionId, generation: 0, messageNo: 1,
-    payload: { state, lastOperations, pixels: gridToPixels(grid) } });
-  requireValid(await snapshotDigest(sessionId, state, grid) === state.hash);
-  return { ...state, grid: grid.slice(), lastOperations: structuredClone(lastOperations) };
+    payload: { state: metadata, lastOperations, pixels: gridToPixels(grid) } });
+  requireValid(await snapshotDigest(sessionId, metadata, grid) === metadata.hash);
+  return { ...metadata, grid: grid.slice(), lastOperations: structuredClone(lastOperations) };
 }
 export function applyCells(base: Uint8Array, cells: Cells): Uint8Array {
   requireValid(base.length === PIXEL_COUNT && base.every(c => c <= 7) && cells.length > 0 && cells.length <= 128);
