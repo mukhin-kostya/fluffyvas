@@ -18,6 +18,7 @@ The canvas cannot be used alone: access opens only after connecting."
 ### Session 2026-11-28
 
 - Q: If website access is denied or revoked while two people are connected, should FluffyVas keep their session or end it? → A: Keep the connection and drawing. Remove the overlay from that site, explain the missing permission in the popup, and request access again only on user action.
+- Q: After three attempts to create a connection code or five invalid pasted codes in a minute, when should retries become available again? → A: Use separate rolling 60-second windows for code-generation attempts and invalid imports. Retry the affected action when its oldest counted attempt leaves the window; closing the popup does not reset the counters.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -187,6 +188,8 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
 
 ### Edge Cases
 
+- Rate-limit boundaries: a counted event exactly 60 seconds old, repeated attempts
+  during a wait, separate counters for the two actions, and popup closure/reopening.
 - Invalid, guessed, expired, cancelled, or reused invitations; simultaneous join attempts;
   joining one's own invitation from the same installation; a third participant.
 - Simultaneous writes to one pixel; repeated or reordered updates; updates belonging
@@ -348,9 +351,17 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   NOT itself change peer connection or drawing retention. Readable status and instructions
   MUST use English in v1.
 - **FR-031**: Connection messages MUST bind unpredictable invitation/session challenges
-  to the selected peer identity. Invalid imports, oversized messages and repeated local
-  generation attempts MUST have explicit limits without disrupting an established pair.
-  No global invitation registry, per-IP admission service or hosted quota is required.
+  to the selected connection key. Each installation MUST use separate rolling 60-second
+  counters permitting at most three code-generation attempts and five invalid imports.
+  An admitted generation attempt counts when it starts, including one that later fails;
+  an import counts only when it is determined invalid. Once an action reaches its limit,
+  further attempts of that action MUST wait until its oldest counted event leaves the
+  window; events exactly 60 seconds old no longer count. Blocked attempts MUST NOT extend
+  the wait or reset either counter. Counters are shared across tabs/popups, and closing
+  or reopening the popup MUST NOT reset them. Show the remaining wait and keep the other
+  action available when its own counter permits it, subject to the existing one-pending-
+  negotiation rule. These limits MUST NOT disconnect an established pair. No global
+  registry, per-IP admission service or hosted quota is required.
 
 ### Key Entities *(include if feature involves data)*
 
