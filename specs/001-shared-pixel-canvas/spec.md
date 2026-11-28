@@ -13,6 +13,12 @@ stays fixed while scrolling. A bottom color palette lets users draw pixels. Exte
 on two computers connect and share one canvas, with changes visible to both people.
 The canvas cannot be used alone: access opens only after connecting."
 
+## Clarifications
+
+### Session 2026-11-28
+
+- Q: If website access is denied or revoked while two people are connected, should FluffyVas keep their session or end it? → A: Keep the connection and drawing. Remove the overlay from that site, explain the missing permission in the popup, and request access again only on user action.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Pair Without Hosted Infrastructure (Priority: P1)
@@ -107,6 +113,11 @@ reload, and visit an unsupported page while the partner continues drawing.
    is enabled, provided both participants remain connected.
 5. **Given** several tabs were previously active, **When** a session ends or loses its
    connection, **Then** none of their overlays can continue submitting drawing changes.
+6. **Given** a live shared session, **When** site access is denied or revoked, **Then**
+   the connection and shared drawing remain, that site has no overlay or drawing access,
+   and the popup explains the missing permission without prompting again automatically.
+   On a grantable site, the user may explicitly request access again; after a grant, the
+   overlay returns with current shared state and fresh readiness before editing.
 
 ---
 
@@ -252,9 +263,13 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
 - **FR-015**: Switching tabs, navigating, and reloading supported pages MUST NOT by
   themselves end or restart the session. Returning views MUST refresh from current shared
   state before enabling input; obsolete views MUST lose editing authority.
-- **FR-016**: Unsupported pages MUST remain unmodified. Extension controls MUST explain
-  why the overlay is unavailable and expose actual connection status, pairing or recovery
-  actions as applicable, and Leave without revealing unrelated browsing information.
+- **FR-016**: Unsupported or ungranted pages MUST remain unmodified by the extension.
+  Denied or revoked site access MUST remove that site's overlay and editing authority
+  without ending the shared session or clearing its drawing. The popup MUST explain
+  missing permission separately from actual connection status and expose Leave and
+  applicable pairing/recovery controls. Returning to a granted supported page, or gaining
+  access through explicit user action, MUST restore current shared state with fresh
+  readiness before editing; site access alone MUST NOT require pairing again.
 - **FR-017**: Overlay interactions MUST NOT activate underlying page controls, paint
   outside the overlay, or leave dragging or drawing active after pointer release or loss
   of focus. Page appearance and normal interaction outside the overlay MUST be preserved.
@@ -327,7 +342,10 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   accessible names and keyboard access. Status and selected color MUST NOT depend on
   color alone; focus MUST remain visible. Full keyboard pixel painting is outside v1.
 - **FR-030**: Browser permissions MUST be limited to documented feature needs; additional
-  site access MUST be explained before being requested. Readable status and instructions
+  site access MUST be explained before being requested. After a denied or revoked grant,
+  another request MUST occur only through an explicit user action on a grantable site;
+  background retries and automatic repeat prompts are prohibited. Permission loss MUST
+  NOT itself change peer connection or drawing retention. Readable status and instructions
   MUST use English in v1.
 - **FR-031**: Connection messages MUST bind unpredictable invitation/session challenges
   to the selected peer identity. Invalid imports, oversized messages and repeated local

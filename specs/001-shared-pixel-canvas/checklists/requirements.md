@@ -16,7 +16,7 @@
 ## Requirement Completeness
 
 - [x] No unresolved clarification markers remain
-- [x] Requirements are testable and unambiguous
+- [ ] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria describe observable outcomes
 - [x] All acceptance scenarios are defined
@@ -26,7 +26,7 @@
 
 ## Feature Readiness
 
-- [x] All functional requirements have clear acceptance criteria
+- [ ] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover primary flows
 - [x] Feature defines measurable outcomes in Success Criteria
 - [x] Implementation architecture is documented separately from user behavior
