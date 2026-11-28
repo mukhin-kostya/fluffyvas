@@ -24,7 +24,10 @@ Strict TypeScript including unused locals/parameters, production audits and diff
 whitespace checks passed. The final production audit inspected 12 local assets and
 399,178 JavaScript bytes. Timing results are in performance.md.
 
-The GitHub-hosted run has not yet been observed; its result will be recorded separately.
+The first GitHub-hosted run passed all 62 contracts and 26 browser cases, then exposed
+a compact-view test retaining an iframe across native toolbar-popup focus changes.
+The test now reacquires the current authorized frame; a hosted follow-up is pending.
+The production behavior and permissions did not change for this test correction.
 
 CI uses `.github/workflows/ci.yml`, pinned official
 [checkout](https://github.com/actions/checkout/releases/tag/v7.0.1) and

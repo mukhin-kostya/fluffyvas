@@ -65,7 +65,12 @@ test('zoom clamps placement and compact controls remain reachable without painti
     }).toBe(true);
     await pair.ownerHost.bringToFront();
     await worker.evaluate(async () => { const tab = (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]!; await chrome.tabs.setZoom(tab.id!, 1); });
-    await expect(pair.owner.getByLabel('Shared pixel canvas', { exact: true })).toBeVisible();
+    // A real toolbar popup may retire the old focused view. Reacquire the native
+    // authorized frame instead of retaining its pre-popup Window across focus changes.
+    await expect.poll(async () => {
+      const frame = pair.ownerHost.frames().find(frame => frame.url().endsWith('/overlay/index.html'));
+      return frame ? frame.getByLabel('Shared pixel canvas', { exact: true }).isVisible().catch(() => false) : false;
+    }).toBe(true);
     await expect(pair.guestPopup.getByRole('status')).toHaveText('Connected');
   } finally { await pair.close(); }
 });
