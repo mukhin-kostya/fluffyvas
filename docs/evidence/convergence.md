@@ -21,3 +21,81 @@ and the possibility that substituted messages select a different peer. The produ
 popup test verifies the text before consent. No account or exchange-method restriction
 was added. The four new browser cases, native popup pairing, manual recovery and strict
 TypeScript passed at this checkpoint. Later correction results follow below.
+
+## T077–T078: cancellation and truthful status
+
+Input now keeps bounded unsent, in-flight and admitted preview state separately.
+Blur/cancel removes only unsent cells. Pending admitted work keeps its pending layer;
+confirmation requires an admitted local batch, a sufficiently fresh correlated read and
+the coordinator's quiescent confirmed state. A peer-only revision cannot confirm canceled
+input. Discarded unsent work is disclosed alongside pending/submitted status.
+
+Two deterministic cancellation tests first reproduced the old behavior and then passed.
+Native-browser cases send real pointer input with a controlled cancellation event after
+the production pointer handler, before the first 16 ms flush. Both the canceled-before-
+send and admitted-plus-newer-unsent cases passed, including a later peer edit, final ACK,
+unchanged canceled pixel and the next gesture. These controlled DOM cancellation faults
+do not claim an operating-system focus-loss observation.
+
+Popup connection errors now follow authoritative state; separate local action errors
+remain readable until another intent or a matching authoritative error takes ownership.
+Both new native tests initially failed, then passed: recovery from another local popup
+retires the observer's old alert, an overlay Leave clears it, and an invalid local code
+remains readable through subsequent polling.
+
+## T079: reserved Leave capacity across the full runtime route
+
+The shared worker-to-coordinator command map now admits at most 15 ordinary requests,
+retaining the sixteenth slot for Leave. The client and offscreen receiver keep their
+existing matching bounds. The integration regression uses two actual RuntimeClient
+instances, RuntimeRouter and RuntimeEndpoint, not a replacement coordinator dispatcher.
+It holds 15 ordinary calls, rejects another with BUSY, forwards Leave, clears pending
+session outcomes to STALE_ATTEMPT and keeps the native-Port model open. Before correction
+the extra ordinary request closed the receive window with OUTCOME_UNKNOWN. The complete
+eight-test integration suite passed after correction.
+
+## T080–T081: boundary segments and bounded escaped input
+
+An outside pointer sample now clips/interpolates the last in-bounds segment before
+ending capture. Deterministic tests cover four sides and two diagonal corners, valid
+cell bounds and no resumed gesture on held re-entry. The native canvas test verifies
+the resulting pixels at all six exits. Both forms passed after reproducing the old
+one-cell result for the rightward exit.
+
+Pasted text is sized before posting against the largest forwarded envelope, including
+escaping, maximum-width counters and the worker request-key wrapper. Oversized input
+uses the existing no-text count-only rejection command. Client and broker validate a
+local request before consuming its outgoing number; the rejected-envelope regression
+now observes contiguous numbers. There are no wire-schema, permission or endpoint changes.
+
+The browser regression inserts bounded synthetic DOM input; it never reads or writes the
+system clipboard. Five escaped invalid inputs reach the independent import cooldown,
+while creating an offer still works. A separate native pair stays Connected, retains
+one handshake and accepts a subsequent local palette action. The tests passed; raw
+96 KiB and escaped wrapper boundaries also pass deterministic checks.
+
+The disposable website fixture explicitly closes only its own sockets on teardown,
+including browser preconnects that have not sent an HTTP request. This removes an
+unbounded test-cleanup wait without adding an application server or runtime behavior.
+
+## Integrated local checkpoint
+
+`npm test` passed 50 unit, 8 integration, 62 native contract and 37 browser tests.
+All four isolated measurement tests passed afterward: 2,000 cells at p95 436 ms,
+maximum 441 ms, sampled native RTT maximum 1.00 ms plus 90 ms configured delay;
+100 simultaneous conflicts converged within 469 ms; 30 selections/reloads restored
+the view within 52 ms; 20 recovery trials completed within 266 ms. No second handshake
+was introduced on the surviving-channel path.
+
+A final popup refinement also fences refresh replies/errors by the local intent owner,
+so an older read cannot undo a terminal cleanup or overwrite a newer action. All 11
+pairing/recovery browser cases and the native popup contract passed after that refinement.
+Invalid-input accounting is independent of exchange ownership: five malformed escaped
+inputs in one event turn each reach accounting without stealing a pending exchange's
+intent. Both final escaped-input browser regressions passed after this adjustment.
+
+The exact final production package passed both audits: 12 local assets, 403,533 JavaScript
+bytes, one fixed STUN endpoint, no application fetch/WebSocket/relay/remote code/test
+bridge. Strict TypeScript including unused locals/parameters and patch whitespace passed.
+The GitHub-hosted result will be recorded after observation. T070/T074 human/physical
+acceptance remains pending; these corrections do not complete those gates.

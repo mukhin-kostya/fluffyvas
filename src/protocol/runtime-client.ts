@@ -61,8 +61,9 @@ export class RuntimeClient {
     if (this.closed) return Promise.reject(new DomainError('CHANNEL_CLOSED'));
     requireValid(type === 'runtime.open' ? this.channelId === null && this.pending.size === 0 : this.channelId !== null);
     if (this.pending.size >= (type === 'session.leave' ? 16 : 15)) throw new DomainError('BUSY');
-    const no = this.window.nextSend(), issuedAt = this.clock.now();
+    const no = this.window.nextSendMessageNo, issuedAt = this.clock.now();
     const message = validateRuntimeMessage({ v: 1, type, channelId: this.channelId, messageNo: no, replyTo: null, payload });
+    this.window.nextSend();
     return new Promise(resolve => {
       const timer = setTimeout(() => this.close(), LIMITS.workMs);
       this.pending.set(no, { type, issuedAt, timer, resolve });

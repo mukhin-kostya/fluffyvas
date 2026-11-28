@@ -1,5 +1,9 @@
 # Implementation validation
 
+The 2026-11-29 convergence corrections and latest validation are recorded in
+[convergence.md](convergence.md). The original implementation checkpoint below remains
+historical evidence for its stated source and date.
+
 Evidence date: 2026-11-28. English source/UI/documentation; user-facing progress in Russian.
 
 The implementation covers manual two-party pairing, native encrypted shared drawing,

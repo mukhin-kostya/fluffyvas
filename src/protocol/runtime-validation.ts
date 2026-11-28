@@ -211,6 +211,14 @@ export function runtimeObjectSize(value: unknown): number {
   }
   return bytes;
 }
+// Preflight the largest forwarded input envelope before copying/posting pasted text.
+// Maximum-width numbers also leave room for the worker's request key and wrapper.
+export function validatePastedCodeSize(value: string): void {
+  code(value);
+  const channelId = 'A'.repeat(22), messageNo = Number.MAX_SAFE_INTEGER;
+  runtimeObjectSize({ v: 1, type: 'coordinator.command', channelId, messageNo, replyTo: null,
+    payload: { requestKey: { channelId, messageNo }, source: 'popup', command: { type: 'pair.acceptOffer', payload: { code: value, consent: true } } } });
+}
 export function validateRuntimeMessage(value: unknown): RuntimeMessage {
   const size = runtimeObjectSize(value);
   record(value, ['v', 'type', 'channelId', 'messageNo', 'replyTo', 'payload']);

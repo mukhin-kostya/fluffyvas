@@ -138,10 +138,12 @@ export class RuntimeRouter {
     requireValid(source.active && (source.kind === 'popup' || source.kind === 'overlay') && this.hooks.current(source));
     const channel = [...this.channels].find(c => c.context.kind === 'offscreen');
     if (!channel) return Promise.resolve({ ok: false, code: 'CHANNEL_CLOSED' });
-    if (channel.commands.size >= 16) return Promise.resolve({ ok: false, code: 'BUSY' });
-    const no = channel.window.nextSend(), key = { channelId: source.channelId, messageNo: message.messageNo };
+    const maximum = command.type === 'session.leave' ? LIMITS.runtimeRequests : LIMITS.runtimeRequests - 1;
+    if (channel.commands.size >= maximum) return Promise.resolve({ ok: false, code: 'BUSY' });
+    const no = channel.window.nextSendMessageNo, key = { channelId: source.channelId, messageNo: message.messageNo };
     const frame = validateRuntimeMessage({ v: 1, type: 'coordinator.command', channelId: channel.context.channelId, messageNo: no,
       replyTo: null, payload: { requestKey: key, source: source.kind, command } });
+    channel.window.nextSend();
     return new Promise(resolve => {
       const timer = setTimeout(() => { channel.close(); }, LIMITS.workMs);
       channel.commands.set(no, { type: command.type, key, resolve, timer });

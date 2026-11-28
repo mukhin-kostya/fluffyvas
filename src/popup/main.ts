@@ -2,8 +2,7 @@ import './styles.css';
 import { RuntimeClient } from '../protocol/runtime-client.js';
 import type { CodeResult, RequestType, RuntimeRequests, ViewState } from '../protocol/model.js';
 import { systemClock, StatusDeadline } from '../protocol/clock.js';
-import { LIMITS } from '../protocol/constants.js';
-import { utf8Length } from '../protocol/validation.js';
+import { validatePastedCodeSize } from '../protocol/runtime-validation.js';
 import { labels, errors } from './copy.js';
 import { recoveryControls } from './recovery.js';
 import { siteStatus } from './site-access.js';
@@ -11,13 +10,18 @@ const element = <T extends HTMLElement>(id: string): T => document.getElementByI
 const consent = element<HTMLInputElement>('consent'), incoming = element<HTMLTextAreaElement>('incoming'), outgoing = element<HTMLTextAreaElement>('outgoing');
 const proof = new StatusDeadline();
 let busy = false, polling = false, opened = false, state: ViewState | null = null, codeDeadline = 0, intent = 0;
+let actionError: keyof typeof errors | null = null;
 const client = new RuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v1' }), message => {
   if (message.type === 'view.state') apply(message.payload.state);
 }, () => { opened = false; invalidateExchange(); showError('CHANNEL_CLOSED'); });
-function showError(code: keyof typeof errors): void { const box = element('error'); box.textContent = errors[code]; box.hidden = false; }
+function renderError(): void {
+  const code = actionError ?? state?.status.error;
+  const box = element('error'); box.textContent = code ? errors[code] : ''; box.hidden = !code;
+}
+function showError(code: keyof typeof errors): void { actionError = code; renderError(); }
 function clearCode(): void { outgoing.value = ''; codeDeadline = 0; element('code-section').hidden = true; }
 function clearMaterial(): void { incoming.value = ''; clearCode(); }
-function invalidateExchange(): void { ++intent; busy = false; clearMaterial(); }
+function invalidateExchange(): void { ++intent; busy = false; actionError = null; clearMaterial(); }
 function exchangeEnded(next: ViewState): boolean {
   if (!state) return false;
   const old = state.status, value = next.status;
@@ -61,12 +65,15 @@ function apply(value: ViewState, issuedAt?: number): void {
   element<HTMLButtonElement>('site').textContent = value.status.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
   element('site-help').textContent = value.status.siteAccess === 'granted' ? 'Canvas access is allowed here. Show it again if its frame was closed.' :
     'Click Allow, then accept Chrome’s site-access request in the address bar. Declining keeps your peer session intact.';
-  if (value.status.error) showError(value.status.error);
+  // Once authoritative state owns the same error, its lifetime follows that state.
+  // Other local input failures remain readable until the next explicit intent.
+  if (actionError === value.status.error) actionError = null;
+  renderError();
   if (['connected', 'error', 'not-connected'].includes(value.status.state)) clearCode(); controls();
 }
 async function action<K extends RequestType>(type: K, payload: RuntimeRequests[K]): Promise<void> {
   if (!opened || (busy && type !== 'session.leave' && type !== 'pair.cancel')) return;
-  const owner = ++intent; busy = true; element('error').hidden = true; controls();
+  const owner = ++intent; busy = true; actionError = null; element('error').hidden = true; controls();
   if (type === 'session.leave' || type === 'pair.cancel') clearMaterial();
   try {
     const result = await client.request(type, payload);
@@ -85,10 +92,12 @@ async function action<K extends RequestType>(type: K, payload: RuntimeRequests[K
 }
 async function refresh(): Promise<void> {
   if (!opened || polling) return; polling = true;
+  const owner = intent;
   try { const response = await client.request('view.read', {});
+    if (owner !== intent) return;
     if (response.outcome.ok && 'preferences' in response.outcome.result) apply(response.outcome.result as ViewState, response.issuedAt);
     else if (!response.outcome.ok) showError(response.outcome.code);
-  } catch { showError('CHANNEL_CLOSED'); } finally { polling = false; }
+  } catch { if (owner === intent) showError('CHANNEL_CLOSED'); } finally { polling = false; }
 }
 function click(id: string, work: () => void): void { element(id).addEventListener('click', event => { if (event.isTrusted) work(); }); }
 click('create', () => { void action('pair.create', { consent: true }); });
@@ -106,13 +115,23 @@ click('copy', () => {
     outgoing.focus(); outgoing.select(); element('code-help').textContent = 'Copy is unavailable here. Copy the selected message using your keyboard.';
   });
 });
+function rejectOversizedInput(): void {
+  incoming.value = ''; if (!opened) return;
+  const owner = intent;
+  // Accounting is independent of a pending exchange and never takes its intent owner.
+  try {
+    void client.request('pair.rejectOversized', {}).then(result => {
+      if (owner === intent && !result.outcome.ok) showError(result.outcome.code);
+    }, () => { if (owner === intent) showError('CHANNEL_CLOSED'); }).finally(() => { void refresh(); });
+  } catch { if (owner === intent) showError('BUSY'); }
+}
 consent.addEventListener('change', controls); incoming.addEventListener('input', () => {
-  try { utf8Length(incoming.value, LIMITS.manualCodeBytes); } catch { incoming.value = ''; void action('pair.rejectOversized', {}); } controls();
+  try { validatePastedCodeSize(incoming.value); } catch { rejectOversizedInput(); } controls();
 });
 incoming.addEventListener('paste', event => {
   if (!event.isTrusted) return;
-  try { utf8Length(event.clipboardData?.getData('text') ?? '', LIMITS.manualCodeBytes); }
-  catch { event.preventDefault(); incoming.value = ''; void action('pair.rejectOversized', {}); }
+  try { validatePastedCodeSize(event.clipboardData?.getData('text') ?? ''); }
+  catch { event.preventDefault(); rejectOversizedInput(); }
 });
 void client.open({ kind: 'popup' }).then(result => { opened = result.outcome.ok; controls(); if (opened) void refresh(); });
 const timer = setInterval(() => {

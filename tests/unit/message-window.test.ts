@@ -9,8 +9,27 @@ import { PreferenceStore } from '../../src/background/preferences.js';
 import { TestPort, settle } from '../fixtures/runtime-ports.js';
 import type { Preferences } from '../../src/protocol/model.js';
 import { runtimeFrameDigest } from '../../src/protocol/runtime-digest.js';
+import { validatePastedCodeSize } from '../../src/protocol/runtime-validation.js';
+test('paste preflight accounts for escaping and the largest forwarded envelope without rejecting bounded invalid syntax', () => {
+  for (const text of ['invalid', 'x'.repeat(96*1024), '"'.repeat(49*1024)]) assert.doesNotThrow(() => validatePastedCodeSize(text));
+  for (const text of ['x'.repeat(96*1024+1), '"'.repeat(50*1024), '\\'.repeat(60*1024), '\u0001'.repeat(20*1024)])
+    assert.throws(() => validatePastedCodeSize(text));
+});
 const response = (no: number): RuntimeMessage => ({ v: 1, type: 'runtime.result', channelId: ID, messageNo: no, replyTo: no,
   payload: { requestType: 'session.leave', outcome: { ok: true, result: { accepted: true } } } });
+test('rejected local envelopes consume no wire numbers and the next request stays contiguous', async () => {
+  const port = new TestPort(), client = new RuntimeClient(port, () => {}, () => {});
+  try {
+    const opening = client.open({ kind: 'popup' });
+    port.receive({ v: 1, type: 'runtime.result', channelId: ID, messageNo: 1, replyTo: 1,
+      payload: { requestType: 'runtime.open', outcome: { ok: true, result: { channelId: ID } } } }); await opening;
+    for (const code of ['"'.repeat(60*1024), '\\'.repeat(60*1024), '\u0001'.repeat(20*1024)])
+      assert.throws(() => client.request('pair.acceptReply', { code }));
+    const next = client.request('view.read', {});
+    assert.deepEqual((port.messages as RuntimeMessage[]).map(message => message.messageNo), [1, 2]);
+    client.close(); assert.equal((await next).outcome.ok, false);
+  } finally { client.close(); }
+});
 test('the local HTTP compatibility digest matches native SHA-256 across padding and size boundaries', async () => {
   for (const length of [0, 1, 55, 56, 63, 64, 65, 1024, 100 * 1024]) {
     const input = 'a'.repeat(length); assert.equal(await runtimeFrameDigest(input, null), await runtimeFrameDigest(input));

@@ -6,6 +6,44 @@ import { PreferenceStore } from '../../src/background/preferences.js';
 import { commitPreferences } from '../../src/background/preference-commands.js';
 import { ID } from '../fixtures/protocol.js';
 import type { LocalContext } from '../../src/background/runtime-router.js';
+import { RuntimeClient } from '../../src/protocol/runtime-client.js';
+import { RuntimeEndpoint } from '../../src/offscreen/runtime-endpoint.js';
+import { DomainError } from '../../src/protocol/errors.js';
+import type { CoordinatorState, Outcome, RuntimeMessage } from '../../src/protocol/model.js';
+import { status } from '../fixtures/protocol.js';
+test('ordinary requests from multiple channels cannot consume the coordinator Leave slot', { timeout: 5000 }, async () => {
+  const extensionId = 'a'.repeat(32); let leaveCount = 0, release!: () => void;
+  const blocked = new Promise<void>(resolve => { release = resolve; });
+  const router: RuntimeRouter = new RuntimeRouter(extensionId, { authorize: () => true, current: c => c.active, state() {}, closed() {},
+    async handle(context, message) {
+      assert.ok(message.type === 'view.read' || message.type === 'session.leave');
+      const outcome = await router.command(context, message, { type: message.type, payload: {} });
+      if (!outcome.ok) throw new DomainError(outcome.code); return outcome.result;
+    } });
+  const connect = (kind: 'offscreen' | 'popup') => {
+    const server = new TestPort({ id: extensionId, url: `chrome-extension://${extensionId}/${kind}/index.html` }), client = new TestPort();
+    server.peer = client; client.peer = server; router.attach(server); return { server, client };
+  };
+  const core = connect('offscreen');
+  const endpoint = new RuntimeEndpoint({ async handle(_source, _key, command) {
+    if (command.type === 'session.leave') { leaveCount++; endpoint.clear('session'); release(); return { accepted: true }; }
+    await blocked; return { status, canvas: null } as CoordinatorState;
+  }, disconnected() {} });
+  const first = connect('popup'), second = connect('popup');
+  const one = new RuntimeClient(first.client, () => {}, () => {}), two = new RuntimeClient(second.client, () => {}, () => {});
+  try {
+    await endpoint.connect(core.client); await one.open({ kind: 'popup' }); await two.open({ kind: 'popup' });
+    const waiting = Array.from({ length: 15 }, () => one.request('view.read', {})); await settle();
+    const ordinary = await two.request('view.read', {}); assert.deepEqual(ordinary.outcome, { ok: false, code: 'BUSY' });
+    const left = await two.request('session.leave', {}); assert.deepEqual(left.outcome, { ok: true, result: { accepted: true } });
+    assert.equal(leaveCount, 1); assert.equal(core.server.disconnected, false);
+    const outcomes: Outcome[] = (await Promise.all(waiting)).map(value => value.outcome);
+    assert.ok(outcomes.every(value => !value.ok && value.code === 'STALE_ATTEMPT'));
+    const commands = core.server.messages as RuntimeMessage[];
+    assert.equal(commands.filter(value => value.type === 'coordinator.command').length, 16);
+    assert.equal(commands.filter(value => value.type === 'coordinator.command' && value.payload.command.type === 'session.leave').length, 1);
+  } finally { release(); one.close(); two.close(); endpoint.close(); }
+});
 test('actual offscreen and shell senders cannot impersonate local palette controls', async () => {
   const extensionId = 'a'.repeat(32), effects: string[] = [];
   const router = new RuntimeRouter(extensionId, { authorize: () => true, current: c => c.active,

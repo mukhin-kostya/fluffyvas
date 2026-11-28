@@ -1,4 +1,40 @@
 import { test, expect, launchExtension } from '../fixtures/extension.js';
+import { pairedUi, clickOverlay } from '../fixtures/paired-ui.js';
+test('escaped oversized input counts once each without breaking the popup or the independent generation action', async () => {
+  const extension = await launchExtension(true);
+  try {
+    const popup = await extension.context.newPage(); await popup.goto(`chrome-extension://${extension.extensionId}/popup/index.html`);
+    await popup.getByLabel('I understand how sharing works').check();
+    await popup.locator('#incoming').evaluate(element => {
+      const input = element as HTMLTextAreaElement;
+      for (const text of ['"'.repeat(60*1024), '\\'.repeat(60*1024), '\n'.repeat(60*1024), '"'.repeat(60*1024), '\\'.repeat(60*1024)]) {
+        input.value = text; input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+    await expect.poll(() => popup.locator('#incoming').inputValue().then(value => value.length === 0)).toBe(true);
+    await expect(popup.getByRole('alert')).toContainText('That connection message is invalid');
+    await expect(popup.locator('#admission')).toContainText('Import another message in');
+    await expect(popup.getByRole('button', { name: 'Create offer', exact: true })).toBeEnabled();
+    await popup.getByRole('button', { name: 'Create offer', exact: true }).click();
+    await expect.poll(() => popup.locator('#outgoing').inputValue().then(value => value.startsWith('FV1:'))).toBe(true);
+    await expect(popup.getByRole('status')).toContainText('Offer ready');
+  } finally { await extension.close(); }
+});
+test('an oversized escaped local input leaves the existing native peer and authorized controls usable', async () => {
+  const pair = await pairedUi();
+  try {
+    await pair.ownerPopup.evaluate(() => {
+      const input = document.getElementById('incoming') as HTMLTextAreaElement;
+      input.value = '"'.repeat(60*1024); input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(pair.ownerPopup.getByRole('alert')).toContainText('That connection message is invalid');
+    await expect(pair.ownerPopup.getByRole('status')).toHaveText('Connected'); await expect(pair.guestPopup.getByRole('status')).toHaveText('Connected');
+    await clickOverlay(pair.ownerHost, pair.owner.getByRole('button', { name: 'Red', exact: true }));
+    await expect(pair.owner.getByRole('button', { name: 'Red', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const counts = await pair.ownerPopup.evaluate(() => chrome.runtime.sendMessage('fluffyvas-test-summary')) as Record<string, number>;
+    expect(counts.hello).toBe(1);
+  } finally { await pair.close(); }
+});
 test('clean installation explains manual sharing and never admits solo drawing', async ({ page, extensionId }) => {
   await page.goto(`chrome-extension://${extensionId}/popup/index.html`);
   await expect(page.getByRole('heading', { name: 'FluffyVas' })).toBeVisible();
