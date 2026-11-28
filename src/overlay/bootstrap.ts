@@ -50,7 +50,7 @@ function apply(state: ViewState, issuedAt?: number): void {
   document.getElementById('retry')!.hidden = !state.status.retryRequiresAction;
   if (issuedAt !== undefined) proof.acceptCorrelated(issuedAt, state.status.proofExpiresInMs);
   if (state.status.state !== 'connected' || state.status.proofExpiresInMs === 0) proof.invalidate();
-  status.textContent = statusLabel(state.status, proof.valid()); if (state.canvas) canvas = state.canvas; paint();
+  status.textContent = statusLabel(state.status, proof.valid()); canvas = state.canvas; paint();
   movement.hydrate(state.preferences.position, issuedAt); compact.refresh();
   palette.hydrate(state.preferences, issuedAt); input.observe(state, issuedAt);
 }

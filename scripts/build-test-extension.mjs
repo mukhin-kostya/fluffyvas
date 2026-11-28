@@ -5,6 +5,10 @@ import { buildExtension, root } from './build.mjs';
 
 const outdir = path.join(root, '.test-build/extension');
 await buildExtension(outdir, [{ name: 'private-native-host-fixture', setup(builder) {
+  builder.onLoad({ filter: /\/src\/overlay\/bootstrap\.ts$/ }, async args => ({
+    contents: (await readFile(args.path, 'utf8')) + '\n' + await readFile(path.join(root, 'tests/fixtures/overlay-probe.txt'), 'utf8'),
+    loader: 'ts', resolveDir: path.join(root, 'src/overlay'),
+  }));
   builder.onLoad({ filter: /\/src\/offscreen\/rtc-factory\.ts$/ }, async () => ({
     contents: await readFile(path.join(root, 'tests/fixtures/native-rtc-factory.ts'), 'utf8'),
     loader: 'ts', resolveDir: path.join(root, 'tests/fixtures'),

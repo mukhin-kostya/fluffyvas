@@ -125,3 +125,24 @@ test('Leave fences a queued and an already-started create intent before any late
   for (const turns of [0, 3]) expect(await page.evaluate(value => globalThis.__fluffyvasTest.recovery.cancelCreate(value), turns))
     .toEqual({ result: 'STALE_ATTEMPT', cleared: true, state: 'not-connected' });
 });
+
+test('cancelling a provisional guest resume consumes that invitation without advancing its authenticated generation', async ({ page, extensionId }) => {
+  const other = await launchExtension(true);
+  try {
+    const guest = await other.context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/harness/index.html`);
+    await guest.goto(`chrome-extension://${other.extensionId}/harness/index.html`);
+    const offer = await page.evaluate(() => globalThis.__fluffyvasTest.pairing.create());
+    const reply = await guest.evaluate(code => globalThis.__fluffyvasTest.pairing.acceptOffer(code), offer);
+    await page.evaluate(code => globalThis.__fluffyvasTest.pairing.acceptReply(code), reply);
+    await expect.poll(() => page.evaluate(() => globalThis.__fluffyvasTest.pairing.state())).toBe('connected');
+    await expect.poll(() => guest.evaluate(() => globalThis.__fluffyvasTest.pairing.state())).toBe('connected');
+    await page.evaluate(() => globalThis.__fluffyvasTest.canvas.controls.close());
+    await guest.evaluate(() => globalThis.__fluffyvasTest.canvas.controls.close());
+    const resume = await page.evaluate(() => globalThis.__fluffyvasTest.recovery.offer());
+    await guest.evaluate(code => globalThis.__fluffyvasTest.recovery.reply(code), resume);
+    await guest.evaluate(() => globalThis.__fluffyvasTest.recovery.cancel());
+    expect((await guest.evaluate(() => globalThis.__fluffyvasTest.recovery.identity())).generation).toBe(0);
+    expect(await guest.evaluate(code => globalThis.__fluffyvasTest.recovery.rejected(code), resume)).toBe('STALE_ATTEMPT');
+  } finally { await other.close(); }
+});

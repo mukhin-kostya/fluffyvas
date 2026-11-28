@@ -1,0 +1,46 @@
+name: Validate extension
+
+on:
+  push:
+    paths-ignore:
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      observe_retention:
+        description: Also observe the real ten-minute retention deadline
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build, policy audit and functional acceptance
+        run: npm test
+      - name: Isolated timing and convergence acceptance
+        run: npm run test:performance
+      - name: Real elapsed retention observation
+        if: github.event_name == 'workflow_dispatch' && inputs.observe_retention
+        run: npm run test:release
+      # Aggregate console output only. Never publish profiles, traces, screenshots,
+      # error-context DOM, pairing codes, addresses or session storage artifacts.

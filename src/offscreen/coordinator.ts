@@ -105,7 +105,8 @@ export class Coordinator {
   }
   private check(epoch: number): void { if (this.disposed || epoch !== this.epoch) throw new DomainError('STALE_ATTEMPT'); this.work?.check(this.work.owner); }
   private async available(): Promise<void> {
-    if (this.session || this.rtc || this.invitations.current || (await this.database.snapshot()).session !== undefined) throw new DomainError('ALREADY_PAIRED');
+    const saved = await this.database.snapshot();
+    if (this.session || this.rtc || this.invitations.current || saved.session !== undefined || saved.sessionKey !== undefined) throw new DomainError('ALREADY_PAIRED');
   }
   private async create(): Promise<CodeResult> {
     const intentEpoch = this.epoch;
@@ -180,6 +181,11 @@ export class Coordinator {
       this.check(epoch); this.key = key; this.pendingGeneration = bundle.generation;
       const current = this.invitations.start(bundle, decoded.hash, 'guest', session.guestParticipantId,
         Math.min(decoded.remainingMs, session.recoveryExpiresAt - this.clock.wallNow()));
+      await this.database.atomic(draft => {
+        this.check(epoch); const now = this.clock.wallNow();
+        addReplayMarker(draft, { invitationId: bundle.invitationId, sessionId: null, createdAt: now, rejectUntil: Math.min(bundle.expiresAt, now + 600_000) }, now);
+      });
+      this.check(epoch);
       const rtc = this.makeRtc('guest', key, epoch); await rtc.remote(bundle.sdp, session.peerFingerprint, false); this.check(epoch);
       const sdp = await rtc.localDescription(this.work!, true); this.check(epoch);
       const answer = resumeAnswer(session, bundle, decoded.hash, this.clock.wallNow(), sdp);
@@ -209,11 +215,11 @@ export class Coordinator {
     this.connection.readiness.invalidate(); this.connection.value.state = 'reconnecting'; this.connection.error = null;
     this.work = null; this.emit(); if (this.rtc.open) this.ping();
   }
-  private async expire(): Promise<void> {
+  private async expire(code: Parameters<ConnectionStateMachine['lock']>[0] = 'RECOVERY_EXPIRED'): Promise<void> {
     ++this.epoch; this.continuity.complete(); this.pendingGeneration = null; this.work?.cancel(); this.work = null;
     this.rtc?.close(); this.rtc = null; this.inbound?.close(); this.handshake = null; this.canvas?.stop(); this.canvas = null;
     this.session = null; this.key = null; this.invitations.clear(); this.clearCaches('code'); this.clearCaches('session');
-    this.connection.lock('RECOVERY_EXPIRED'); this.emit();
+    this.connection.lock(code); this.emit();
     try { await this.expiry.purgeUnsafe(); } catch { this.connection.lock('STORAGE_FAILED'); this.emit(); }
   }
   private async imported(code: string) {
@@ -445,7 +451,7 @@ export class Coordinator {
     catch { if (epoch === this.epoch) { this.connection.lock('STORAGE_FAILED'); this.emit(); } }
   }
   private async failure(code: Parameters<ConnectionStateMachine['lock']>[0], clearCode = true): Promise<void> {
-    if (code === 'RECOVERY_EXPIRED') { await this.expire(); return; }
+    if (code === 'RECOVERY_EXPIRED' || code === 'IDENTITY_UNAVAILABLE' || code === 'IDENTITY_MISMATCH') { await this.expire(code); return; }
     this.continuity.complete(); this.pendingGeneration = null;
     this.discarded ||= (this.canvas?.pendingCells ?? 0) > 0 || !!this.session?.prepared;
     this.canvas?.stop();
@@ -456,15 +462,15 @@ export class Coordinator {
   }
   async leave(notify = true): Promise<void> {
     this.continuity.complete(); this.pendingGeneration = null; this.retryRequired = false; this.discarded = false;
-    ++this.epoch; this.work?.cancel(); this.work = null;
+    const epoch = ++this.epoch; this.work?.cancel(); this.work = null;
     if (notify && this.session && this.rtc?.open) { try { this.send('leave', {}); } catch { /* Peer notices proof expiry. */ } }
     this.rtc?.close(); this.rtc = null; this.inbound?.close(); this.handshake = null;
     this.canvas?.stop(); this.canvas = null;
     const current = this.invitations.current, session = this.session, now = this.clock.wallNow(), sessionId = session?.sessionId ?? this.key?.sessionId ?? current?.offer.sessionId ?? null;
     this.invitations.clear(); this.clearCaches('code'); this.clearCaches('session'); this.connection.lock(null, 'not-connected');
     this.session = null; this.key = null; this.emit();
-    try { await purgeSession(this.database, sessionId, current?.invitation.invitationId ?? null, now); }
-    catch { this.connection.lock('STORAGE_FAILED'); this.emit(); throw new DomainError('STORAGE_FAILED'); }
+    try { await purgeSession(this.database, sessionId, current?.invitation.invitationId ?? null, now, () => epoch === this.epoch); }
+    catch { if (epoch === this.epoch) { this.connection.lock('STORAGE_FAILED'); this.emit(); } throw new DomainError('STORAGE_FAILED'); }
     this.emit();
   }
   disconnected(): void { /* RTC ownership and persisted session outlive worker Ports. */ }

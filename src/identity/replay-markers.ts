@@ -34,3 +34,13 @@ export class ReplayMarkerStore {
     });
   }
 }
+
+// Credential deletion must not depend on writable/valid optional replay metadata.
+// Preserve a full valid set; only unreadable marker metadata is replaced.
+export function addEndMarker(draft: DatabaseDraft, marker: ReplayMarker, now: number): void {
+  try { addReplayMarker(draft, marker, now); }
+  catch (error) {
+    if (error instanceof DomainError && error.code === 'CAPACITY_REACHED') return;
+    draft.replayMarkers = []; addReplayMarker(draft, marker, now);
+  }
+}

@@ -1,5 +1,6 @@
 import { LocalDatabase } from '../identity/database.js';
-import { addReplayMarker } from '../identity/replay-markers.js';
+import { addEndMarker } from '../identity/replay-markers.js';
+import { id as validId } from '../protocol/validation.js';
 import { DomainError } from '../protocol/errors.js';
 function savedSessionId(value: unknown): unknown {
   return value && typeof value === 'object' ? Object.getOwnPropertyDescriptor(value, 'sessionId')?.value as unknown : undefined;
@@ -10,11 +11,13 @@ export async function purgeSession(database: LocalDatabase, sessionId: string | 
   authorized: () => boolean = () => true): Promise<void> {
   await database.atomic(draft => {
     if (!authorized()) throw new DomainError('STALE_ATTEMPT');
+    let currentId = sessionId;
     for (const saved of [draft.session, draft.sessionKey]) {
       const id = savedSessionId(saved);
-      if (id !== undefined && id !== sessionId) throw new DomainError('STALE_ATTEMPT');
+      if (sessionId !== null && id !== undefined && id !== sessionId) throw new DomainError('STALE_ATTEMPT');
+      if (currentId === null && validId(id)) currentId = id;
     }
     draft.session = undefined; draft.sessionKey = undefined;
-    if (sessionId || invitationId) addReplayMarker(draft, { invitationId, sessionId, createdAt: now, rejectUntil: now + 600_000 }, now);
+    if (currentId || invitationId) addEndMarker(draft, { invitationId, sessionId: currentId, createdAt: now, rejectUntil: now + 600_000 }, now);
   });
 }

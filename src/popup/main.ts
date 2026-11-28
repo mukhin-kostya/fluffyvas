@@ -18,10 +18,11 @@ function showError(code: keyof typeof errors): void { const box = element('error
 function clearCode(): void { outgoing.value = ''; codeDeadline = 0; element('code-section').hidden = true; }
 function controls(): void {
   const phase = state?.status.state ?? 'not-connected';
-  const retained = !!state?.status.recoveryRole;
+  const retained = !!state?.status.recoveryRole, storageProblem = state?.status.error === 'STORAGE_FAILED';
+  element('leave-help').textContent = storageProblem ? 'The storage operation did not finish. Choose Leave to clear local data; retry Leave if clearing could not be confirmed.' : 'Leaving clears this device now. Your partner is notified when reachable; otherwise their session locks when its proof expires and clears on its own deadline.';
   const generationWait = state?.status.generationWaitMs ?? 0, importWait = state?.status.invalidImportWaitMs ?? 0;
-  element<HTMLButtonElement>('create').disabled = !opened || busy || retained || generationWait > 0 || !consent.checked || !['not-connected', 'error'].includes(phase);
-  element<HTMLButtonElement>('accept').disabled = !opened || busy || retained || importWait > 0 || !consent.checked || !incoming.value || !['not-connected', 'error'].includes(phase);
+  element<HTMLButtonElement>('create').disabled = !opened || busy || retained || storageProblem || generationWait > 0 || !consent.checked || !['not-connected', 'error'].includes(phase);
+  element<HTMLButtonElement>('accept').disabled = !opened || busy || retained || storageProblem || importWait > 0 || !consent.checked || !incoming.value || !['not-connected', 'error'].includes(phase);
   element('create').hidden = retained; element('accept').hidden = retained;
   const recovery = state ? recoveryControls(state.status) : { owner: false, guest: false, text: '' };
   element('recovery-create').hidden = !recovery.owner; element('recovery-accept').hidden = !recovery.guest;

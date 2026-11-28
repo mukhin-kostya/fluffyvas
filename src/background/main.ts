@@ -38,9 +38,9 @@ const initialized = leases.initialize().then(() => site.inject());
 chrome.runtime.onConnect.addListener(port => router.attach(port));
 
 async function view(context: LocalContext): Promise<ViewState> {
-  const state = link.state; if (!state) throw new DomainError('CHANNEL_CLOSED');
   const prefs = await preferences.read('popup', () => context.active);
   requireValid('color' in prefs);
+  const state = link.state; if (!state) throw new DomainError('CHANNEL_CLOSED');
   const lease = context.kind === 'overlay' ? leases.lease(context) : null;
   const proofExpiresInMs = link.proof.remainingMs();
   return viewState(context, state, prefs, lease, site.status, proofExpiresInMs);

@@ -3,7 +3,7 @@ import { systemClock, type Clock } from '../protocol/clock.js';
 import { DomainError } from '../protocol/errors.js';
 import type { Session, SessionKey } from '../protocol/model.js';
 import { validateSessionRecord } from './session-record.js';
-import { addReplayMarker } from './replay-markers.js';
+import { addEndMarker } from './replay-markers.js';
 import { id, requireValid } from '../protocol/validation.js';
 export class ExpiryStore {
   private monotonicDeadline = 0;
@@ -54,17 +54,7 @@ export class ExpiryStore {
       const value = draft.session;
       const candidate: unknown = value && typeof value === 'object' ? Object.getOwnPropertyDescriptor(value, 'sessionId')?.value : null;
       draft.session = undefined; draft.sessionKey = undefined;
-      if (id(candidate)) {
-        try { addReplayMarker(draft, { sessionId: candidate, invitationId: null, createdAt: now, rejectUntil: now + 600_000 }, now); }
-        catch (error) {
-          // Unreadable non-secret metadata must not prevent deletion of credentials.
-          // A full valid marker set stays intact and still defers new pairing.
-          if (!(error instanceof DomainError) || error.code !== 'CAPACITY_REACHED') {
-            draft.replayMarkers = [];
-            addReplayMarker(draft, { sessionId: candidate, invitationId: null, createdAt: now, rejectUntil: now + 600_000 }, now);
-          }
-        }
-      }
+      if (id(candidate)) addEndMarker(draft, { sessionId: candidate, invitationId: null, createdAt: now, rejectUntil: now + 600_000 }, now);
     });
   }
 }

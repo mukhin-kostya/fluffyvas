@@ -58,3 +58,10 @@ test('only synchronized fresh proof promotes the explicit connection state', () 
   assert.equal(connection.status().state, 'reconnecting'); assert.equal(connection.status().proofExpiresInMs, 0);
   connection.lock('PROTOCOL_VIOLATION'); assert.equal(connection.status().state, 'error');
 });
+
+test('clock rollback cannot interrupt the lock/cleanup path itself', () => {
+  const source = new ManualClock(), clock = new SystemClock(source), connection = new ConnectionStateMachine(clock);
+  source.shiftWall(-1000);
+  assert.doesNotThrow(() => connection.lock('RECOVERY_EXPIRED'));
+  assert.equal(connection.status().state, 'error'); assert.equal(connection.status().proofExpiresInMs, 0);
+});

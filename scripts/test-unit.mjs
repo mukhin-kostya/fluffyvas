@@ -11,7 +11,7 @@ async function collect(dir) {
   return lists.flat();
 }
 let entries;
-try { entries = (await Promise.all(['unit', 'integration'].map(name => collect(path.join(testRoot, name))))).flat(); } catch (error) {
+try { entries = (await Promise.all((process.argv.includes('--integration') ? ['integration'] : ['unit']).map(name => collect(path.join(testRoot, name))))).flat(); } catch (error) {
   if (error.code !== 'ENOENT') throw error;
   entries = [];
 }

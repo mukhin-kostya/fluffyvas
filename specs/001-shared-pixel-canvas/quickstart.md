@@ -2,9 +2,9 @@
 
 ## Current Status and Prerequisites
 
-This repository contains a specification and design, not an implemented extension.
-The build/test commands below are the implementation's required interface and are not
-claimed to run yet. `$speckit-tasks` and implementation must supply them first.
+The extension is implemented and locally installable from `dist/extension` after a build.
+Automated evidence and outstanding human/physical-network observations are recorded in
+[docs/evidence](../../docs/evidence). See the [README](../../README.md) for installation.
 
 You need Node.js 26.x LTS/npm for development, desktop Chrome 133+ for manual validation,
 and two computers with a potentially reachable direct network path. Users need a
@@ -27,7 +27,7 @@ Before generating implementation tasks, follow the [document alignment gate](pla
 Any unresolved schema/behavior conflict blocks affected tasks. The historical security
 review remains evidence of its stated baseline; checklist approval is separate from tests.
 
-## Build and Test (after implementation)
+## Build and Test
 
 Run from repository root:
 
@@ -35,10 +35,14 @@ Run from repository root:
 npm ci
 npm run typecheck
 npm run build
+npm run check:build
+npm run audit:extension
 npm run test:unit
 npx playwright install chromium
+npm run test:integration
 npm run test:contract
 npm run test:e2e
+npm run test:performance
 ```
 
 | Script | Required outcome |
@@ -46,8 +50,13 @@ npm run test:e2e
 | `build` | One locally bundled `dist/extension`, no backend output, remote scripts, React or runtime signaling dependencies. |
 | `typecheck` | Strict TypeScript checks across extension, shared internal protocol and tests. |
 | `test:unit` | Grid/state/expiry/validation and bounded durable-commit tests with fault adapters. |
+| `test:integration` | Native storage-failure/cleanup plus worker/runtime authority and lifecycle checks. |
 | `test:contract` | Two native RTC peers exercising complete descriptions, replay/admission, pinned identity, IndexedDB persistence and recovery. |
 | `test:e2e` | Separate persistent Chromium profiles, real extension contexts, canvas/tab/gesture and hostile-page fixtures. |
+| `test:performance` | Isolated controlled timing, trial-count and convergence acceptance; no competing browser suites. |
+
+`npm test` runs the complete functional pipeline. Run the approximately ten-minute
+real wall-clock retention observation separately with `npm run test:release`.
 
 Use Playwright's bundled Chromium for automated extension loading, then load the unpacked
 `dist/extension` manually through each stable Chrome extensions page for release validation.

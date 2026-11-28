@@ -17,7 +17,7 @@ export const errors: Record<ErrorCode, string> = {
   GATHERING_FAILED: 'Network discovery did not finish within 30 seconds. Check your network and create a fresh offer.',
   DIRECT_CONNECTION_FAILED: 'A direct connection could not be established. Check both networks and exchange fresh connection messages. Some networks cannot connect without a relay; FluffyVas has no relay.',
   RECOVERY_EXPIRED: 'The recovery period has ended. Start fresh pairing.', STATE_MISMATCH: 'The saved canvases disagree. Drawing is locked; leave and pair again.',
-  STORAGE_FAILED: 'Your browser could not save the session. Drawing is locked.', PROTOCOL_VIOLATION: 'An invalid peer message ended this connection. Drawing is locked. Retry requires your action.',
+  STORAGE_FAILED: 'Your browser could not finish saving or clearing session data. Drawing is locked; retry the action.', PROTOCOL_VIOLATION: 'An invalid peer message ended this connection. Drawing is locked. Retry requires your action.',
   CAPACITY_REACHED: 'Local replay protection is full. Wait for old exchanges to expire.', SITE_ACCESS_REQUIRED: 'Allow FluffyVas on this site to show your canvas.',
   SITE_ACCESS_UNAVAILABLE: 'FluffyVas cannot request access to this page. Open a normal website first.',
 };

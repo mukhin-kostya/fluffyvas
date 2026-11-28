@@ -5,10 +5,13 @@ import { FaultSwitch } from './faults.js';
 import { ID, ACTOR } from './protocol.js';
 import { Coordinator } from '../../src/offscreen/coordinator.js';
 import { DomainError } from '../../src/protocol/errors.js';
+import { ValidationError } from '../../src/protocol/validation.js';
+import { NativeRtc } from '../../src/offscreen/rtc-adapter.js';
 import { controls, controlledRtc } from './controlled-rtc.js';
 import type { Operation, Session } from '../../src/protocol/model.js';
 import { LocalAdmissionStore } from '../../src/identity/local-admission.js';
 import { ReplayMarkerStore, addReplayMarker } from '../../src/identity/replay-markers.js';
+import { SystemClock } from '../../src/protocol/clock.js';
 import { ExpiryStore } from '../../src/identity/expiry.js';
 import { blankSnapshot } from '../../src/protocol/grid.js';
 import { operationDigest } from '../../src/protocol/digests.js';
@@ -33,6 +36,7 @@ const pairing = {
     try { await pairing.acceptReply(altered); return 'ACCEPTED'; } catch (error) { return error instanceof DomainError ? error.code : 'UNEXPECTED'; }
   },
   async rejected(code: string) { try { await pairing.acceptOffer(code); return 'ACCEPTED'; } catch (error) { return error instanceof DomainError ? error.code : 'UNEXPECTED'; } },
+  sequence: () => ({ busy: (coordinator as unknown as { inbound: { active: boolean } | null }).inbound?.active ?? false }),
   state: () => coordinator.state().status.state,
   blank: () => coordinator.session?.committed.grid.every(value => value === 0) === true,
   leave: () => coordinator.leave(),
@@ -41,6 +45,14 @@ const pairing = {
 let rememberedOperation: Operation | null = null;
 const canvas = {
   controls,
+  async denied() {
+    const session = coordinator.session;
+    try {
+      await coordinator.handle('overlay', { channelId: ID, messageNo: 14 }, { type: 'draw.propose', payload: {
+        leaseId: 'A'.repeat(43), sessionId: session?.sessionId ?? ID, generation: session?.lastAuthenticatedGeneration ?? 0, cells: [{ index: 0, color: 2 }],
+      } }); return false;
+    } catch (error) { if (!(error instanceof DomainError) && !(error instanceof ValidationError)) throw error; return true; }
+  },
   remember() { rememberedOperation = structuredClone(controls.operation() ?? null); },
   async repeatOperation(stale = false) {
     const operation = stale ? rememberedOperation : controls.operation(); if (!operation) throw new Error('No test operation');
@@ -69,6 +81,31 @@ const canvas = {
 };
 type RecordFault = 'valid' | 'missing-key' | 'missing-session' | 'expired' | 'rollback' | 'bad-pin' | 'bad-grid' | 'bad-counter' | 'bad-prepared' | 'renew-fault';
 const recovery = {
+  async expireProbe() {
+    await coordinator.dispose(); const source = new ManualClock(); source.shiftWall(Date.now() - source.wallNow());
+    coordinator = new Coordinator(undefined, undefined, undefined, new SystemClock(source), controlledRtc); await coordinator.initialize();
+    source.advance(600_001);
+    await coordinator.handle('popup', { channelId: ID, messageNo: 15 }, { type: 'view.read', payload: {} });
+    return { cleared: await pairing.cleared(), error: coordinator.state().status.error };
+  },
+  async rollbackProbe() {
+    await coordinator.dispose(); const source = new ManualClock(); source.shiftWall(Date.now() - source.wallNow());
+    coordinator = new Coordinator(undefined, undefined, undefined, new SystemClock(source), controlledRtc); await coordinator.initialize();
+    source.shiftWall(-1000);
+    await coordinator.handle('popup', { channelId: ID, messageNo: 12 }, { type: 'view.read', payload: {} });
+    return { cleared: await pairing.cleared(), canvas: coordinator.state().canvas === null, error: coordinator.state().status.error };
+  },
+  async leaveFaultProbe() {
+    await coordinator.dispose(); const faults = new FaultSwitch();
+    coordinator = new Coordinator(new LocalDatabase(indexedDB, faults), undefined, undefined, undefined, controlledRtc); await coordinator.initialize();
+    faults.failOnce('before-commit'); let first = 'ACCEPTED';
+    try { await coordinator.leave(); } catch (error) { first = error instanceof DomainError ? error.code : 'UNEXPECTED'; }
+    const retainedAfterFailure = !(await pairing.cleared()), locked = coordinator.state().status.state === 'error';
+    await coordinator.leave();
+    const stored = await coordinator.database.snapshot();
+    return { first, retainedAfterFailure, locked, clearedAfterRetry: stored.session === undefined && stored.sessionKey === undefined,
+      installationPreserved: stored.installation !== undefined, admissionPreserved: stored.localAdmission !== undefined };
+  },
   async cancelCreate(turns: number) {
     await coordinator.initialize();
     const pending = coordinator.handle('popup', { channelId: ID, messageNo: 11 }, { type: 'pair.create', payload: { consent: true } });
@@ -85,6 +122,7 @@ const recovery = {
   error: () => coordinator.state().status.error,
   mode: () => coordinator.state().status.retryMode,
   retention: () => coordinator.session?.recoveryExpiresAt ?? 0,
+  async cancel() { await coordinator.handle('popup', { channelId: ID, messageNo: 13 }, { type: 'pair.cancel', payload: {} }); },
   async withoutRetry() {
     try { await coordinator.handle('popup', { channelId: ID, messageNo: 9 }, { type: 'pair.resumeOffer', payload: {} }); return 'ACCEPTED'; }
     catch (error) { return error instanceof DomainError ? error.code : 'UNEXPECTED'; }
@@ -209,9 +247,23 @@ async function markerProbe() {
   await markers.check(ID, ACTOR, now + 600_000);
   await database.close(); return { rejected, expired: true };
 }
+async function networkProbe() {
+  const database = new LocalDatabase(), key = await new CertificateStore(database).create(ID, ID, 'owner', Date.now());
+  let pc: RTCPeerConnection | null = null, channel: RTCDataChannel | null = null;
+  const rtc = new NativeRtc('owner', key, { async opened() {}, frame() {}, lost() {}, failed() {}, violation() {} }, undefined, configuration => {
+    const created = new RTCPeerConnection(configuration); pc = created;
+    const create = created.createDataChannel.bind(created);
+    created.createDataChannel = (label, options) => { channel = create(label, options); return channel; }; return created;
+  });
+  if (!pc || !channel) throw new Error('Native configuration absent');
+  const native = pc as RTCPeerConnection, data = channel as RTCDataChannel;
+  const result = { ice: native.getConfiguration().iceServers?.flatMap(server => typeof server.urls === 'string' ? [server.urls] : server.urls), transceivers: native.getTransceivers().length,
+    label: data.label, ordered: data.ordered, negotiated: data.negotiated, lifetime: data.maxPacketLifeTime, retries: data.maxRetransmits };
+  rtc.close(); await database.atomic(draft => { draft.sessionKey = undefined; }); await database.close(); return result;
+}
 Object.defineProperty(globalThis, '__fluffyvasTest', {
-  value: Object.freeze({ ready: true, databaseProbe, certificateProbe, admissionProbe, markerProbe, pairing, canvas, recovery }), writable: false, configurable: false,
+  value: Object.freeze({ ready: true, networkProbe, databaseProbe, certificateProbe, admissionProbe, markerProbe, pairing, canvas, recovery }), writable: false, configurable: false,
 });
-declare global { var __fluffyvasTest: { ready: boolean; databaseProbe: typeof databaseProbe; certificateProbe: typeof certificateProbe;
+declare global { var __fluffyvasTest: { ready: boolean; networkProbe: typeof networkProbe; databaseProbe: typeof databaseProbe; certificateProbe: typeof certificateProbe;
   admissionProbe: typeof admissionProbe; markerProbe: typeof markerProbe; pairing: typeof pairing; canvas: typeof canvas; recovery: typeof recovery }; }
 export {};

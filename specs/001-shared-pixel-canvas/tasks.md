@@ -281,15 +281,15 @@ packaging and real direct-path behavior. Reuse earlier tests rather than duplica
 implementation details. Independent suites use separate profiles/fixtures; T072 timing
 measurements run after them without contention.
 
-- [ ] T068 [P] Run the connected-attacker containment matrix against both roles in `tests/contract/connected-attacker.test.ts` and `tests/e2e/containment.spec.ts`, asserting unchanged page/browser/preferences/permissions/clipboard/unrelated storage plus bounded processing and explicit-Retry behavior.
+- [X] T068 [P] Run the connected-attacker containment matrix against both roles in `tests/contract/connected-attacker.test.ts` and `tests/e2e/containment.spec.ts`, asserting unchanged page/browser/preferences/permissions/clipboard/unrelated storage plus bounded processing and explicit-Retry behavior.
 
-- [ ] T069 [P] Add and run production bundle/resource/network-policy auditing in `scripts/audit-extension.mjs` and `tests/contract/network-policy.test.ts`; verify the fixed discovery endpoint, no hidden server/relay/fetch/WebSocket/remote-code/React runtime, no test-only harness/bridge and no sensitive diagnostics.
+- [X] T069 [P] Add and run production bundle/resource/network-policy auditing in `scripts/audit-extension.mjs` and `tests/contract/network-policy.test.ts`; verify the fixed discovery endpoint, no hidden server/relay/fetch/WebSocket/remote-code/React runtime, no test-only harness/bridge and no sensitive diagnostics.
 
 - [ ] T070 [P] Run accessible non-drawing control checks in `tests/e2e/accessibility.spec.ts` and record actual first-time pairing/first-pixel and status-comprehension observations in `docs/evidence/usability.md` for SC-001/011/012; leave missing human observations explicitly pending rather than fabricating a pass.
 
-- [ ] T071 [P] Run full deletion/retention/logging/fault acceptance in `tests/integration/privacy-lifecycle.test.ts` and `docs/evidence/privacy.md`; inspect JSON/IndexedDB before hydration, verify marker/admission exceptions and external-copy disclosures, and record no real drawings/codes/addresses.
+- [X] T071 [P] Run full deletion/retention/logging/fault acceptance in `tests/integration/privacy-lifecycle.test.ts` and `docs/evidence/privacy.md`; inspect JSON/IndexedDB before hydration, verify marker/admission exceptions and external-copy disclosures, and record no real drawings/codes/addresses.
 
-- [ ] T072 Implement and run controlled acceptance measurements in `tests/e2e/performance.spec.ts` and `docs/evidence/performance.md` for SC-002–SC-008, including required trial counts, latency envelope, simultaneous drawings and view-return timing; isolate timing runs from competing browser tests.
+- [X] T072 Implement and run controlled acceptance measurements in `tests/e2e/performance.spec.ts` and `docs/evidence/performance.md` for SC-002–SC-008, including required trial counts, latency envelope, simultaneous drawings and view-return timing; isolate timing runs from competing browser tests.
 
 - [ ] T073 Add the reproducible build/unit/contract/browser validation pipeline in `.github/workflows/ci.yml`, retaining only sanitized reports; run the documented quickstart commands and keep real-network/manual acceptance separate from deterministic CI.
 

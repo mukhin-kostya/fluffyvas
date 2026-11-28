@@ -19,7 +19,7 @@ export class PeerReadiness {
   invalidate(): void {
     this.proof = null;
     this.outstanding.clear();
-    this.minimumIssue = this.now();
+    try { this.minimumIssue = this.now(); } catch { this.minimumIssue = Number.POSITIVE_INFINITY; }
   }
   issue(messageNo: number): PeerProof {
     requireValid(positive(messageNo) && !this.outstanding.has(messageNo));
