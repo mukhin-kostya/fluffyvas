@@ -19,6 +19,7 @@ The canvas cannot be used alone: access opens only after connecting."
 
 - Q: If website access is denied or revoked while two people are connected, should FluffyVas keep their session or end it? → A: Keep the connection and drawing. Remove the overlay from that site, explain the missing permission in the popup, and request access again only on user action.
 - Q: After three attempts to create a connection code or five invalid pasted codes in a minute, when should retries become available again? → A: Use separate rolling 60-second windows for code-generation attempts and invalid imports. Retry the affected action when its oldest counted attempt leaves the window; closing the popup does not reset the counters.
+- Q: If a connected peer sends malformed messages or exceeds incoming message limits, should FluffyVas disconnect or reject the input while staying connected? → A: Disconnect immediately, lock drawing, preserve the confirmed canvas for the existing ten-minute recovery window, and require explicit Retry. Valid duplicate messages handled by the protocol do not count as violations.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -161,9 +162,10 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
 
 **Acceptance Scenarios**:
 
-1. **Given** an active session, **When** partner reachability cannot be confirmed,
-   **Then** both extensions leave Connected within five seconds of losing confirmation,
-   lock canvas interaction, and explain the connection problem in text.
+1. **Given** an active session, **When** no unexpired partner-reachability proof remains,
+   **Then** the local extension leaves Connected and locks canvas interaction with a text
+   explanation. Each proof expires no later than five seconds after its challenge was
+   sent; a late response cannot extend that deadline.
 2. **Given** a disconnected or recovering session, **When** the user tries to draw,
    **Then** no pixels are accepted or queued for later delivery; pairing and recovery
    controls remain usable while drawing and palette controls are locked.
@@ -183,11 +185,21 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
 8. **Given** expired or ended local session state, missing identity material or a different
    peer identity, **When** resume is attempted, **Then** the canvas stays locked and fresh
    pairing is required; a copied code cannot recreate an ended local session.
+9. **Given** a connected peer sends malformed, unauthorized or oversized messages, or
+   exceeds incoming message limits, **When** the violation is detected, **Then** the
+   receiving extension immediately closes the connection, leaves Connected, locks drawing
+   and shows an understandable protocol-error message with Retry and Leave. It applies
+   none of the invalid input's requested effects, preserves the last confirmed canvas
+   within the existing recovery deadline, and starts no automatic reconnection. Explicit
+   Retry must restore original-peer identity, synchronized state and fresh readiness
+   before editing. Valid protocol duplicates cause no repeated effects or disconnection.
 
 ---
 
 ### Edge Cases
 
+- Incoming protocol violations or floods versus valid protocol duplicates; explicit
+  Retry after a violation; confirmed-work retention without extending recovery expiry.
 - Rate-limit boundaries: a counted event exactly 60 seconds old, repeated attempts
   during a wait, separate counters for the two actions, and popup closure/reopening.
 - Invalid, guessed, expired, cancelled, or reused invitations; simultaneous join attempts;
@@ -283,10 +295,13 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   Connecting, Synchronizing, Connected, Reconnecting, and Error, with an appropriate next
   action. Connected MUST require the readiness conditions in FR-004, rather than merely
   a connection attempt or an open communication channel.
-- **FR-019**: Connection readiness MUST expire after at most five seconds without
-  renewed confirmation that the partner is reachable. Detected loss or expired confirmation
-  MUST immediately lock drawing and the palette, end any stroke, and cover the canvas
-  with an explanation. Confirmation MUST also be renewed before a returning tab can edit.
+- **FR-019**: Each proof of partner reachability MUST expire no later than five seconds
+  after local issuance of the challenge it answers; receiving a late response MUST NOT
+  extend that challenge's deadline. Without a newer unexpired proof, readiness MUST expire.
+  Detected loss or expired readiness MUST immediately leave Connected, lock drawing and
+  the palette, end any stroke, and cover the canvas with an explanation. Readiness MUST
+  be checked before each edit and after suspension, and renewed before a returning tab
+  can edit.
 - **FR-020**: Unconnected, waiting, connecting, synchronizing, recovering, and failed
   states MUST NOT accept drawing or accumulate an offline drawing queue. Controls needed
   for pairing, recovery, moving the locked overlay, and leaving MUST remain available.
@@ -298,8 +313,9 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   or Leave. Manual Retry MUST NOT create parallel negotiations or pretend discovery
   automatically delivers new connection messages.
 - **FR-022**: A session interrupted without local Leave MAY resume for up to ten minutes
-  after last established mutual contact. Existing paths may recover automatically; a new
-  negotiation requires a fresh manual offer/reply exchange. Retain and restore the same
+  after last established mutual contact. Existing paths may recover automatically except
+  after a protocol violation, which requires explicit Retry under FR-027; a new negotiation
+  requires a fresh manual offer/reply exchange. Retain and restore the same
   confirmed drawing and original peer identities before unlocking; disclose discarded
   unconfirmed work. Old-generation updates MUST NOT apply. Local expiry across restart
   assumes a normally maintained device clock; detected rollback or unsafe state fails closed.
@@ -327,11 +343,19 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   NOT appear in page-readable controls, URLs, user-facing errors, diagnostic logs, or
   telemetry. Untrusted pages MUST NOT be able to invoke privileged session actions.
 - **FR-027**: Invalid, oversized, out-of-range, wrong-phase or obsolete-session input
-  MUST apply none of its requested effects. Safe rejection, throttling or termination of
-  this session is allowed. Every message MUST pass finite schema/role/state validation
-  before typed canvas/session effects are constructed. Peer data MUST NOT become internal
-  runtime commands, HTML/code, DOM selectors, arbitrary storage keys or network/browser
-  actions. Floods MUST NOT cause unbounded application processing or queues.
+  MUST apply none of its requested effects. Every message MUST pass finite schema/role/state
+  validation before typed canvas/session effects are constructed. A connected peer's
+  malformed, unauthorized, oversized or otherwise invalid protocol message, or incoming
+  message-limit violation, MUST immediately close the connection and lock drawing and
+  palette controls. Show an understandable protocol error with Retry and Leave; retain
+  the last confirmed canvas under FR-022's existing ten-minute deadline without extending
+  it. No automatic reconnection is permitted after this error: explicit Retry is required,
+  with original-peer identity, synchronized state and fresh readiness restored before
+  editing. Valid duplicates handled by the protocol MUST remain idempotent and MUST NOT
+  trigger disconnection. Peer data MUST NOT become internal runtime commands, HTML/code,
+  DOM selectors, arbitrary storage keys or network/browser actions. Floods MUST NOT cause
+  unbounded application processing or queues; local outgoing backpressure is distinct from
+  an incoming protocol violation and MUST NOT itself trigger this disconnect policy.
 - **FR-028**: Leave MUST immediately remove local canvas, pending work, connection
   descriptions, session identity material and invitation data. A notified online partner
   MUST clear within five seconds; an unreachable partner MUST purge on its local recovery
@@ -404,9 +428,13 @@ or pairing alone does not prove honest remote storage, rendering or human identi
   pixel. Across drag, zoom, and resize trials, controls remain reachable and no pixel
   changes result from moving the overlay or selecting a color.
 - **SC-007**: In every tested interruption, the overlay stops reporting Connected and
-  disables drawing within five seconds of the last valid partner confirmation. Every
-  automated preparation/connection/recovery stage offers a result or next action within
-  30 seconds; human waiting is explicitly bounded by the remaining code/session lifetime.
+  disables drawing when no unexpired reachability proof remains. Measure each challenge's
+  issuance, response receipt and proof expiry separately: a challenge issued at t=0 with
+  its reply received at t=4 MUST expire by t=5, and without a newer valid proof drawing
+  MUST be locked by t=5. Known loss locks immediately; after suspension expired readiness
+  MUST lock before any edit. Every automated preparation/connection/recovery stage offers
+  a result or next action within 30 seconds; human waiting is explicitly bounded by the
+  remaining code/session lifetime.
 - **SC-008**: Across 20 recoverable interruptions lasting less than ten minutes, including
   manual resume when a new path is needed, both canvases restore identical confirmed work
   and original peer identity before unlocking; no repeated action is applied and any
@@ -415,6 +443,10 @@ or pairing alone does not prove honest remote storage, rendering or human identi
   selectors, arbitrary browser/storage/network actions, preference changes, fake status,
   invalid snapshots and floods produce zero effects outside bounded canvas/session handling.
   Unrelated page DOM, local placement/color, permissions and clipboard remain unchanged.
+  Every detected incoming protocol/limit violation immediately closes the connection and
+  locks drawing without changing confirmed pixels or extending retention. Recovery starts
+  only after explicit Retry; valid protocol duplicates cause neither repeated effects nor
+  disconnection.
   Unselected peers/page frames obtain no canvas access; diagnostics contain no browsing
   data, logged canvas content or credentials.
 - **SC-010**: In all lifecycle checks, local session storage and identity storage contain
