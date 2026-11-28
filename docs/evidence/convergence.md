@@ -97,5 +97,24 @@ intent. Both final escaped-input browser regressions passed after this adjustmen
 The exact final production package passed both audits: 12 local assets, 403,533 JavaScript
 bytes, one fixed STUN endpoint, no application fetch/WebSocket/relay/remote code/test
 bridge. Strict TypeScript including unused locals/parameters and patch whitespace passed.
-The GitHub-hosted result will be recorded after observation. T070/T074 human/physical
-acceptance remains pending; these corrections do not complete those gates.
+T070/T074 human/physical acceptance remains pending; these corrections do not complete
+those gates.
+
+## GitHub-hosted final checkpoint
+
+On November 29, 2026 (Asia/Yekaterinburg),
+[run 46196576976](https://github.com/mukhin-kostya/fluffyvas/actions/runs/46196576976)
+completed successfully on Ubuntu 24.04 for source commit
+`994fbffaef06e65f283f5936f42579c43a67b375`. All 161 tests passed: 50 unit,
+8 integration, 62 native contract, 37 browser and 4 isolated measurement tests.
+The production policy audit passed with the same 12 assets and 403,533 JavaScript
+bytes. No private browser artifacts were uploaded.
+
+The hosted measurements observed 2,000 cells at p95 429 ms and maximum 431 ms
+(sampled native RTT maximum 1.00 ms plus 90 ms configured delay), 100 conflicts
+converging within 435 ms, 30 tab selections/reloads restoring the view within 80 ms
+with one original handshake, and 20 recovery trials completing within 283 ms
+without identity/history changes or duplicate revisions. All 100 locked drawing
+attempts were rejected, and the fixed shell had zero scroll drift over 20 trials.
+The optional real ten-minute retention step was skipped in this routine run;
+the earlier elapsed observation remains historical evidence, not a new measurement.
