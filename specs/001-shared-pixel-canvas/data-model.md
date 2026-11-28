@@ -257,3 +257,42 @@ state and recheck live readiness. No automatic reprompt or peer-driven request e
   or before UI on next activation. No side can remotely erase external copied codes.
 - Old codes cannot recreate a missing/ended local session: never restore membership from
   a code alone. Fresh pairing always gets a new session ID and blank drawing.
+
+## Task Field Index
+
+The following Entity.field names provide stable citations for task generation. They name
+the values already defined above, including unnamed prose values (for example a monotonic
+deadline or recent-digest window); they introduce no new limits, storage permissions or
+wire aliases. Group names are local model concepts, not arbitrary database keys. The
+linked definitions and their referenced exact schemas remain canonical. A missing prepared
+record is represented by the explicit nullable form required at its wire boundary.
+Only values permitted across a message boundary have a wire representation; native
+certificates and unrelated local metadata remain private as defined above.
+
+Protocol fields name the corresponding constants in the validation table. Snapshot grid
+means the validated palette array in storage and the fixed pixel string on JSON boundaries.
+Connection attempt ownership and OverlayView.active name the single-local-owner invariants;
+clockAnchor/fallbackDeadline name the already required live clock and bounded fallback wait.
+Those two LocalAdmission addresses describe live control state alongside the persisted
+timestamp record; they do not authorize persisting a process-local monotonic reading and
+trusting it after restart.
+
+| Constrained field addresses | Canonical definition |
+| --- | --- |
+| `Protocol.version`, `Protocol.idBytes`, `Protocol.counterMax`, `Protocol.canvasWidth`, `Protocol.canvasHeight`, `Protocol.pixelCount`, `Protocol.palette`, `Protocol.paletteColors`, `Protocol.manualCodeMaxBytes`, `Protocol.manualJsonMaxBytes`, `Protocol.sdpMaxBytes`, `Protocol.candidateMaxCount`, `Protocol.peerFrameMaxBytes`, `Protocol.invitationMaxMs`, `Protocol.recoveryMaxMs`, `Protocol.proofMaxMs`, `Protocol.leaseMaxMs` | [Definition](#constants-and-validation). |
+| `Installation.installationId` | [Definition](#installation-and-preferences). |
+| `Preferences.position`, `Preferences.color` | [Definition](#installation-and-preferences). |
+| `LocalAdmission.generationStarts`, `LocalAdmission.invalidImports`, `LocalAdmission.lastSeenClock`, `LocalAdmission.clockAnchor`, `LocalAdmission.fallbackDeadline` | [Definition](#local-admission-windows-non-secret-installation-state). |
+| `Invitation.invitationId`, `Invitation.sessionId`, `Invitation.ownerInstallationId`, `Invitation.ownerParticipantId`, `Invitation.createdAt`, `Invitation.expiresAt`, `Invitation.monotonicDeadline`, `Invitation.offerChallenge`, `Invitation.offerDigest`, `Invitation.pendingConnectionIdentity`, `Invitation.state`, `Invitation.acceptedBundleDigest`, `Invitation.pendingReply` | [Definition](#invitation-and-manual-exchange-local). |
+| `SessionKey.sessionId`, `SessionKey.localParticipantId`, `SessionKey.role`, `SessionKey.localCertificate`, `SessionKey.fingerprint`, `SessionKey.createdAt`, `SessionKey.retentionDeadline`, `SessionKey.nativeExpiresAt` | [Definition](#session-connection-key-and-certificate-origin-private-indexeddb). |
+| `Session.sessionId`, `Session.ownerParticipantId`, `Session.guestParticipantId`, `Session.ownerInstallationId`, `Session.guestInstallationId`, `Session.role`, `Session.localFingerprint`, `Session.peerFingerprint`, `Session.established`, `Session.issuedGeneration`, `Session.lastAuthenticatedGeneration`, `Session.lastMutualContactWallTime`, `Session.recoveryExpiresAt`, `Session.lastSeenWallTime`, `Session.nextLocalCounter`, `Session.committed`, `Session.prepared` | [Definition](#established-session-origin-private-indexeddb). |
+| `CommittedSnapshot.revision`, `CommittedSnapshot.grid`, `CommittedSnapshot.hash`, `CommittedSnapshot.ownerWatermark`, `CommittedSnapshot.guestWatermark`, `CommittedSnapshot.lastOperations` | [Definition](#established-session-origin-private-indexeddb). |
+| `PreparedSnapshot.baseRevision`, `PreparedSnapshot.baseHash`, `PreparedSnapshot.revision`, `PreparedSnapshot.hash`, `PreparedSnapshot.operation`, `PreparedSnapshot.grid`, `PreparedSnapshot.ownerWatermark`, `PreparedSnapshot.guestWatermark` | [Definition](#established-session-origin-private-indexeddb). |
+| `PixelOperation.actorId`, `PixelOperation.counter`, `PixelOperation.operationId`, `PixelOperation.operationDigest`, `PixelOperation.cells` | [Definition](#bounded-peer-effects). |
+| `ReplayMarker.invitationId`, `ReplayMarker.sessionId`, `ReplayMarker.createdAt`, `ReplayMarker.rejectUntil` | [Definition](#bounded-local-replay-markers). |
+| `Connection.state`, `Connection.attemptOwner`, `Connection.generation`, `Connection.offerDigest`, `Connection.answerDigest`, `Connection.challenge`, `Connection.peerFingerprint`, `Connection.workDeadline`, `Connection.appliedRevision`, `Connection.appliedHash` | [Definition](#connection-readiness-and-negotiation-volatile). |
+| `PeerProof.nonce`, `PeerProof.issuedAt`, `PeerProof.expiresAt`, `PeerProof.messageNo` | [Definition](#connection-readiness-and-negotiation-volatile). |
+| `PeerMessageWindow.nextSendMessageNo`, `PeerMessageWindow.lastReceivedNo`, `PeerMessageWindow.recentDigests`, `PeerMessageWindow.generation` | [Definition](#message-number-windows-and-recovery-fences). |
+| `RuntimeChannel.channelId`, `RuntimeChannel.nextSendMessageNo`, `RuntimeChannel.lastReceivedNo`, `RuntimeChannel.recentDigests`, `RuntimeChannel.inFlight`, `RuntimeChannel.cachedResults` | [Definition](#message-number-windows-and-recovery-fences). |
+| `VolatileInput.cells`, `VolatileInput.pendingProposal`, `VolatileInput.preparedRevision` | [Definition](#established-session-origin-private-indexeddb). |
+| `OverlayView.mountCapability`, `OverlayView.mountDeadline`, `OverlayView.parentDocumentId`, `OverlayView.tabId`, `OverlayView.frameId`, `OverlayView.documentId`, `OverlayView.leaseId`, `OverlayView.leaseDeadline`, `OverlayView.active` | [Definition](#overlay-view-and-storage-access). |
