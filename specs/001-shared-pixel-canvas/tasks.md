@@ -35,15 +35,15 @@ without inventing alternate limits or copying unchanged constraints into this ba
 **Purpose**: One locally bundled extension package and the documented validation interface.
 T002–T004 have disjoint outputs and may run together after T001. T005 joins their outputs.
 
-- [ ] T001 Initialize pinned development tooling and all npm scripts from quickstart.md in `package.json`, `package-lock.json`, `tsconfig.json` and `.gitignore`; keep the installed extension free of runtime server/UI-framework dependencies.
+- [X] T001 Initialize pinned development tooling and all npm scripts from quickstart.md in `package.json`, `package-lock.json`, `tsconfig.json` and `.gitignore`; keep the installed extension free of runtime server/UI-framework dependencies.
 
-- [ ] T002 [P] Create the native TypeScript/HTML/CSS bundling pipeline in `scripts/build.mjs`, emitting only `dist/extension` and rejecting missing or remote entry assets.
+- [X] T002 [P] Create the native TypeScript/HTML/CSS bundling pipeline in `scripts/build.mjs`, emitting only `dist/extension` and rejecting missing or remote entry assets.
 
-- [ ] T003 [P] Create the MV3 manifest and local entry scaffolds in `extension/manifest.json`, `src/background/main.ts`, `src/offscreen/main.ts`, `src/offscreen/index.html`, `src/popup/main.ts`, `src/popup/index.html`, `src/overlay/main.ts`, `src/overlay/index.html` and `src/content/main.ts`, following plan permissions/CSP/resource exposure.
+- [X] T003 [P] Create the MV3 manifest and local entry scaffolds in `extension/manifest.json`, `src/background/main.ts`, `src/offscreen/main.ts`, `src/offscreen/index.html`, `src/popup/main.ts`, `src/popup/index.html`, `src/overlay/main.ts`, `src/overlay/index.html` and `src/content/main.ts`, following plan permissions/CSP/resource exposure.
 
-- [ ] T004 [P] Configure compiled TypeScript Node tests, persistent-profile Chromium fixtures and deterministic clock/transport/storage fault seams in `scripts/test-unit.mjs`, `playwright.config.ts` and `tests/fixtures/extension.ts`; create `scripts/build-test-extension.mjs` and `tests/fixtures/native-harness.ts` for locally bundled native-API feasibility checks before application wiring. Test-only entries/bridges must never enter the production bundle; fixture servers are tooling only.
+- [X] T004 [P] Configure compiled TypeScript Node tests, persistent-profile Chromium fixtures and deterministic clock/transport/storage fault seams in `scripts/test-unit.mjs`, `playwright.config.ts` and `tests/fixtures/extension.ts`; create `scripts/build-test-extension.mjs` and `tests/fixtures/native-harness.ts` for locally bundled native-API feasibility checks before application wiring. Test-only entries/bridges must never enter the production bundle; fixture servers are tooling only.
 
-- [ ] T005 Add build/load smoke validation in `scripts/check-build.mjs` and `tests/e2e/extension-load.spec.ts`; verify each local entry, minimum Chrome version, resource restrictions and the documented npm command interface before proceeding.
+- [X] T005 Add build/load smoke validation in `scripts/check-build.mjs` and `tests/e2e/extension-load.spec.ts`; verify each local entry, minimum Chrome version, resource restrictions and the documented npm command interface before proceeding.
 
 **Checkpoint**: The unpacked scaffold loads and required commands exist; no pairing or
 drawing claim is made.

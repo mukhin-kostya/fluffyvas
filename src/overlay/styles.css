@@ -1,0 +1,4 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; }
+body { margin: 0; background: #fffaf4; color: #302b33; }
+[hidden] { display: none !important; }
+canvas { image-rendering: pixelated; }

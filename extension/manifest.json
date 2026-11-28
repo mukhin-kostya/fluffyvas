@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "FluffyVas",
+  "version": "0.1.0",
+  "description": "Share a small pixel canvas with one person through a direct encrypted connection.",
+  "minimum_chrome_version": "133",
+  "permissions": ["offscreen", "storage", "scripting"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background/main.js", "type": "module" },
+  "action": { "default_popup": "popup/index.html", "default_title": "FluffyVas" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'"
+  },
+  "web_accessible_resources": [{
+    "resources": ["overlay/index.html", "overlay/main.js", "overlay/main.css"],
+    "matches": ["http://*/*", "https://*/*"],
+    "use_dynamic_url": false
+  }]
+}

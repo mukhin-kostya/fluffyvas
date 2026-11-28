@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+coverage/
+test-results/
+playwright-report/
+.test-build/
+.test-run/
+.browser-profiles/
+*.log
+.env*
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.vscode/
+.idea/
