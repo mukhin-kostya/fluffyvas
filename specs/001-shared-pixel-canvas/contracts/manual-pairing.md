@@ -155,6 +155,12 @@ can pause native ICE while a person copies text. Ten minutes is an upper bound, 
 guarantee that a pending description stays viable. A browser shutdown during initial
 exchange requires fresh pairing.
 
+Closing the popup alone does not end an exchange. On reopening, retrieve its exact
+unexpired offer/reply from the same offscreen owner through popup-only pair.readCode,
+and restore its remaining countdown and explicit Copy control. This is a local read,
+not generation or a retry. Never reconstruct a completed/failed/cancelled/expired code,
+renew its deadline or copy it automatically. Unsubmitted pasted input is not persisted.
+
 Pairing selects connection details; it does not verify a real-world person. If those
 details are substituted, the selected peer may be someone else. Explain that codes expose
 address/ICE metadata and let users choose their exchange method without a channel check

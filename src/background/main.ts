@@ -71,7 +71,7 @@ async function handle(context: LocalContext, message: RuntimeMessage): Promise<R
       if (!outcome.ok) throw new DomainError(outcome.code); return view(context);
     }
     case 'draw.propose': await site.refresh(); requireValid(leases.valid(context, message.payload.leaseId)); return forward(context, message, { type: message.type, payload: message.payload });
-    case 'pair.create': case 'pair.acceptOffer': case 'pair.acceptReply': case 'pair.cancel': case 'pair.resumeOffer': case 'pair.resumeReply': case 'pair.rejectOversized':
+    case 'pair.create': case 'pair.readCode': case 'pair.acceptOffer': case 'pair.acceptReply': case 'pair.cancel': case 'pair.resumeOffer': case 'pair.resumeReply': case 'pair.rejectOversized':
     case 'session.retry': case 'session.leave': return forward(context, message, { type: message.type, payload: message.payload } as CoordinatorCommand);
     default: throw new DomainError('UNAUTHORIZED');
   }

@@ -108,6 +108,7 @@ purge but never exposes generic database operations to a page or unbound frame.
 | Message | Authorized sender → owner | Effect |
 | --- | --- | --- |
 | `pair.create`, `pair.acceptOffer`, `pair.acceptReply`, `pair.cancel`, `pair.rejectOversized` | Popup → coordinator through worker | Complete descriptions only after consent; oversized paste reports contain no rejected text; never forward codes to shell/overlay. |
+| `pair.readCode` | Popup → coordinator through worker | Restore the same unexpired pending offer/reply when reopening the popup; read-only, no new attempt/deadline/clipboard access; never expose codes to shell/overlay. |
 | `pair.resumeOffer`, `pair.resumeReply` | Popup → coordinator through worker | Reuse unexpired paired identity, pinned certificates and fresh generation; never silently create a different peer. |
 | `view.register`, `view.mount` | Registered shell / child → worker | Complete the gated mount; no pixels before authorization. |
 | `view.renew`, `view.detach` | Bound child → worker | Renew only current active lease or revoke it. |

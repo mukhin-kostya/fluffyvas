@@ -9,7 +9,7 @@ import { siteStatus } from './site-access.js';
 const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const consent = element<HTMLInputElement>('consent'), incoming = element<HTMLTextAreaElement>('incoming'), outgoing = element<HTMLTextAreaElement>('outgoing');
 const proof = new StatusDeadline();
-let busy = false, polling = false, opened = false, state: ViewState | null = null, codeDeadline = 0, intent = 0;
+let busy = false, polling = false, opened = false, restorePending = true, state: ViewState | null = null, codeDeadline = 0, intent = 0;
 let actionError: keyof typeof errors | null = null;
 const client = new RuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v1' }), message => {
   if (message.type === 'view.state') apply(message.payload.state);
@@ -21,7 +21,12 @@ function renderError(): void {
 function showError(code: keyof typeof errors): void { actionError = code; renderError(); }
 function clearCode(): void { outgoing.value = ''; codeDeadline = 0; element('code-section').hidden = true; }
 function clearMaterial(): void { incoming.value = ''; clearCode(); }
-function invalidateExchange(): void { ++intent; busy = false; actionError = null; clearMaterial(); }
+function invalidateExchange(): void { ++intent; busy = false; restorePending = false; actionError = null; clearMaterial(); }
+function showCode(code: CodeResult, issuedAt: number): void {
+  codeDeadline = issuedAt + code.expiresInMs; outgoing.value = code.code;
+  element('code-help').textContent = code.kind.endsWith('offer') ? 'Send this complete offer. Your partner will send a reply to import here.' : 'Send this complete reply back. Your partner must import it before you can draw.';
+  element('code-section').hidden = systemClock.now() >= codeDeadline;
+}
 function exchangeEnded(next: ViewState): boolean {
   if (!state) return false;
   const old = state.status, value = next.status;
@@ -73,17 +78,16 @@ function apply(value: ViewState, issuedAt?: number): void {
 }
 async function action<K extends RequestType>(type: K, payload: RuntimeRequests[K]): Promise<void> {
   if (!opened || (busy && type !== 'session.leave' && type !== 'pair.cancel')) return;
-  const owner = ++intent; busy = true; actionError = null; element('error').hidden = true; controls();
+  const owner = ++intent; busy = true; actionError = null; element('error').hidden = true;
+  if (type !== 'site.requestAccess') restorePending = false;
+  controls();
   if (type === 'session.leave' || type === 'pair.cancel') clearMaterial();
   try {
     const result = await client.request(type, payload);
     if (owner !== intent) return;
     if (!result.outcome.ok) { showError(result.outcome.code); return; }
     if ('code' in result.outcome.result) {
-      const code = result.outcome.result as CodeResult;
-      codeDeadline = result.issuedAt + code.expiresInMs; outgoing.value = code.code;
-      element('code-help').textContent = code.kind.endsWith('offer') ? 'Send this complete offer. Your partner will send a reply to import here.' : 'Send this complete reply back. Your partner must import it before you can draw.';
-      element('code-section').hidden = systemClock.now() >= codeDeadline;
+      showCode(result.outcome.result as CodeResult, result.issuedAt);
     }
     if (['pair.acceptOffer', 'pair.acceptReply', 'pair.resumeReply'].includes(type)) incoming.value = '';
     if (type === 'session.leave' || type === 'pair.cancel') clearMaterial();
@@ -95,7 +99,19 @@ async function refresh(): Promise<void> {
   const owner = intent;
   try { const response = await client.request('view.read', {});
     if (owner !== intent) return;
-    if (response.outcome.ok && 'preferences' in response.outcome.result) apply(response.outcome.result as ViewState, response.issuedAt);
+    if (response.outcome.ok && 'preferences' in response.outcome.result) {
+      const value = response.outcome.result as ViewState; apply(value, response.issuedAt);
+      if (owner === intent && restorePending && value.status.codeRemainingMs > 0 &&
+        ['waiting-for-reply', 'waiting-for-owner'].includes(value.status.state)) {
+        const code = await client.request('pair.readCode', {});
+        if (owner === intent) {
+          restorePending = false;
+          if (code.outcome.ok && 'code' in code.outcome.result && state?.status.codeRemainingMs) {
+            showCode(code.outcome.result as CodeResult, code.issuedAt); controls();
+          }
+        }
+      }
+    }
     else if (!response.outcome.ok) showError(response.outcome.code);
   } catch { if (owner === intent) showError('CHANNEL_CLOSED'); } finally { polling = false; }
 }

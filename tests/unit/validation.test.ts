@@ -58,6 +58,14 @@ test('runtime permissions and UI DTOs reject offscreen writes and inconsistent r
   assert.throws(() => validateRuntimeMessage(runtime('view.state', { state: { ...view, status: { ...status, drawingEnabled: true } } })));
   assert.throws(() => validateRuntimeMessage(runtime('draw.propose', { leaseId: CAP, sessionId: ID, generation: 0, cells: [{ index: 1, color: 0 }, { index: 1, color: 1 }] })));
 });
+test('pending-code reads have an empty payload and remain restricted to the exact popup route', () => {
+  const read = validateRuntimeMessage(runtime('pair.readCode'));
+  assert.doesNotThrow(() => authorizeRuntimeRequest(read, 'popup'));
+  for (const kind of ['shell', 'overlay', 'offscreen'] as const) assert.throws(() => authorizeRuntimeRequest(read, kind));
+  assert.throws(() => validateRuntimeMessage(runtime('pair.readCode', { sessionId: ID })));
+  assert.throws(() => validateRuntimeMessage(runtime('coordinator.command', { requestKey: { channelId: ID, messageNo: 1 },
+    source: 'overlay', command: { type: 'pair.readCode', payload: {} } })));
+});
 test('manual codes roundtrip all four kinds, bind exact decoded bytes, and clamp deadlines', async () => {
   for (const kind of ['offer', 'answer', 'resume-offer', 'resume-answer'] as const) {
     const answer = kind.endsWith('answer');

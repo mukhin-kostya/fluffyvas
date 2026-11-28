@@ -2,11 +2,11 @@ import { LIMITS } from './constants.js';
 import { ERROR_CODES, type ContextKind, type CoordinatorCommandType, type RequestType, type RuntimeMessage, type RuntimeType } from './model.js';
 import { capability, id, palette, positive, record, requireValid, uint, utf8Length } from './validation.js';
 
-const requests = ['runtime.open', 'pair.create', 'pair.acceptOffer', 'pair.acceptReply', 'pair.cancel',
+const requests = ['runtime.open', 'pair.create', 'pair.readCode', 'pair.acceptOffer', 'pair.acceptReply', 'pair.cancel',
   'pair.resumeOffer', 'pair.resumeReply', 'pair.rejectOversized', 'view.register', 'view.mount',
   'view.renew', 'view.detach', 'draw.propose', 'preferences.read', 'preferences.commit',
   'session.retry', 'session.leave', 'site.requestAccess', 'view.read'] as const;
-const coordinatorCommands: readonly CoordinatorCommandType[] = ['pair.create', 'pair.acceptOffer', 'pair.acceptReply',
+const coordinatorCommands: readonly CoordinatorCommandType[] = ['pair.create', 'pair.readCode', 'pair.acceptOffer', 'pair.acceptReply',
   'pair.cancel', 'pair.resumeOffer', 'pair.resumeReply', 'pair.rejectOversized', 'draw.propose',
   'session.retry', 'session.leave', 'view.read'];
 const outputs = ['runtime.result', 'coordinator.command', 'coordinator.result', 'coordinator.state',
@@ -110,6 +110,9 @@ export function validateRequestPayload(type: RequestType, v: unknown): void {
 function success(type: RequestType, v: unknown, coordinator: boolean): void {
   switch (type) {
     case 'runtime.open': record(v, ['channelId']); requireValid(id(v.channelId)); break;
+    case 'pair.readCode':
+      record(v, ['kind', 'code', 'expiresInMs']); code(v.code, true);
+      requireValid(inList(v.kind, ['offer', 'answer', 'resume-offer', 'resume-answer']) && bounded(v.expiresInMs, LIMITS.invitationMs)); break;
     case 'pair.create': case 'pair.acceptOffer': case 'pair.resumeOffer': case 'pair.resumeReply':
       record(v, ['kind', 'code', 'expiresInMs']); code(v.code, true);
       requireValid(v.kind === ({ 'pair.create': 'offer', 'pair.acceptOffer': 'answer',

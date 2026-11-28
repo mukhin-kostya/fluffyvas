@@ -67,6 +67,7 @@ export type ContextKind = 'popup' | 'shell' | 'overlay' | 'offscreen';
 export interface RuntimeRequests {
   'runtime.open': { kind: Exclude<ContextKind, 'overlay'> } | { kind: 'overlay'; mountCapability: string };
   'pair.create': { consent: true };
+  'pair.readCode': Record<string, never>;
   'pair.acceptOffer': { code: string; consent: true };
   'pair.acceptReply': { code: string };
   'pair.cancel': Record<string, never>;
@@ -86,7 +87,7 @@ export interface RuntimeRequests {
   'view.read': Record<string, never>;
 }
 export type RequestType = keyof RuntimeRequests;
-export type CoordinatorCommandType = 'pair.create' | 'pair.acceptOffer' | 'pair.acceptReply' |
+export type CoordinatorCommandType = 'pair.create' | 'pair.readCode' | 'pair.acceptOffer' | 'pair.acceptReply' |
   'pair.cancel' | 'pair.resumeOffer' | 'pair.resumeReply' | 'pair.rejectOversized' |
   'draw.propose' | 'session.retry' | 'session.leave' | 'view.read';
 export type CoordinatorCommand = { [K in CoordinatorCommandType]: { type: K; payload: RuntimeRequests[K] } }[CoordinatorCommandType];

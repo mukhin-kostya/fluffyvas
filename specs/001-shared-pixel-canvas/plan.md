@@ -195,6 +195,10 @@ are application design decisions; they add no new service or runtime dependency.
 1. Trusted popup creates an offer, gathers complete candidates with Cloudflare STUN and
    shows a separate Copy button. The user chooses how to send it; the recipient pastes it, accepts
    disclosure, generates a reply and sends that back. Owner imports one chosen reply.
+   Reopening the popup reads its exact unexpired pending code through popup-only
+   `pair.readCode`; it restores Copy/countdown without generating a new attempt, renewing
+   retention, persisting popup fields or reading the clipboard. Terminal clearing still
+   invalidates delayed code results throughout the worker/offscreen route.
 2. Bind offer hash, challenge, IDs, role and peer fingerprint. Pin the selected guest
    locally; no automatic first-responder admission and no global invitation lookup.
 3. Native DTLS proves possession of the selected connection key, not a human identity.

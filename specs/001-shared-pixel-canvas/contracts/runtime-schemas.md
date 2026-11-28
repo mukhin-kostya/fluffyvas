@@ -132,6 +132,7 @@ its live lease; S cannot write a color or request session/canvas state.
 | `runtime.open` | P/S/O | `{kind}`; kind literal `popup`, `shell` or `offscreen`, matching sender | `{channelId: Id}` |
 | `runtime.open` | V before lease | `{kind: "overlay", mountCapability: Capability}`; validated and reserved to actual child/Port | `{channelId: Id}` |
 | `pair.create` | P | `{consent: true}` | `CodeResult` |
+| `pair.readCode` | P | `{}` | Existing `CodeResult`; EXPIRED_CODE if no exportable pending code |
 | `pair.acceptOffer` | P | `{code: PastedCode, consent: true}` | `CodeResult` |
 | `pair.acceptReply` | P | `{code: PastedCode}` | `{accepted: true}` |
 | `pair.cancel` | P | `{}` | `{accepted: true}` |
@@ -154,7 +155,14 @@ its live lease; S cannot write a color or request session/canvas state.
 
 `CodeResult` is exactly `{kind, code, expiresInMs}`: kind is `offer`, `answer`,
 `resume-offer` or `resume-answer`, code is `Code`, expiresInMs integer 0–600000 and never
-beyond the current invitation/recovery deadline. Its kind must match the request. Both
+beyond the current invitation/recovery deadline. Its kind must match the generating
+request; pair.readCode returns any of the four kinds according to the existing exchange.
+pair.readCode is read-only and may run when the exact trusted popup reopens. It never
+creates/retries an exchange, consumes generation admission, renews a deadline or accesses
+the clipboard. It returns the same pending code from offscreen memory only while that
+exchange is exportable and unexpired. Shells, overlays and peers cannot call it. Its
+code-bearing results use the existing code-scope cache bounds and terminal clearing;
+no popup code is persisted in preferences or sent in general view-state events. Both
 `pair.acceptReply` and `pair.resumeReply` accept the matching incoming answer/offer only
 in their documented local phase: resumeReply accepts a resume-offer and generates the
 resume-answer; the owner imports that resume-answer through pair.acceptReply.

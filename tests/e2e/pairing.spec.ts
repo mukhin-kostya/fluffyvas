@@ -1,5 +1,39 @@
 import { test, expect, launchExtension } from '../fixtures/extension.js';
 import { pairedUi, clickOverlay } from '../fixtures/paired-ui.js';
+test('reopened popups restore the same unexpired offer and reply without restarting the exchange', async () => {
+  const first = await launchExtension(true), second = await launchExtension(true);
+  try {
+    const open = async (extension: typeof first) => {
+      const popup = await extension.context.newPage(); await popup.goto(`chrome-extension://${extension.extensionId}/popup/index.html`); return popup;
+    };
+    let owner = await open(first), guest = await open(second);
+    await owner.getByLabel('I understand how sharing works').check();
+    await owner.getByRole('button', { name: 'Create offer', exact: true }).click();
+    await expect.poll(() => owner.locator('#outgoing').inputValue().then(v => v.startsWith('FV1:'))).toBe(true);
+    const offer = await owner.locator('#outgoing').inputValue();
+    await owner.close(); owner = await open(first);
+    await expect(owner.getByRole('status')).toContainText('Offer ready');
+    await expect.poll(() => owner.locator('#outgoing').inputValue().then(v => v === offer)).toBe(true);
+    await expect(owner.getByRole('button', { name: 'Copy message', exact: true })).toBeEnabled();
+    await guest.getByLabel('I understand how sharing works').check();
+    await guest.locator('#incoming').fill(offer); await guest.getByRole('button', { name: 'Accept offer', exact: true }).click();
+    await expect.poll(() => guest.locator('#outgoing').inputValue().then(v => v.startsWith('FV1:'))).toBe(true);
+    const reply = await guest.locator('#outgoing').inputValue();
+    await guest.close(); guest = await open(second);
+    await expect(guest.getByRole('status')).toContainText('Reply ready');
+    await expect.poll(() => guest.locator('#outgoing').inputValue().then(v => v === reply)).toBe(true);
+    await owner.locator('#incoming').fill(reply); await owner.getByRole('button', { name: 'Import reply', exact: true }).click();
+    await expect(owner.getByRole('status')).toHaveText('Connected'); await expect(guest.getByRole('status')).toHaveText('Connected');
+    await owner.close(); owner = await open(first);
+    await expect(owner.getByRole('status')).toHaveText('Connected'); await expect(owner.locator('#code-section')).toBeHidden();
+    await owner.getByRole('button', { name: 'Leave session', exact: true }).click();
+    await expect(owner.getByRole('status')).toHaveText('Not connected');
+    await owner.close(); owner = await open(first);
+    await expect(owner.getByRole('status')).toHaveText('Not connected');
+    expect(await owner.locator('#outgoing').inputValue().then(v => v.length === 0)).toBe(true);
+    await expect(owner.locator('#code-section')).toBeHidden();
+  } finally { await first.close(); await second.close(); }
+});
 test('escaped oversized input counts once each without breaking the popup or the independent generation action', async () => {
   const extension = await launchExtension(true);
   try {

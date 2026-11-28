@@ -82,6 +82,12 @@ export class Coordinator {
     if (source === 'overlay') requireValid(['view.read', 'session.leave', 'session.retry', 'draw.propose'].includes(command.type));
     switch (command.type) {
       case 'view.read': this.waits = await this.admission.read(); return this.state();
+      case 'pair.readCode': {
+        const current = this.invitations.check();
+        const kind = current.role === 'owner' ? current.offer.kind : current.reply?.kind;
+        if (!kind || !current.localCode) throw new DomainError('EXPIRED_CODE');
+        return this.codeResult(kind);
+      }
       case 'pair.create': return this.invitations.exclusive(() => { this.check(intentEpoch); return this.create(); });
       case 'pair.acceptOffer': return this.invitations.exclusive(() => { this.check(intentEpoch); return this.acceptOffer(command.payload.code); });
       case 'pair.resumeOffer': return this.invitations.exclusive(() => { this.check(intentEpoch); return this.createResume(); });
