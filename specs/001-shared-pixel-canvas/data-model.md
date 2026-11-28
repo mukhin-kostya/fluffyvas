@@ -13,6 +13,7 @@ store, participant registry, capability service, central time source or global q
 | Version | Integer 1; unknown versions fail closed |
 | Session/invitation/installation/participant/challenge IDs | Random 128-bit base64url values |
 | Generation/counter/revision | Non-negative safe integers; overflow ends the session safely |
+| Peer/runtime `messageNo` | Positive safe integer scoped to sender plus authenticated generation/bound runtime channel; never a durable actor counter |
 | Canvas | 64 × 64 cells, row-major; exactly 4,096 palette indices |
 | Palette indices 0–7 | White, black, red, orange, yellow, green, blue, purple |
 | Palette colors | `#FFFFFF`, `#000000`, `#E53935`, `#FB8C00`, `#FDD835`, `#43A047`, `#1E88E5`, `#8E24AA` |
@@ -22,12 +23,54 @@ store, participant registry, capability service, central time source or global q
 | Invitation / interruption retention | At most 600 seconds locally |
 | Live peer proof / active-view lease | At most 5 seconds from challenge/lease issuance |
 
+Exact message fields and structural limits are normative in
+[peer-schemas.md](contracts/peer-schemas.md),
+[runtime-schemas.md](contracts/runtime-schemas.md) and
+[manual-pairing.md](contracts/manual-pairing.md). Every inbound message, including a
+repeat, passes its exact schema and identity bounds; unknown types/additional properties
+are rejected. These are closed records, not arbitrary caller-supplied property maps.
+
 ## Installation and Preferences
 
 `installationId` is local random identity, not a verified human account. Keep local
 viewport placement and selected color until reset/removal. Only one pending or active
 session is permitted per installation; tabs are views, never additional participants.
 No installation, page, URL, title or browsing-history registry is uploaded anywhere.
+
+Use only `preferences.commit` for local writes. The registered current shell may write
+normalized viewport position only; bound local popup/overlay controls may write position
+and selected palette index. Actual sender/lease and local event provenance are checked
+before the worker constructs a preference record. A peer or offscreen-derived request
+cannot change preferences. There is no generic storage-key interface.
+
+## Local Admission Windows (non-secret, installation state)
+
+Keep one versioned fixed `localAdmission` record in extension-origin IndexedDB: at most three
+generation-start timestamps and five invalid-import timestamps, plus the last observed
+clock value needed to detect rollback. The singleton offscreen coordinator serializes
+admission and atomically updates this fixed local record through native IndexedDB, which
+it already owns; no generic runtime database or Chrome storage broker is exposed. These are
+action timestamps, not message content, user identifiers or credentials. Do not store
+codes, SDP, drawings, URLs, fingerprints or rejected payloads in this record.
+
+Store wall-clock event times under the normal-device-clock assumptions below. In the live
+coordinator, use a wall-time anchor plus monotonic elapsed time, not a popup's independently
+reset stopwatch; revalidate the anchor after restart/resumption. Prune timestamps at age
+>=60,000 ms before every
+admission and when reporting the remaining wait. Count a code-generation start when
+admitted, including later failure; count only imports determined invalid. At a full
+window, reject work without appending timestamps or changing the deadline. Limit and
+serialize the admission/validation path so concurrent requests cannot over-admit work.
+
+Popup closure, worker/coordinator restart, navigation and Leave preserve the windows; the other
+action remains available under its own limit and the one-negotiation rule. Discard an
+expired record or empty timestamp list. Browser restart preserves only the unexpired
+remainder of each 60-second window; no per-IP/global quota or independent-installation
+anti-abuse claim is made. On invalid state/clock discontinuity, wait one
+bounded 60-second interval from detection, then initialize empty windows; repeatedly
+blocked attempts do not extend that wait. Purge expired timestamps on activation and
+admission; these non-session timestamps never retain any session content or credentials.
+This local wait never disconnects a live pair.
 
 ## Invitation and Manual Exchange (local)
 
@@ -40,6 +83,12 @@ and returns an answer that binds its own fingerprint to the owner's offer hash, 
 invitation, role and challenge. Owner selects one exact answer; persist selection and
 peer fingerprint before enabling drawing, reject all later different answers. Reimporting
 the exact in-progress bundle is idempotent and does not replace a connection.
+
+Each manual exchange has message 1 (offer) and message 2 (answer), scoped to its session,
+fresh invitation ID and generation. Retain an accepted decoded-bundle digest and any
+generated reply only while that exchange is pending. Exact repeats return existing
+progress without new certificates, SDP application, generation increments or deadline
+renewal. Clear full pending buffers on completion/cancellation/failure/expiry.
 
 There is no global lookup of used/cancelled invitations. A remote copy may still parse
 and generate a reply, but cannot obtain owner admission or an authenticated ready channel.
@@ -70,15 +119,19 @@ last authenticated generation, `lastMutualContactWallTime`, `recoveryExpiresAt`,
 `lastSeenWallTime`. Only successfully authenticated generations advance the guest's
 persistent accepted-generation watermark; untrusted pasted input is provisional.
 
-`committed` contains revision, grid, hash, and owner/guest operation watermarks.
+`committed` contains revision, grid, hash, owner/guest operation watermarks and the latest
+operation ID/digest for each nonzero actor watermark. `nextLocalCounter` is reserved
+atomically before acknowledging a new local drawing intent, so a restart never reuses
+a reserved operation counter; abandoned reservations may leave harmless gaps.
 `prepared?` contains at most one candidate revision, base revision/hash, batch, grid,
 operation digest and new watermarks. Atomically store committed snapshot/decision and
 watermarks before sending persistence acknowledgments. Retain at most the latest
 committed snapshot and one prepared snapshot, not drawing history.
 
 Actor counter below the committed watermark returns STALE_OPERATION without mutation;
-at the watermark compare the retained latest operation digest. Exact repeats return
-latest status; altered repeats fail. New counters must exceed the watermark; gaps from
+at the watermark compare the retained latest operation ID/digest. Exact repeats are
+accepted with no new mutation, status frame or transaction acknowledgment; locally known
+status may be read separately. Altered repeats fail. New counters must exceed the watermark; gaps from
 discarded reservations do not imply that skipped work was accepted. Match a repeated
 prepared operation to its retained digest. One proposal per actor and one revision globally
 may be in flight. Volatile unsent cells are bounded at 512 per actor and never become
@@ -132,11 +185,42 @@ matching session/roles/generation, completed state synchronization, and a fresh 
 Normal one-revision prepared/commit lag is allowed; unexplained divergence locks.
 No service lease exists. Never persist readiness or trust an old open-channel indication.
 
-Existing ICE paths can recover automatically within 30 seconds. New candidates or a
+## Message Number Windows and Recovery Fences
+
+Each authenticated peer channel has per-direction `nextSendMessageNo`, receive high-water
+number, and at most 64 recent canonical frame digests. The exact number/duplicate rules
+are in [peer schemas](contracts/peer-schemas.md). No historical payload log or replay-driven
+acknowledgment loop exists. A structurally valid older repeat cannot apply pixels, repeat
+persistence or refresh a heartbeat/retention deadline. Retained altered-number reuse is
+a protocol violation. Count all received frames, including repeats, against ingress limits.
+
+These windows are volatile and never authorize another channel. A replacement connection
+requires a fresh persisted owner generation and original key continuity before resetting
+message numbers. If the coordinator loses its live sequence context, it must close that
+channel and recover through a new manual generation rather than guess a sequence number.
+Operation counters, prepared operation digests and committed actor watermarks remain
+durable; a new frame number cannot reapply an already committed operation after recovery.
+
+Runtime channels have separate local `channelId`, per-direction message numbers and
+bounded in-flight/digest/result records defined in [runtime schemas](contracts/runtime-schemas.md).
+Bind them to Chrome's actual sender and current view, never to peer-supplied identifiers.
+On port/worker-context loss, invalidate the old channel/lease and reconcile authoritative
+coordinator state before a new user intent; do not automatically repeat an unknown action
+under a new number. Results containing codes/pixels remain only in authorized volatile
+contexts. No runtime dedup log becomes preference storage or survives session deletion.
+
+Existing ICE paths can recover automatically within 30 seconds except after a protocol
+violation, which requires explicit Retry as below. New candidates or a
 replacement peer connection require manual resume bundles, with the same pinned
 certificates, an increasing owner generation and fresh challenges. Time spent waiting
 for a person to copy/paste is separate from bounded gathering/active connection work;
 all waiting is capped by the remaining invitation/recovery lifetime and native ICE viability.
+
+After an incoming schema/role/phase/size/rate violation, immediately close the channel,
+lock drawing and palette, and set a local protocol-error/explicit-retry-required state.
+Clear unsent gestures and number caches; preserve only the allowed confirmed/recovery
+records until their original deadline. No automatic path recovery is allowed after this
+error, and Retry does not itself renew retention. Never persist readiness across restart.
 
 ## Overlay View and Storage Access
 
@@ -148,6 +232,12 @@ and bootstrap only; the popup alone handles full pairing/resume codes.
 Restrict preference JSON storage to `TRUSTED_CONTEXTS`; extension-origin IndexedDB is never exposed
 through host-page messages or an arbitrary storage API. Content scripts cannot request
 certificate or canvas reads. Preferences remain separate from expiring session material.
+
+Denied/revoked permission invalidates the affected lease and removes its overlay without
+changing membership, RTC or confirmed state. Popup site-access status is a separate local
+enum from connection status. Requesting current-site access requires an explicit local
+popup intent; grant restoration must issue a new view capability/lease, hydrate current
+state and recheck live readiness. No automatic reprompt or peer-driven request exists.
 
 ## Expiry, Leave and Clock Assumptions
 

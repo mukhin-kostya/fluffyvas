@@ -16,7 +16,7 @@
 ## Requirement Completeness
 
 - [x] No unresolved clarification markers remain
-- [ ] Requirements are testable and unambiguous
+- [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria describe observable outcomes
 - [x] All acceptance scenarios are defined
@@ -26,7 +26,7 @@
 
 ## Feature Readiness
 
-- [ ] All functional requirements have clear acceptance criteria
+- [x] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover primary flows
 - [x] Feature defines measurable outcomes in Success Criteria
 - [x] Implementation architecture is documented separately from user behavior
@@ -34,6 +34,10 @@
 ## Notes
 
 - All 16 documentation quality checks pass; this is not evidence of an implemented product.
+- Revalidated after accepted clarifications and the exact peer/runtime/manual schemas.
+  Message-number/operation idempotency, structural limits, local preference permissions,
+  permission denial/revocation and challenge-issuance deadlines have explicit validation
+  scenarios. The separate reviewer-owned security checklist is not auto-approved.
 - The latest user instruction supersedes the hosted connection design. Pairing now needs
   two complete message handoffs by any user-chosen method, with local one-answer selection
   and no account, mandatory private-channel check, human verification or hosted fallback.

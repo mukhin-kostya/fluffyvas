@@ -272,6 +272,8 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   a compact control MUST replace the normal overlay when it cannot fit.
 - **FR-013**: Placement and selected color MUST be local preferences, shared across the
   user's tabs and retained until reset or extension removal, without affecting the partner.
+  The page shell may change position only; bound local controls may change position and
+  color. A remote participant MUST NOT change either preference.
 - **FR-014**: The overlay MUST follow the active supported tab in the user's focused
   normal browser window, preserving session identity and confirmed pixels. Background tabs
   and other windows MUST NOT create extra participants or accept concurrent local input.
@@ -344,7 +346,11 @@ restore it, interrupt the connection during a stroke, and test an unavailable di
   telemetry. Untrusted pages MUST NOT be able to invoke privileged session actions.
 - **FR-027**: Invalid, oversized, out-of-range, wrong-phase or obsolete-session input
   MUST apply none of its requested effects. Every message MUST pass finite schema/role/state
-  validation before typed canvas/session effects are constructed. A connected peer's
+  validation before typed canvas/session effects are constructed. Unknown message types
+  and additional fields MUST be rejected. Every exchanged message MUST carry a message
+  number within its documented sender/connection or exchange scope; repeated delivery
+  MUST NOT repeat an effect or renew readiness/retention. Message numbers MUST NOT replace
+  durable drawing-operation identity during recovery. A connected peer's
   malformed, unauthorized, oversized or otherwise invalid protocol message, or incoming
   message-limit violation, MUST immediately close the connection and lock drawing and
   palette controls. Show an understandable protocol error with Retry and Leave; retain
@@ -446,7 +452,9 @@ or pairing alone does not prove honest remote storage, rendering or human identi
   Every detected incoming protocol/limit violation immediately closes the connection and
   locks drawing without changing confirmed pixels or extending retention. Recovery starts
   only after explicit Retry; valid protocol duplicates cause neither repeated effects nor
-  disconnection.
+  disconnection. Unknown types/extra fields are rejected; repeated message numbers and
+  retried drawing operations across recovery produce no duplicate effects. Local shell
+  commands cannot change color, and remote input cannot change any local preference.
   Unselected peers/page frames obtain no canvas access; diagnostics contain no browsing
   data, logged canvas content or credentials.
 - **SC-010**: In all lifecycle checks, local session storage and identity storage contain

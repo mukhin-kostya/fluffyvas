@@ -6,7 +6,7 @@ This repository contains a specification and design, not an implemented extensio
 The build/test commands below are the implementation's required interface and are not
 claimed to run yet. `$speckit-tasks` and implementation must supply them first.
 
-You need Node.js 26.x LTS/npm for development, desktop Chrome for manual validation,
+You need Node.js 26.x LTS/npm for development, desktop Chrome 133+ for manual validation,
 and two computers with a potentially reachable direct network path. Users need a
 method they choose to exchange complete offer/reply messages; no account, verified human
 identity or authenticated private-channel check is required.
@@ -19,7 +19,13 @@ Use synthetic drawings/codes in tests and never commit identities, browser profi
 
 Contracts: [manual pairing](contracts/manual-pairing.md),
 [peer data/recovery](contracts/peer-protocol.md),
-[extension/UI](contracts/extension-ui.md), [data model](data-model.md).
+[exact peer schemas](contracts/peer-schemas.md),
+[extension/UI](contracts/extension-ui.md),
+[exact runtime schemas](contracts/runtime-schemas.md), [data model](data-model.md).
+
+Before generating implementation tasks, follow the [document alignment gate](plan.md#document-authority-and-alignment-gate).
+Any unresolved schema/behavior conflict blocks affected tasks. The historical security
+review remains evidence of its stated baseline; checklist approval is separate from tests.
 
 ## Build and Test (after implementation)
 
@@ -79,7 +85,7 @@ Do not require an extra “Reply sent” button or claim that native ICE timers 
 | SC-003, SC-004 | Exercise each color, continuous/fast/diagonal strokes and simultaneous same/different cells. Under at most 100 ms RTT, no induced loss and 100 cells/second/participant, measure p95 500 ms and all accepted changes within two seconds; final grids converge. |
 | SC-005 | Switch/reload/navigate 30 supported tabs, including multiple windows. Preserve session, drawing and local preferences with one current view; unsupported pages use popup controls. |
 | SC-006 | Drag all four edges, release outside, scroll both axes, zoom, resize and test transformed-root fixtures. No painting from dragging/color selection, at most one displayed pixel drift while scrolling, compact controls remain reachable. |
-| SC-007 | Interrupt the path or stop peer responses. Lock within five seconds of the last valid challenge proof. Automated stages finish or offer next action within 30 seconds; human waiting is explicitly separate. |
+| SC-007 | Observe challenge issuance, receipt and locking independently. For t=0 issuance and t=4 receipt, proof expires and drawing locks by t=5 unless a newer valid proof exists. Known loss locks immediately; suspension must check expiry before editing. Automated stages finish or offer next action within 30 seconds; human waiting is separate. |
 | SC-008 | Across 20 interruptions, test unchanged-path automatic recovery and manual resume with new candidates; retain confirmed work and original peer identity before unlocking. |
 | SC-009 | After successful pairing, malicious peer commands/payloads cannot affect unrelated page DOM, browser APIs, local preferences, permissions, clipboard or arbitrary storage/network operations. Also reject unselected peers and unbound page frames. |
 | SC-010 | Leave/expire/restart and inspect local JSON plus IndexedDB. Clear at documented deadlines and before hydration; no old code recreates ended membership. Inspect production bundle/runtime for absence of application backend/WebSocket/HTTP signaling/relay traffic and React runtime. |
@@ -106,7 +112,11 @@ not only rejected invitations. Run against both owner and guest roles.
    change. Local placement, selected color, permission grants, clipboard, browser navigation
    and unrelated storage remain unchanged. Valid Leave may terminate only this session.
 6. Repeat valid duplicate frames and flood malformed input. Assert fixed queue/memory/work
-   bounds, idempotency without repeated persistence, and bounded throttle/termination.
+   bounds, idempotency without repeated persistence, and immediate incoming-violation
+   disconnect/lock. Preserve confirmed pixels until the original recovery deadline; no
+   automatic reconnect or retention extension is allowed. Explicit Retry must restore
+   original identity/state/readiness. Local outgoing backpressure pauses admission without
+   being misclassified as a remote protocol violation.
    Application checks do not claim immunity from OS/browser-level network denial of service.
 
 Observe effects with synthetic page sentinels and browser/persistence/network test hooks.
@@ -139,6 +149,42 @@ not that a dishonest participant keeps an honest copy or cooperates with drawing
   control; extension logs, telemetry and app-managed backups contain no code or session data.
 
 ## Mandatory Failure and Security Cases
+
+- Exercise every peer type and runtime registry variant, including responses/events:
+  valid maximum shape, unknown type, extra/duplicate key, wrong scalar, role/phase/context,
+  exact depth/property/array/byte/rate/queue limit and first rejected value. Manual JSON
+  is flat; peer/runtime depth bounds differ and must use their own schema. Confirm every
+  valid maximum-size schema can pass all combined resource limits.
+- Repeat a frame number with exact normalized content before and after a phase change:
+  no repeated pixel/persistence effect, no readiness/retention renewal or ACK-of-ACK.
+  Alter a retained numbered frame: disconnect. Replay an older valid number outside the
+  bounded digest ring: drop without effects. Valid next-number stale pongs/operations
+  still advance the receive number so the next valid message is not a false gap.
+- Reconnect with a fresh generation and frame numbers starting at one, then replay a
+  committed actor operation: no duplicate revision or cells. Losing live sequence state
+  requires a new manual generation, not guessed counters on the old channel. Drop old
+  local connection callbacks before validation on the replacement channel.
+- Repeat pair/draw/preferences/Retry/Leave runtime commands with the same channel/number;
+  join or reuse only the original bounded result without executing again. Close/restart
+  the worker during an unknown outcome: revoke old leases/channels, fetch authoritative
+  state and show OUTCOME_UNKNOWN without resubmitting under a new number. Duplicate
+  mount/renew results must not extend a lease beyond its original issuance deadline.
+- Confirm one preference-write verb, preferences.commit. Shell position writes work but
+  shell color/both writes fail. Bound local controls may set their permitted fields;
+  offscreen/RTC inputs cannot write any preference or select an arbitrary storage key.
+- Create generation starts at t=0, t=10 and t=20 seconds; a fourth at t=30 waits until
+  t=60, while invalid imports use their independent five-event window. Failed generation
+  starts count; valid/duplicate imports do not count as invalid. Repeated blocked attempts,
+  popup closure, tab switches and worker restart do not reset/extend a window; age exactly
+  60 seconds expires. Leave preserves these non-secret admission timestamps. Browser
+  restart preserves each window's unexpired remainder; expiry/clock-discontinuity checks
+  must not turn into a popup-reset bypass. A blocked action never disconnects an established pair.
+- Deny a current-site request, then revoke a granted site's access during active drawing:
+  remove its overlay/editing lease, preserve RTC and confirmed work, and show missing
+  access separately from connection status in the popup. Verify no automatic reprompt.
+  On an explicit popup action, Chrome 133+ may offer its native current-site grant using
+  only locally derived tab ID. The request result alone does not mean granted. After actual
+  grant, hydrate a fresh view and check readiness; restricted pages remain untouched.
 
 - Drop `commit_ack` after both persisted COMMIT: recovery preserves the revision. Cut after
   PREPARE only: retain any discovered COMMIT, otherwise discard prepared-only work with notice.

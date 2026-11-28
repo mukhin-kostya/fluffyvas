@@ -9,17 +9,20 @@ or snapshots travel over STUN or manual pairing codes. Configure only
 `stun:stun.cloudflare.com:3478` as the ICE server in v1.
 
 Frames are UTF-8 JSON, at most 16 KiB after encoding. Every frame has
-`{v: 1, type, sessionId, generation, payload}`. Unknown types/fields, wrong identities,
+`{v: 1, type, sessionId, generation, messageNo, payload}`. The exact schemas, numbered
+deduplication rules, structural bounds and sender/phase table are normative in
+[peer-schemas.md](peer-schemas.md). Unknown types/fields, wrong identities,
 wrong generation, or invalid sizes cannot mutate state. Validate safe-integer revisions,
 cell indices 0–4095, palette values 0–7, and array limits before allocating/copying.
 Only the fixed inviter may sequence revisions. No peer becomes a replacement sequencer.
 
-1. `hello`: role, participantId, peerParticipantId, supported version, advertised peer
-   fingerprints, committed revision/hash, and prepared revision/hash if any. Bind fields
-   to the selected complete offer/reply transcript and actual native DTLS peer identity.
+1. `hello`: role, participantId, peerParticipantId, both selected fingerprints, selected
+   offer hash and a fresh ready challenge; version is in the envelope. Bind fields to
+   the selected complete offer/reply transcript and actual native DTLS peer identity.
    On resume, both fingerprints must equal the original stored pins; reuse the persisted
    per-session RTCCertificate. No canvas state is released before private-key proof.
-2. `sync.summary` / `sync.snapshot`: reconcile the latest valid committed state as below.
+2. `sync.summary` / `sync.snapshot`: exchange committed/prepared summaries, then the owner
+   sends the one expected committed snapshot; reconcile history as below.
 3. `sync.applied`: revision/hash after durable installation on the receiver.
 4. `ready`: matching revision/hash, generation and a fresh nonce challenge response.
 
@@ -49,9 +52,10 @@ runtime message or use its `type` to choose a browser, page, preference or stora
 | `proposal`, `prepare`, `prepared`, `commit`, `commit_ack` | Apply the exact role/phase-checked pixel transaction below. |
 | `ping`, `pong` | Maintain bounded current-session challenges and locally computed reachability. |
 | `leave` | Terminate/clear this current session only. |
-| `reject` | Fixed codes STALE_OPERATION, RATE_LIMITED, INVALID_MESSAGE or STATE_MISMATCH for an expected operation; no free-form display text. |
+| `reject` | Fixed STALE_OPERATION for a recognized stale proposal, or STATE_MISMATCH for expected synchronization; no free-form display text or response to a reject. |
 
-Every type has an exact schema; all other names/fields are rejected. In particular,
+Every type has an exact schema in [peer-schemas.md](peer-schemas.md); all other
+names/fields are rejected. In particular,
 `pair.*`, `view.*`, `preferences.*`, storage commands, DOM selectors, HTML/code, navigation,
 clipboard/permission actions and URL-fetch requests are not peer capabilities. Peer IDs
 must match the current local context, never select a database name/key or another session.
@@ -66,8 +70,12 @@ before any write. Recompute candidate pixels, hash and operation watermarks from
 base plus validated changes; a supplied hash is never authority. Snapshots are limited to
 one expected transfer per synchronization attempt, exactly 4,096 valid cells, with metadata
 matched to retained transaction history. Initial revision 0 is the known white grid.
-Unknown/invalid input applies none of its requested effects. Rejection, throttling or
-closing this connection is allowed; no unbounded queue/work or unrelated-page effect is.
+Unknown/invalid input applies none of its requested effects and immediately closes this
+connection, locks drawing/palette, and shows a fixed protocol error with Retry and Leave.
+Preserve confirmed state within the original recovery deadline; require explicit Retry,
+with no automatic reconnection. Valid numbered duplicates are dropped without effects or
+repeat responses; stale operation rejection is the narrowly defined safe exception.
+No unbounded queue/work or unrelated-page effect is permitted.
 
 ## Proposals, Ordering, and Durable Commit
 
@@ -107,11 +115,15 @@ must complete before sending `prepared`, `commit`, `commit_ack`, or `sync.applie
 Atomic records must include snapshot, commit decision, operation watermarks, and digest.
 
 Stop-and-wait limits replica lag to one revision. Batches flush within 16 ms when idle,
-subject to the one-revision limit. A counter below its actor's committed watermark returns
-STALE_OPERATION without mutation or historical payload comparison. At the watermark,
-compare the retained latest digest: return the latest committed status for an exact
-repeat and reject altered content. New counters must exceed the watermark; gaps are
-allowed after discarded reservations and do not mean skipped operations were accepted.
+subject to the one-revision limit. A guest proposal below its actor's committed watermark
+may receive the defined STALE_OPERATION reject without canvas mutation or historical
+payload comparison. At the watermark, compare the retained latest operation ID/digest:
+an exact repeat is accepted as a no-effect result, without a new wire status or repeated
+acknowledgment; altered content closes the connection. This rule applies even when the
+same committed operation is wrapped in a fresh next message number. A duplicate retained
+outstanding operation likewise produces no additional preparation, response or persistence.
+New counters must exceed the watermark; gaps are allowed after discarded reservations
+and do not mean skipped operations were accepted.
 A duplicate outstanding prepared operation must match its retained digest. Exact retained
 retransmissions are idempotent; no unbounded historical log is required.
 
@@ -162,7 +174,10 @@ from [data-model.md](../data-model.md).
 
 | Resource | Limit / behavior |
 | --- | --- |
-| Peer frame | 16 KiB UTF-8; reject before JSON parse |
+| Peer frame | 16 KiB UTF-8; close/lock before JSON parse on excess |
+| Structure | Depth 5 containers, 2,048 tokens, 12 properties/object; exact fields and duplicate-key rejection |
+| Inbound queue | 32 frames / 512 KiB; overflow closes/locks |
+| Receive deduplication | 64 recent numbered canonical digests; older valid repeats drop without effects |
 | Batch | 128 cell updates |
 | In-flight state | One proposal per actor; one prepared revision globally |
 | Volatile pending input | 512 cells per actor; never retained as offline work |
@@ -171,12 +186,19 @@ from [data-model.md](../data-model.md).
 | Data-channel bufferedAmount | Pause new drawing at 64 KiB; resume below 16 KiB only if still ready |
 | Unacknowledged commit progress | After two seconds without progress, lock and synchronize/recover |
 
-At a limit, stop the current gesture, show a pending/overload explanation, and never
-pretend rejected cells were delivered. Never grow an unbounded application queue.
+Incoming malformed, extra-field, size, queue or rate violations immediately close/lock
+under [peer-schemas.md](peer-schemas.md#bounded-decoder-and-processing), preserving confirmed
+work until its original recovery deadline; recovery requires explicit Retry. Send no
+per-frame invalid/flood error responses. Valid duplicates cannot renew readiness or retention.
+Local outgoing backpressure instead stops/pauses the current gesture with a pending/overload
+explanation; resume only below the low watermark and with fresh readiness. Local buffer
+pressure alone does not disconnect a peer. Never claim rejected cells were delivered or
+grow an unbounded application queue.
 On disconnection, clear unsent transport/gesture buffers; never replay an offline stroke.
 Offer/reply preparation and active connection work follow the separate bounded stages
 in the plan; human code handoff is not an automatic networking retry. Existing paths may
-recover within 30 seconds, but a replacement connection requires the manual resume
+recover within 30 seconds except after a protocol error, which requires explicit Retry.
+A replacement connection or lost sequence state requires the manual resume
 exchange in [manual-pairing.md](manual-pairing.md). Never send new SDP via STUN.
 An explicit `leave` is a best-effort authenticated peer message. Close RTC and clear
 local canvas, certificate/session material and pending codes regardless of delivery

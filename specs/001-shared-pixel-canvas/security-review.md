@@ -8,14 +8,20 @@
 
 ## Assessment
 
-**25 criteria satisfied; 7 partially satisfied; 7 distinct findings.** Every item has source evidence below.
+**At the baseline: 25 criteria satisfied; 7 partially satisfied; 7 distinct findings.** Every item has source evidence below.
 Satisfied means the written criterion is supported at standard review depth. Partial means useful requirements exist but an identified omission or inconsistency remains. These are document findings, not demonstrated application vulnerabilities.
 
 The core decisions are clear: all connected peers remain untrusted; their effects are confined to valid pixels and bounded current-session handling; there is no account/private-channel prerequisite, backend, relay or informal STUN exception.
 
 Resolve G01 and G02 before implementing the peer protocol. Complete the other findings before finalizing their related acceptance criteria/tasks. The earlier built-in all-pass summary and plan-level PASS do not close these custom review findings.
 
-This report records assessments only. Checklist checkbox markers, the built-in checklist, constitution and source requirements were not changed. Line references below refer to the baseline commit.
+The baseline review recorded assessments only. It changed neither checklist markers nor
+the constitution/source requirements. Line references below refer to that baseline commit;
+links are kept navigable to the updated documents.
+
+The planning follow-up at the end records subsequent design amendments. The original
+assessment and its evidence remain historical; do not read the baseline gaps as a claim
+that the updated design still omits these rules.
 
 ## Evidence for Every Checklist Item
 
@@ -43,7 +49,7 @@ This report records assessments only. Checklist checkbox markers, the built-in c
 | CHK020 | Satisfied | [FR-002](spec.md#pairing-and-session-access) and [FR-023](spec.md#connection-states-and-recovery) require safe failure/unknown-cause handling; [safe errors](contracts/manual-pairing.md#local-limits-and-errors) and [state copy](contracts/extension-ui.md#user-visible-connection-states) provide categories and actions. | No guarantee of diagnosing a specific NAT/firewall cause is required. |
 | CHK021 | Satisfied | [selection/cancellation](contracts/manual-pairing.md#initial-pairing), [resume/replay rules](contracts/manual-pairing.md#manual-resume-and-retry) and [local markers](data-model.md#bounded-local-replay-markers) cover late/stale/reused inputs and deny global registry assumptions. | None for replay scenario coverage. |
 | CHK022 | Partial | [limits table text](contracts/manual-pairing.md#local-limits-and-errors) quantifies generation/import rates and marker capacity; [marker policy](data-model.md#bounded-local-replay-markers) forbids unexpired eviction and caps retention. | Cooldown duration, window/reset semantics and scope across popup closure are unspecified (G03). |
-| CHK023 | Satisfied | [FR-022/023](spec.md#connection-states-and-recovery), [certificate requirements](data-model.md#session-connection-key-and-certificate-origin-private-indexeddb) and [clock/expiry policy](data-model.md#expiry-leave-and-clock-assumptions) define missing/expired/corrupt state and rollback handling; [resume fields](contracts/manual-pairing.md#bundle-fields) clamps expiry. | Resume requires unexpired local state; unsafe identity/state requires fresh pairing. |
+| CHK023 | Satisfied | [FR-022/023](spec.md#connection-states-and-recovery), [certificate requirements](data-model.md#session-connection-key-and-certificate-origin-private-indexeddb) and [clock/expiry policy](data-model.md#expiry-leave-and-clock-assumptions) define missing/expired/corrupt state and rollback handling; [resume fields](contracts/manual-pairing.md#exact-bundle-schemas) clamps expiry. | Resume requires unexpired local state; unsafe identity/state requires fresh pairing. |
 | CHK024 | Partial | [byte/rate/buffer limits](contracts/peer-protocol.md#heartbeats-backpressure-and-limits) and [manual-code caps](contracts/manual-pairing.md#scope-and-encoding) give numeric sizes and queue limits; [validation boundary](contracts/peer-protocol.md#connected-peer-capability-boundary) requires bounded nesting/work. | No concrete nesting policy or unambiguous inbound over-limit disposition is defined (G04); exact schemas also need G01. |
 | CHK025 | Satisfied | [FR-025/026](spec.md#privacy-security-and-accessibility) defines consent, addresses, ICE metadata and non-anonymity; [pre-pair disclosure](contracts/extension-ui.md#user-visible-connection-states) explicitly requires disclosure before pairing. | User choice of sharing method does not remove the disclosure requirement. |
 | CHK026 | Satisfied | [FR-028](spec.md#privacy-security-and-accessibility) and [SC-010](spec.md#measurable-outcomes) distinguishes content/credentials, temporary non-secret IDs and external copies; [markers](data-model.md#bounded-local-replay-markers) and [external retention](contracts/manual-pairing.md#privacy-and-end-of-session) define bounds/ownership. | No application-controlled backup or indefinite session-history exception is implied. |
@@ -128,8 +134,31 @@ This report records assessments only. Checklist checkbox markers, the built-in c
 
 ## Scope and Follow-Up
 
-- Only this review report was produced. Source requirements and both checklist files remain unchanged.
+- The original review produced only this report; source requirements and both checklists
+  were unchanged at that time. Subsequent planning changes are recorded below.
 - No application tests, browser security tests or release checks were run; no application implementation is present in this review scope.
 - There is no recommendation to add accounts, human-identity verification, a mandatory private channel, an application server, WebSockets, TURN or React.
 - Proposed resolutions are review suggestions, not silently adopted product requirements.
 - After the requirements are amended, rerun the affected item assessments. Checkbox approval remains with the reviewer; this report does not alter its lifecycle.
+
+## Planning Follow-Up — 2026-11-28
+
+The accepted clarification answers and subsequent explicit planning direction address
+the seven document findings as follows. This records design remediation and consistency
+review, not executed application tests or approval of custom checklist markers.
+
+| Finding / affected criteria | Updated design evidence | Follow-up result |
+| --- | --- | --- |
+| G01 / CHK002, CHK024 | [Exact peer types and payloads](contracts/peer-schemas.md#frame-envelope-and-finite-payload-table), [runtime registry and output shapes](contracts/runtime-schemas.md#request-registry), [four manual bundle schemas](contracts/manual-pairing.md#exact-bundle-schemas) | Closed at design level: finite fields/types/bounds, roles/phases/correlation and unknown/extra-field rejection are explicit. Numbered duplicate handling is separate from durable operation identity. |
+| G02 / CHK007, CHK015 | [FR-019 and recovery requirements](spec.md#connection-states-and-recovery), [SC-007](spec.md#measurable-outcomes), [peer heartbeat deadline](contracts/peer-protocol.md#heartbeats-backpressure-and-limits), [quickstart](quickstart.md#acceptance-validation) | Closed at design level: issuance+5 seconds, late response, immediate detected loss and suspension-before-edit use one reference event. |
+| G03 / CHK022 | [FR-031](spec.md#privacy-security-and-accessibility), [local limits](contracts/manual-pairing.md#local-limits-and-errors), [admission record](data-model.md#local-admission-windows-non-secret-installation-state) | Closed at design level: independent rolling 60-second windows, exact counts, expiry, no popup reset, persistent unexpired remainder and bounded clock-failure handling. |
+| G04 / CHK024 | [Peer decoder and queue limits](contracts/peer-schemas.md#bounded-decoder-and-processing), [runtime structural bounds](contracts/runtime-schemas.md#primitive-and-structural-bounds), [manual flat structure](contracts/manual-pairing.md#exact-bundle-schemas), [FR-027](spec.md#privacy-security-and-accessibility) | Closed at design level: concrete structure/work bounds and immediate incoming-violation disconnect, original retention deadline and explicit Retry. Local outgoing backpressure and valid duplicates are distinct. |
+| G05 / CHK030 | [Site grant/removal flow](contracts/extension-ui.md#permissions-and-resource-contract), [site.requestAccess and local view state](contracts/runtime-schemas.md#request-registry), [FR-016/030](spec.md#placement-and-browsing), [failure checks](quickstart.md#mandatory-failure-and-security-cases) | Closed at design level: preserve RTC/confirmed work, revoke the view, explain site access separately, no background reprompt, and refresh state/readiness after grant. |
+| G06 / CHK032 | [Document authority and alignment gate](plan.md#document-authority-and-alignment-gate) | Closed at design level: constitution constrains, spec defines behavior, plan/contracts refine; unresolved contradictions block affected task extraction and require a fresh gate check. |
+| G07 / CHK002 | [Local preference permission union](contracts/runtime-schemas.md#request-registry), [runtime contract](contracts/extension-ui.md#runtime-message-contract) | Closed at design level: only preferences.commit; shell position only, bound local controls position/color, no peer/offscreen preference write. |
+
+The built-in spec-quality checklist was revalidated from 14/16 to 16/16 on the amended
+documents. The 32 custom security items remain unchecked for reviewer approval; their
+markers do not stand for executed security tests. Before implementation acceptance, run
+the checks in quickstart against real code, including both connected-attacker roles,
+duplicate/recovery boundaries, storage faults and a two-computer direct connection.

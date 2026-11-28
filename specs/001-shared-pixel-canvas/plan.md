@@ -5,6 +5,10 @@
 
 **Input**: Amend the existing design to use TypeScript without React, Canvas 2D,
 direct WebRTC and free Cloudflare STUN, with no application server, WebSockets or TURN.
+Apply the accepted permission, rolling-limit and protocol-error clarifications. Every
+incoming message must match a finite exact schema and carry a scoped message number;
+repeated delivery must not repeat effects. The shell controls position only; bound local
+controls may change position/color, and a remote participant may change neither.
 Governing document: [constitution v2.0.0](../../.specify/memory/constitution.md).
 The setup tool reports the feature identifier as BRANCH; no Git branch was created.
 
@@ -51,15 +55,21 @@ Pin exact tool patches in the implementation lockfile.
 **Storage**: One extension-origin IndexedDB database for atomic certificate, membership,
 canvas and expiry records plus bounded non-secret replay markers. Trusted
 `chrome.storage.local` stores local preferences only; `chrome.storage.session` holds
-disposable view leases. No remote application store.
+disposable view leases. A separate fixed non-secret IndexedDB record holds at most eight
+installation-wide admission timestamps for 60 seconds, independently of session cleanup. Peer/runtime
+message-number windows are volatile and fenced by generation/channel identity; durable
+operation watermarks protect pixel operations across recovery. No remote application store.
 
 **Testing**: Node's test runner for protocol/state/validation; two native RTC peers for
 contract checks; Playwright Chromium persistent profiles for extension/browser tests;
 two physical computers on distinct networks for direct-path validation. Test-only local
 page fixture servers are not application connection or fallback infrastructure.
 
-**Target Platform**: Desktop Chrome, MV3, normal windows, minimum Chrome 129 and current
-stable verified before release. No server platform or cloud account is required.
+**Target Platform**: Desktop Chrome, MV3, normal windows, minimum Chrome 133 and current
+stable verified before release. Chrome 133 supplies the explicit
+`permissions.addHostAccessRequest({tabId})` site-grant flow; it avoids requesting `tabs`
+or `activeTab` just to discover an ungranted page's origin. No server platform or cloud
+account is required.
 
 **Project Type**: Single browser extension with shared internal protocol modules.
 
@@ -99,6 +109,26 @@ they never make received content trusted or prove who the person is. A substitut
 exchange can connect a different peer, whose capabilities are still limited by the same
 canvas/session boundary.
 
+### Document Authority and Alignment Gate
+
+The constitution defines mandatory constraints. The specification defines product
+behavior. This plan and the contracts refine implementation without weakening either.
+The schema documents define exact wire shapes; narrative contracts define the matching
+protocol transitions. They must agree, and neither silently overrides a conflicting rule.
+The security review records findings against its stated historical baseline, not a
+second source of product requirements.
+
+On a disagreement, record the affected requirement and reconcile the spec, plan, data
+model, schemas and validation scenario before extracting affected tasks. Do not choose
+whichever text is easiest to implement. An unresolved contradiction or missing required
+schema is a planning gate failure and blocks affected task generation. Re-run the
+constitution/design alignment check after the correction. Amend the constitution only
+through its existing authorized governance process.
+
+Pre-research gate: PASS for the retained architecture and user-directed amendments.
+The earlier review's completeness findings are addressed explicitly below; this initial
+scope check does not approve incomplete schemas or claim passing application tests.
+
 ## Project Structure
 
 ### Documentation (this feature)
@@ -113,7 +143,9 @@ specs/001-shared-pixel-canvas/
 ├── contracts/
 │   ├── manual-pairing.md
 │   ├── peer-protocol.md
-│   └── extension-ui.md
+│   ├── peer-schemas.md
+│   ├── extension-ui.md
+│   └── runtime-schemas.md
 └── quickstart.md
 ```
 
@@ -150,7 +182,9 @@ modules within the extension project; a multi-application workspace is no longer
 [research.md](research.md) resolves non-trickle exchange, user-chosen pairing, certificate
 continuity, native ICE limits, local expiry, peer containment and zero-infrastructure boundaries. Native
 browser certificate persistence avoids custom key rotation or application authentication
-cryptography. No unknown provider, backend endpoint or hosting choice remains.
+cryptography. The research update also resolves exact schemas, separate message/operation
+numbering, bounded validation, local sender permissions and document precedence. These
+are application design decisions; they add no new service or runtime dependency.
 
 ## Phase 1 — Runtime and Pairing Flow
 
@@ -169,6 +203,38 @@ cryptography. No unknown provider, backend endpoint or hosting choice remains.
 5. Pointer gestures become bounded proposals through the same fixed inviter sequencer
    and durable prepare/commit/ack protocol. Display pending work distinctly. Keep both
    different-pixel edits; same-pixel conflicts follow one session revision order.
+
+### Exact Schemas and Repeat Handling
+
+[Peer schemas](contracts/peer-schemas.md), [runtime schemas](contracts/runtime-schemas.md)
+and the [manual bundle contract](contracts/manual-pairing.md) exhaustively define accepted
+envelopes, required/nullable fields, ranges, sizes, sender roles and phases. Unknown types,
+extra fields, implicit coercion and arbitrary maps are rejected. Validate bounded input
+before constructing effects. No runtime validation framework or generic remote dispatcher
+is required: small explicit validators are part of the strict TypeScript protocol modules.
+TypeScript types alone do not validate received data.
+
+Peer `messageNo` is per sender and authenticated connection generation. Runtime
+`messageNo` is per sender and bound runtime channel. They are transport-delivery numbers,
+not durable drawing operation counters or globally unique installation identifiers.
+Validate exact schema/session/sender first, recognize bounded valid duplicates before
+new-message phase transitions, then apply new effects once. Reused numbers with altered
+retained content are invalid. A repeat cannot refresh readiness, extend retention or
+launch another negotiation. Bounded high-water records prevent replay after older digest
+entries are evicted; the contracts define the no-effect disposition of old repeats.
+
+Reliable ordered WebRTC supplies transport retransmission; do not add general message
+resend timers or ACK-of-ACK chains. Existing prepare/commit acknowledgments retain their
+specific durability meaning. A replacement channel uses a fresh generation; original
+actor operation counters/watermarks still prevent reapplying a drawing after recovery.
+Runtime port loss invalidates its channel, lease and volatile number window. Rebind and
+read authoritative state rather than blindly resubmitting an action with a new number.
+
+All byte, nesting, property, collection, rate, cache and queue bounds have explicit
+dispositions in the contracts. For text peer/manual input, check structural depth before
+application JSON parsing with a bounded escape-aware scan; validate already-decoded
+runtime objects with a bounded traversal before copying or constructing effects. Boundary tests
+must use the exact permitted value and the first rejected value for every limit.
 
 ### Timers and Manual Waiting
 
@@ -195,6 +261,13 @@ create new peer connections on a 0/2/6-second automatic loop: STUN cannot delive
 SDP to the other person. When replacement is needed, offer manual resume for up to ten
 minutes from last established mutual contact, while all drawing remains locked.
 
+An incoming protocol/limit violation immediately closes RTC, leaves Connected and locks
+drawing/palette with a fixed safe error and Retry/Leave. Keep the confirmed drawing only
+until its existing recovery deadline, never ten extra minutes from the violation. Stop
+automatic recovery; explicit Retry is required and a replacement connection still needs
+manual resume with the original pinned keys. Valid duplicates are not violations. Local
+outgoing backpressure pauses drawing and is not an incoming protocol violation.
+
 Reuse each peer's original RTCCertificate from IndexedDB, pin the original fingerprints,
 and exchange fresh complete resume offer/reply codes with increasing owner generation.
 Verify possession through DTLS before installing state or advancing the guest's accepted
@@ -211,7 +284,7 @@ commit is expected lag, not a reason to repeatedly disconnect healthy peers.
 
 Every paired participant remains untrusted. Received bytes follow one path:
 
-`RTC bytes → size/rate bounds → exact schema + role/phase validation → pure reducer → typed effects`
+`RTC bytes → size/rate/structure bounds → exact schema + session/role validation → number/dedup check → new-message phase validation → pure reducer → typed effects`
 
 The only effects are validated pixel deltas, fixed session-status transitions and bounded
 current-session persistence/cleanup. The renderer receives `CanvasSnapshot`/`CanvasDiff` and locally derived
@@ -225,6 +298,12 @@ peer `type`, actor IDs, field names or strings to construct runtime messages, DO
 HTML, browser calls, navigation, clipboard access, storage keys or network requests. Keep
 local placement/color/permission handling outside the peer reducer. Successful pairing,
 transport encryption or an offscreen sender identity does not bypass these checks.
+
+Keep one canonical local preference write, `preferences.commit`. The registered shell
+may write normalized position only; bound popup/overlay local controls may write position
+and selected color. The coordinator reserves actor counters for validated local draw
+intents; a view cannot invent another actor or reset a durable counter. Neither an RTC
+message nor an offscreen-originated preference request can impersonate a local event.
 
 A malicious peer may paint any valid pixels, withhold responses, end the session or lie
 about its own persistence. Hash/ACK exchange cannot guarantee honest remote storage or
@@ -262,6 +341,22 @@ Required permissions are `offscreen`, `storage`, `scripting` plus explained opti
 grants for overlay injection. Bundle code locally; deny application fetch/WebSocket traffic
 through code policy/CSP and explicitly test that WebRTC remains functional.
 
+Denied/revoked site access removes that site's overlay and immediately revokes its editing
+lease without disconnecting RTC or deleting confirmed work. The popup shows missing site
+access separately from peer status and keeps Leave and applicable recovery/pairing controls.
+An explicit popup action may request the current site's grant through Chrome's native
+host-access request; no background retries or automatic repeat prompts are allowed. A grant
+restores only a currently focused supported view after fresh state, lease and readiness.
+No caller or peer supplies a URL or host pattern to a privileged permission command.
+
+Admission uses separate installation-wide rolling 60-second windows: three admitted code
+generation starts (including failed work), five imports determined invalid. Age exactly
+60 seconds expires an event. Blocked attempts do not consume/extend the window; show the
+wait until its oldest counted event expires. Popup closure, tab changes and Leave do not
+reset counters, and a wait never disconnects a healthy pair. The data model defines the
+bounded non-secret timestamp state, preserved unexpired windows across restart and clock
+discontinuity handling.
+
 ## Validation and Delivery Sequence
 
 1. Implement typed local state, a separate bounded peer validator/reducer and the grid/commit
@@ -276,6 +371,21 @@ through code policy/CSP and explicitly test that WebRTC remains functional.
    state, unchanged local preferences and no arbitrary privileged operations.
 5. Follow [quickstart.md](quickstart.md), measure SC-001–SC-012, and verify no backend,
    WebSocket, HTTP signaling, TURN/relay candidate, runtime React or server dependency exists.
+
+### Design Finding Closure Before Task Breakdown
+
+| Review finding | Required aligned design evidence |
+| --- | --- |
+| G01: missing exact schemas | Finite per-type peer/runtime schemas, manual bundle union and complete local view shapes; every sender/phase/correlation is checked. |
+| G02: readiness reference event | FR-019/SC-007, this plan and peer heartbeats all expire proof from challenge issuance, including the late-response boundary. |
+| G03: local cooldown semantics | FR-031, manual admission and local timestamp records agree on rolling windows, counts and no popup reset. |
+| G04: structural bounds / incoming disposition | Schema bounds, preparse limits, bounded number windows and immediate incoming-violation disconnect agree; outgoing backpressure remains separate. |
+| G05: declined/revoked site access | FR-016/FR-030, runtime authorization, site-status output and quickstart preserve the session while revoking the view. |
+| G06: document authority | The alignment gate above blocks affected task extraction until all documents agree. |
+| G07: local preference commands | Only preferences.commit writes preferences; explicit shell/controls key restrictions exclude all peer/offscreen writes. |
+
+Confirm each row against its referenced artifact before reporting post-design PASS.
+The custom security checklist remains reviewer-owned; no marker is automatically approved.
 
 ## Complexity Tracking
 

@@ -2,6 +2,8 @@
 
 **Date**: 2026-11-28
 **Status**: Complete; aligned with constitution v2.0.0 and connected-peer containment.
+**Amendment**: Accepted clarification policies, exact schemas and message numbering are
+incorporated in decisions 9–13; no application implementation is implied.
 
 ## 1. Zero application infrastructure cost
 
@@ -99,7 +101,8 @@ work; native ICE failure can invalidate a code before its ten-minute maximum lif
 Never keep displaying a failed code as usable. The pairing contract defines exact timers.
 
 Leave deletes local session content and certificates immediately and sends a best-effort
-DTLS Leave message. An unreachable peer locks within five seconds of proof expiry and
+DTLS Leave message. An unreachable peer locks when proof expires, no later than five
+seconds from its challenge issuance, and
 purges on its local recovery deadline or next activation; no remote deletion acknowledgment
 is invented. Normal operating-system clocks are assumed for expiry across restart; live
 checks are monotonic, and detected clock rollback fails closed. No claim of resistance to
@@ -179,3 +182,125 @@ from painting valid pixels; neither is required for canvas/page isolation.
 **Sources**: [Chrome messaging security](https://developer.chrome.com/docs/extensions/develop/concepts/messaging#security-considerations),
 [Chrome secure extension guidance](https://developer.chrome.com/docs/extensions/develop/security-privacy/stay-secure),
 [Data-channel transport security](https://www.rfc-editor.org/rfc/rfc8831.html#section-7).
+
+## 9. Exact finite schemas and bounded decoding
+
+**Decision**: Specify every peer payload in [peer-schemas.md](contracts/peer-schemas.md),
+every runtime/bootstrap/output payload in [runtime-schemas.md](contracts/runtime-schemas.md),
+and all four manual bundle kinds in [manual-pairing.md](contracts/manual-pairing.md).
+Reject unknown types, extra fields, duplicate decoded JSON keys, implicit coercions and
+invalid values. All shapes have explicit size/collection/property/depth bounds. Peer/manual
+text gets a bounded lexical preflight before application parsing; already decoded Chrome
+runtime values get bounded shape validation before copying or effects. Use explicit small
+TypeScript validators; no new production validation dependency is selected.
+
+**Rationale**: TypeScript's compile-time types cannot validate hostile wire values.
+An exact per-type table makes each peer capability and each local sender's privilege
+reviewable. Byte limits bound input; structural limits also bound traversal, hashing and
+allocations. Chrome serializes runtime messages as JSON, so their contract uses only
+explicit JSON values, never certificates or arbitrary object prototypes.
+
+**Alternatives considered**: Open-ended dictionaries, permissive extra-field stripping,
+and forwarding raw peer objects would make the capability boundary ambiguous. A shared
+generic remote-command dispatcher is prohibited. A JSON validation package is not needed
+for this fixed small protocol; it can be reconsidered only with a concrete justification.
+
+**Sources**: [JSON limits and interoperability](https://www.rfc-editor.org/rfc/rfc8259.html#section-9),
+[Chrome message serialization/security](https://developer.chrome.com/docs/extensions/develop/concepts/messaging).
+The particular application limits are design decisions, not values required by those sources.
+
+Manual bundles tolerate creation times at most 30 seconds ahead of the local clock to
+avoid rejecting ordinarily maintained devices for small clock skew. Declared lifetime is
+still at most 600 seconds; on first import clamp the monotonic remaining lifetime to the
+minimum of remote expiry minus local time, 600 seconds and any existing recovery remainder.
+Reject a nonpositive remainder. This bounded tolerance is an application choice, not a
+claim of shared authoritative time; duplicate imports never recalculate or renew a deadline.
+
+## 10. Message numbers and operation identity
+
+**Decision**: Number every peer frame per sending direction and authenticated generation,
+every runtime frame per bound local channel, and manual bundles as offer 1 / answer 2 in
+their exact exchange. Validate schema/context before repeat classification, and apply
+new-message phase transitions only after excluding valid duplicates. Keep bounded recent
+digest windows plus high-water numbers; repeated messages cannot repeat effects, renew
+presence or extend retention. Native reliable ordered RTC handles transport retransmission;
+there is no application resend timer or ACK-of-ACK protocol. Keep the existing durable
+actor operation counters/digests/watermarks across replacement connections.
+
+**Rationale**: A frame number answers whether delivery already occurred in this channel;
+an operation counter answers whether the drawing operation is already durably committed.
+They cannot replace each other across reconnects. Resetting frame numbers requires a new
+authenticated generation/channel; loss of routing state requires reconciliation, not
+blindly executing the old intent under a new number. Bounded history is sufficient when
+older valid repeats never produce effects.
+
+**Alternatives considered**: A global permanent message-ID log conflicts with bounded
+retention. Per-frame application retries duplicate reliable transport and can amplify
+ACK traffic. Relying only on a new frame number would repeat an old drawing after recovery.
+
+**Source**: [WebRTC channel reliability and ordering](https://www.rfc-editor.org/rfc/rfc8831.html#section-6.4).
+Numbering, deduplication and durable operation fences are application design decisions.
+
+## 11. Accepted failure, admission and readiness policies
+
+**Decision**: Incoming protocol/processing-limit violations close the connection and lock
+drawing immediately, preserving confirmed work only until the preexisting recovery
+deadline. Require explicit Retry and original identity/state/readiness checks. Valid
+duplicates are harmless; outgoing backpressure merely pauses local admission. The
+installation has independent rolling 60-second windows for three generation starts and
+five invalid imports; popup closure does not reset either. Proof for a challenge issued
+at t expires by t+5 seconds, irrespective of when its answer arrives.
+
+**Rationale**: These apply the three accepted clarification answers and normalize the
+spec's timing to its previously chosen protocol. Keeping protocol errors distinct from
+outgoing congestion avoids disconnecting conforming peers when the local sender pauses.
+Non-secret admission timestamps live in a fixed native IndexedDB record owned by the
+coordinator, independently of expiring drawings and popup/worker state. They age out after
+60 seconds; restart preserves only each window's unexpired remainder using the same local
+clock assumptions as expiry. A detected clock discontinuity fails closed with one bounded
+60-second admission wait. This adds no offscreen Chrome API dependency or database broker
+message. The limiter is not a global or independent-installation abuse quota.
+
+**Alternatives considered**: Ignore/throttle malformed peers while continuing to draw was
+not selected. Fixed cooldowns or popup-reset counters would contradict the rolling-window
+answer. Receiving a delayed proof cannot move that proof's original deadline.
+
+**Source**: [Accepted clarifications and requirements](spec.md#clarifications), FR-019/022/027/031.
+
+## 12. Site access without broader metadata permissions
+
+**Decision**: Require Chrome 133+ and use a trusted-popup action routed to
+`chrome.permissions.addHostAccessRequest({tabId})` for the current focused tab. Chrome
+resolves the site's top origin and grants persistent site access only when accepted.
+Use tab identifiers without reading tab URLs/titles; no `tabs`, `activeTab` or history
+permission is added. On removal/denial, remove/revoke that view while preserving RTC and
+confirmed drawing. No automatic re-request; a grant requires fresh view state/readiness.
+
+**Rationale**: The earlier current-site request wording did not explain how to select an
+ungranted origin without URL access. This native API resolves it with a bounded local
+intent and browser-owned confirmation. Its promise resolving is not proof of a grant;
+the worker rechecks actual site access. Requests reset on cross-origin navigation.
+
+**Alternatives considered**: Adding `tabs`/`activeTab` just to read the ungranted URL is
+unnecessary. Arbitrary caller-supplied host patterns and automatic repeated prompts would
+broaden local authority and contradict the accepted denial/revocation policy.
+
+**Source**: [Chrome permissions API](https://developer.chrome.com/docs/extensions/reference/api/permissions#method-addHostAccessRequest).
+
+## 13. Preference permissions and document authority
+
+**Decision**: Use only `preferences.commit` for preference writes, with an exact sender/
+field table: registered shell position only; bound local popup/overlay controls position
+and color; offscreen/peer no preference writes. The constitution constrains all artifacts,
+the spec defines product behavior, and plan/contracts refine implementation. Contradictions
+block affected task extraction until reconciled and the design gate is rerun.
+
+**Rationale**: This implements the user's explicit direction and removes the overlapping
+preferences.set route. Provenance and sender checks are local responsibilities; network
+data cannot become a privileged command by passing through an offscreen context.
+
+**Alternatives considered**: Two aliases with different key scopes and silent precedence
+among conflicting contracts leave authorization and acceptance behavior ambiguous.
+
+**Sources**: [Constitution governance](../../.specify/memory/constitution.md#governance),
+[Plan alignment gate](plan.md#document-authority-and-alignment-gate).

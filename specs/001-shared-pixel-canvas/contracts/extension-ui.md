@@ -18,11 +18,29 @@ command handlers, or general host-page message bridge is allowed.
 
 ## Permissions and Resource Contract
 
+Minimum Chrome version: 133, for explicit current-site host-access requests.
 Required extension permissions: `offscreen`, `storage`, `scripting`. No signaling-origin
 host grant is needed. Offer HTTP/HTTPS origins as optional host
 permissions for overlay injection after explaining that tab following works only on granted
 sites. Never request `tabs`, history, camera, microphone, or debugger permissions just for
 this feature. Do not read or transmit tab URL/title fields in session messages.
+
+An explicit popup "Allow on this site" action requests persistent access through Chrome's
+`permissions.addHostAccessRequest({tabId})`, using the focused tab ID from local browser
+context; Chrome resolves the top origin. No `activeTab` permission or arbitrary-origin
+message is needed. A request is not a grant. Check access before every mount and on
+permission changes; never repeat a denied/revoked request in the background. The browser
+resets its site request on cross-origin navigation. Unknown/restricted-page failure gets
+safe explanatory copy, without pretending the browser disclosed a cause it did not.
+[Chrome permissions API](https://developer.chrome.com/docs/extensions/reference/api/permissions)
+defines this Chrome 133+ persistent top-origin request flow.
+
+Denied/revoked site access removes the local overlay, revokes its editing lease and clears
+its canvas buffers without ending the RTC session or deleting confirmed recovery state.
+The popup shows missing permission separately from actual peer status and offers Leave,
+applicable recovery controls and the explicit site-access action. Regaining access restores
+fresh shared state and renewed readiness before editing; no new pairing is needed solely
+because a site grant changed. Never automatically reprompt after a refusal.
 
 Expose only the overlay HTML and its required bundled assets as web-accessible resources;
 popup, offscreen entry, source maps, and credentials are not exposed. Use a script-only
@@ -47,8 +65,11 @@ Normal web pages may instantiate an unprivileged copy of the entry frame.
 3. The shell creates the frame and retains that exact element/child Window reference.
    Send the bootstrap capability directly to the child with `postMessage` using the exact
    extension target origin; never broadcast, use `*`, or place it in a URL/DOM attribute.
-4. The frame accepts only the bootstrap shape and calls runtime `view.mount` with the
-   capability. The worker validates the actual child sender extension origin, tab and
+4. The frame accepts only the bootstrap shape, then opens its runtime channel with the
+   capability. The worker validates the child and capability before reserving an authorized
+   channel slot; unbound copies of the web-accessible frame cannot fill that budget.
+   Opening reserves the capability to this exact child/Port without extending its deadline.
+   The frame then calls runtime `view.mount` with the same capability. The worker validates the actual child sender extension origin, tab and
    frame/document identity, active window/tab, and the unconsumed capability bound to
    the registered frame-0 document; then consumes it and binds the child to the lease.
    Chrome does not supply parent-document ancestry in MessageSender: proof of the parent
@@ -61,33 +82,44 @@ Normal web pages may instantiate an unprivileged copy of the entry frame.
 Child-side origin checks alone cannot authenticate the host parent. Authority comes from
 the one-time capability and worker-side binding, not from a claimed payload tab/frame ID.
 The frame's bootstrap handler accepts no other page messages. Closing/changing the tab,
-focus, document, or mount invalidates the lease. The worker renews the five-second lease
+focus, document, mount, or required site permission invalidates the lease. The worker renews the five-second lease
 only for the current view. The child locally covers/locks on lease expiry even if a
 revocation notification is delayed, and requests fresh state before reactivation.
 
 ## Runtime Message Contract
 
-All runtime messages have `{v: 1, type, requestId, payload}` with exact-field validation.
-Worker authorization derives context from Chrome's sender, not caller-supplied IDs.
+All runtime messages have the exact numbered envelope
+`{v: 1, type, channelId, messageNo, replyTo, payload}` defined in
+[runtime-schemas.md](runtime-schemas.md). That finite registry is normative for every
+request, response, output, worker/coordinator command and frame bootstrap. Unknown types
+and additional fields are rejected. Validate every incoming message, including responses,
+before effects; same-number retries never execute an action again. Channel replacement
+requires fresh authorization and state reconciliation, never automatic replay of an
+uncertain action. Worker authorization derives context from Chrome's sender, not caller-supplied IDs.
 Offscreen and popup URLs are exact local entries; overlay frames additionally need the
 active-view lease. Limit ordinary control messages to 4 KiB and snapshot views to 16 KiB.
-Only exact popup/offscreen endpoints may exchange a bounded 96 KiB encoded manual code
-(or decoded data bounded by the pairing contract); ordinary page/shell messages cannot.
+Only exact popup/worker/offscreen pairing routes may exchange a bounded 96 KiB encoded
+manual code in a maximum 100 KiB envelope (decoded data remains bounded by the pairing
+contract); ordinary page/shell messages cannot.
 Certificates and sensitive session state use one native IndexedDB transactional store;
 certificate objects are never runtime JSON payloads. The worker may coordinate expiry
 purge but never exposes generic database operations to a page or unbound frame.
 
 | Message | Authorized sender → owner | Effect |
 | --- | --- | --- |
-| `pair.create`, `pair.acceptOffer`, `pair.acceptReply`, `pair.cancel` | Popup → coordinator through worker | Complete descriptions only after consent; never forward codes to shell/overlay. |
+| `pair.create`, `pair.acceptOffer`, `pair.acceptReply`, `pair.cancel`, `pair.rejectOversized` | Popup → coordinator through worker | Complete descriptions only after consent; oversized paste reports contain no rejected text; never forward codes to shell/overlay. |
 | `pair.resumeOffer`, `pair.resumeReply` | Popup → coordinator through worker | Reuse unexpired paired identity, pinned certificates and fresh generation; never silently create a different peer. |
 | `view.register`, `view.mount` | Registered shell / child → worker | Complete the gated mount; no pixels before authorization. |
 | `view.renew`, `view.detach` | Bound child → worker | Renew only current active lease or revoke it. |
-| `draw.propose` | Bound active child → coordinator | Validate generation, lease, readiness, actor counter, batch and rate bounds. |
-| `preferences.set` | Bound active child or registered shell → worker | Position or selected palette index only; no peer update. |
+| `runtime.open` | Exact local endpoint → worker | Numbered channel setup after actual sender checks, never a grant by claimed type. |
+| `site.requestAccess` | Popup → worker | Explicit current-site host request; no origin/tab/URL supplied by the sender. |
+| `view.read` | Popup or bound active child → worker | Fetch typed current state; popup receives status/preferences, never canvas buffers. |
+| `draw.propose` | Bound active child → coordinator | Validate generation, lease, readiness, batch and rate bounds; coordinator reserves the actor counter. |
 | `session.retry`, `session.leave` | Popup or bound active child → coordinator | Retry existing viable path or open trusted manual-resume controls; Leave purges local state immediately. |
 | `preferences.read`, `preferences.commit` | Bound local popup/overlay controls; registered shell for position only → worker | Typed local preference operations; no RTC-originated writes or arbitrary keys/session reads. |
-| `view.state` | Worker/coordinator → bound child or popup | Typed CanvasSnapshot/CanvasDiff and locally derived status/error enums with fixed English copy; no raw peer objects or strings. |
+| `coordinator.command`, `coordinator.result`, `coordinator.state` | Worker ↔ exact offscreen coordinator | Finite independently validated command/result/state shapes; no arbitrary dispatcher or recipient. |
+| `runtime.result`, `view.state` | Worker → initiating local channel / bound child or popup | Correlated typed results and CanvasSnapshot/CanvasDiff/SessionStatus; popup gets no canvas; no raw peer objects or strings. |
+| `view.place`, `view.revoke` | Worker → registered current shell / bound child | Local position update or fixed revocation reason; removal touches only the retained overlay element. |
 
 Do not let a content shell submit drawing, pairing, identity reads, arbitrary storage,
 or network requests. Complete codes may only be pasted in the popup. Copy is a separate
@@ -101,9 +133,11 @@ The offscreen document handles hostile RTC bytes despite being an internal runti
 Require this data path: bounded decoder → finite peer schema/role/phase validator → pure
 protocol reducer → typed CanvasDiff/SessionStatus/current-session persistence effects.
 Only that validated output may enter view.state. Internal sender checks alone are insufficient.
-CanvasSnapshot is exactly 4,096 validated palette indices for initial/returning views;
-CanvasDiff contains bounded validated cell changes. Both are at most 16 KiB locally and
-contain no certificate, code, arbitrary property map or executable markup.
+CanvasSnapshot has a session/generation/revision and exactly 4,096 validated palette
+indices encoded as a fixed digit string for initial/returning views; CanvasDiff carries
+an exact base/revision and at most 128 validated cell changes. Their complete schemas and
+SessionStatus fields are in runtime-schemas.md. Both are at most 16 KiB locally and contain
+no certificate, code, arbitrary property map or executable markup.
 
 The RTC and runtime allowlists are separate. Do not construct runtime `type` or payloads
 from peer fields. A connected peer cannot invoke pair.*, view.*, preferences.*, storage,
@@ -124,8 +158,10 @@ an offscreen request cannot reclassify a peer effect as a user action.
 After successful pairing, test hostile peer frames containing internal command names,
 selectors/HTML/code, preference changes, URLs, browser/storage/permission requests, fake
 Connected states, oversized snapshots and floods. Observe unchanged unrelated page DOM,
-local placement/color, permissions, clipboard and storage, with only bounded rejection,
-canvas/session effects or termination. A valid all-pixel edit is within the peer's allowed
+local placement/color, permissions, clipboard and storage. An incoming peer protocol or
+limit violation immediately closes RTC and locks drawing, preserving confirmed work under
+the original recovery deadline and requiring explicit Retry; valid protocol duplicates
+remain harmless. Local outgoing backpressure only pauses drawing and is not such a violation. A valid all-pixel edit is within the peer's allowed
 capability even if unwanted; the local user can Leave.
 
 ## Drawing, Placement, and Accessibility
@@ -163,8 +199,12 @@ capability even if unwanted; the local user can Leave.
 | Reconnecting | Covered / disabled | Trying the existing path; if new negotiation is needed, open manual recovery-code exchange. |
 | Error | Covered / disabled | Safe known cause or acknowledged uncertainty; Retry/Leave or fresh pairing. |
 
-Unsupported pages display no overlay; popup explains the restriction and actual session
-state. STUN-only negotiation failure explains that the current networks could not establish
+Unsupported or ungranted pages display no overlay; popup explains site-access availability
+separately from actual session state. Permission refusal/revocation preserves the connected
+session and drawing and offers an explicit current-site request without background prompts.
+A protocol-violation Error disables drawing immediately, preserves confirmed work until the
+existing recovery expiry, and offers Retry/Leave; it never automatically reconnects. A
+valid duplicate is not a protocol violation. STUN-only negotiation failure explains that the current networks could not establish
 a direct connection, suggests retrying or another network, and never silently falls back
 to TURN or a drawing relay. Before pairing, disclose direct address sharing, signaling/STUN
 metadata, user-chosen code exchange, external-copy retention, and ten-minute local recovery
