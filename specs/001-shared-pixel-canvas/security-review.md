@@ -158,7 +158,19 @@ review, not executed application tests or approval of custom checklist markers.
 | G07 / CHK002 | [Local preference permission union](contracts/runtime-schemas.md#request-registry), [runtime contract](contracts/extension-ui.md#runtime-message-contract) | Closed at design level: only preferences.commit; shell position only, bound local controls position/color, no peer/offscreen preference write. |
 
 The built-in spec-quality checklist was revalidated from 14/16 to 16/16 on the amended
-documents. The 32 custom security items remain unchecked for reviewer approval; their
+documents. At that planning follow-up the 32 custom security items remained unchecked; their
 markers do not stand for executed security tests. Before implementation acceptance, run
 the checks in quickstart against real code, including both connected-attacker roles,
 duplicate/recovery boundaries, storage faults and a two-computer direct connection.
+
+## Delegated Reviewer Approval — 2026-11-28
+
+The user explicitly delegated checklist completion to the assistant. Reviewed baseline:
+58956b4, after the second cross-artifact analysis found no remaining document findings.
+All CHK001–CHK032 are approved as requirements-quality criteria, based on the per-item
+evidence above, G01–G07 remediation, and the subsequent recovery/MVP corrections recorded
+in research.md decision 14. The assistant has marked security.md accordingly; the built-in
+requirements checklist remains 16/16. This explicit user instruction supersedes the
+implementation skill's normal read-only-marker rule for this separate review action.
+No implementation task, functional acceptance, browser-security test or release review
+is marked complete by this approval. Those remain in tasks.md and require actual evidence.
