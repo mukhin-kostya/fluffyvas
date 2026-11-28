@@ -185,6 +185,15 @@ matching session/roles/generation, completed state synchronization, and a fresh 
 Normal one-revision prepared/commit lag is allowed; unexplained divergence locks.
 No service lease exists. Never persist readiness or trust an old open-channel indication.
 
+`SessionStatus.proofExpiresInMs` is a local-output integer from zero through 5,000,
+derived from the validated monotonic peer-proof deadline at status construction. It is
+zero unless the protocol state also permits readiness. Receivers clamp it from their
+own correlated request issuance, subtract elapsed time when forwarding, and never renew
+authority from unsolicited events or delayed receipt. It is not a new retention window
+or a peer-supplied status field. This allows the renderer/popup to expire Connected even
+when an offscreen status notification is delayed, without disabling independent locked
+view controls such as movement and Leave.
+
 ## Message Number Windows and Recovery Fences
 
 Each authenticated peer channel has per-direction `nextSendMessageNo`, receive high-water
@@ -301,6 +310,7 @@ trusting it after restart.
 | `ReplayMarker.invitationId`, `ReplayMarker.sessionId`, `ReplayMarker.createdAt`, `ReplayMarker.rejectUntil` | [Definition](#bounded-local-replay-markers). |
 | `Connection.state`, `Connection.attemptOwner`, `Connection.generation`, `Connection.offerDigest`, `Connection.answerDigest`, `Connection.challenge`, `Connection.peerFingerprint`, `Connection.workDeadline`, `Connection.appliedRevision`, `Connection.appliedHash` | [Definition](#connection-readiness-and-negotiation-volatile). |
 | `PeerProof.nonce`, `PeerProof.issuedAt`, `PeerProof.expiresAt`, `PeerProof.messageNo` | [Definition](#connection-readiness-and-negotiation-volatile). |
+| `SessionStatus.proofExpiresInMs` | [Definition](#connection-readiness-and-negotiation-volatile); exact local output shape is in contracts/runtime-schemas.md. |
 | `PeerMessageWindow.nextSendMessageNo`, `PeerMessageWindow.lastReceivedNo`, `PeerMessageWindow.recentDigests`, `PeerMessageWindow.generation` | [Definition](#message-number-windows-and-recovery-fences). |
 | `RuntimeChannel.channelId`, `RuntimeChannel.nextSendMessageNo`, `RuntimeChannel.lastReceivedNo`, `RuntimeChannel.recentDigests`, `RuntimeChannel.inFlight`, `RuntimeChannel.cachedResults` | [Definition](#message-number-windows-and-recovery-fences). |
 | `VolatileInput.cells`, `VolatileInput.pendingProposal`, `VolatileInput.preparedRevision` | [Definition](#established-session-origin-private-indexeddb). |

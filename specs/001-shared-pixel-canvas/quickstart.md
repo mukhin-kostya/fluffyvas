@@ -211,6 +211,9 @@ not that a dishonest participant keeps an honest copy or cooperates with drawing
 - Suspend timers for more than five seconds, then try to edit before delayed callbacks:
   recheck proof and deny stale input. Replay old pongs/codes, move the clock backward, or
   corrupt one storage record: never extend authority or silently rotate identity.
+- Delay a correlated `view.read` response by four seconds: a reported five-second proof
+  has at most one second left on arrival, measured from request issuance. Delayed events
+  may lock the UI or update confirmed pixels, but must never unlock or renew readiness.
 - Fill bounded buffers or fail persistence: show pending/overload/error, never claim delivery
   or replay unsent offline strokes. Reject hidden page command bridges and unauthorized
   reads of canvas arrays, pairing codes, certificate records or arbitrary storage keys.

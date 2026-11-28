@@ -3,7 +3,7 @@
 **Date**: 2026-11-28
 **Status**: Complete; aligned with constitution v2.0.0 and connected-peer containment.
 **Amendment**: Accepted clarification policies, exact schemas and message numbering are
-incorporated in decisions 9–14; no application implementation is implied.
+incorporated in decisions 9–15; these decisions describe the implementation design.
 
 ## 1. Zero application infrastructure cost
 
@@ -340,3 +340,23 @@ clean-install MVP hides a dependency instead of completing its user flow.
 **Sources**: [Surviving-channel contract](contracts/peer-protocol.md#surviving-channel-quiescent-continuity-only),
 [replacement reconciliation](contracts/peer-protocol.md#replacement-generation-full-state-reconciliation),
 [MVP ownership](plan.md#executable-mvp-boundaries), [task dependencies](tasks.md#exact-task-prerequisites).
+
+## 15. Implementation: expire local status across IPC delay
+
+**Decision**: Add the bounded local-output SessionStatus.proofExpiresInMs field. Each
+worker/view derives a conservative deadline from its own correlated view.read issuance,
+subtracts elapsed time when forwarding, and ignores events for renewal/unlock. Preserve
+the independent view lease for locked controls. Peer wire schemas and their fourteen
+message types remain unchanged.
+
+**Rationale**: A boolean Connected value alone cannot communicate how much of the existing
+challenge-issuance deadline remains when a status reply is delayed between contexts.
+The remaining duration is derived locally from validated proof, not supplied by a peer.
+Using request issuance prevents receipt latency from extending that duration.
+
+**Alternatives considered**: Starting a new five-second timer at receipt would weaken
+FR-019/SC-007. Using the view lease for peer presence would also disable movement/Leave
+controls that must remain available without a connected peer. No new server is needed.
+
+**Sources**: [Readiness requirements](spec.md#connection-states-and-recovery),
+[local output contract](contracts/runtime-schemas.md#canvas-and-status-output-schemas).

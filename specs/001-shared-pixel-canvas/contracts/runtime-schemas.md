@@ -261,6 +261,7 @@ this local bound and peer readiness.
 | `drawingEnabled`, `paletteEnabled` | Booleans derived locally; true only with peer readiness and an active granted view |
 | `retryMode` | `none`, `existing-path`, `manual-exchange` or `fresh-pairing` |
 | `retryRequiresAction` | Boolean; true after protocol violation, with no automatic reconnect |
+| `proofExpiresInMs` | Integer 0–5000, remaining validity of the locally verified peer proof at construction; zero unless the retained protocol state also permits readiness |
 | `recoveryRemainingMs`, `codeRemainingMs` | Integers 0–600000; separate lifetime indicators, never new retention |
 | `generationWaitMs`, `invalidImportWaitMs` | Integers 0–60000, reflecting the separate rolling rate-limit counters |
 | `pendingCells` | Integer 0–512; pending changes are never labeled confirmed |
@@ -279,6 +280,16 @@ no ViewState is sent and its old lease locks locally; the shell receives no View
 Pending rendering is kept locally by the submitting frame and reconciled against typed
 status/confirmed output; it cannot alter the confirmed snapshot. On returning views send
 a fresh snapshot before any diff or enabled-input status.
+
+Only a correlated view.read result may establish or renew a consumer's peer-proof
+deadline using proofExpiresInMs. Each receiver derives a conservative monotonic deadline from its own
+request issuance plus that remaining duration, never from response receipt. The worker
+first obtains a correlated coordinator view.read, clamps the duration against its own
+request deadline, and subtracts elapsed time before constructing the child result.
+Unsolicited coordinator.state/view.state events may lock or update confirmed pixels but
+cannot extend a ready deadline or unlock input. Popup/child must check this deadline
+before rendering Connected or accepting input, including after suspension; poll/read
+fresh status while active. The independent view lease may remain live for locked controls.
 
 `ErrorCode` is exactly one of: INVALID_MESSAGE, UNAUTHORIZED, CHANNEL_CLOSED,
 OUTCOME_UNKNOWN, BUSY, RATE_LIMITED, INVALID_CODE, WRONG_OFFER, EXPIRED_CODE,

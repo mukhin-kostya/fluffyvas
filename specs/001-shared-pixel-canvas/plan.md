@@ -254,6 +254,11 @@ Check readiness before every input and after suspension; never trust stale queue
 callbacks or channel-open state. Known loss, expired proof, storage error or unexplained
 state divergence covers the canvas and locks immediately. No service lease is involved.
 
+Local status includes SessionStatus.proofExpiresInMs. Worker and child/popup derive its
+deadline from their own correlated view.read issuance, subtracting elapsed time at each
+hop. Unsolicited events cannot unlock or extend that deadline. This preserves the
+challenge-issuance bound through IPC delay independently of the active-view lease.
+
 ### Recovery and Identity
 
 A surviving native channel may recover quiescent state within 30 seconds only when its
