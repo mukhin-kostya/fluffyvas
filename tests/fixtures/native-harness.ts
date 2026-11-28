@@ -3,6 +3,40 @@ import { CertificateStore, certificateFingerprint } from '../../src/identity/cer
 import { installationId } from '../../src/identity/installation.js';
 import { FaultSwitch } from './faults.js';
 import { ID, ACTOR } from './protocol.js';
+import { Coordinator } from '../../src/offscreen/coordinator.js';
+import { DomainError } from '../../src/protocol/errors.js';
+import { NativeRtc, DISCOVERY } from '../../src/offscreen/rtc-adapter.js';
+import { LocalAdmissionStore } from '../../src/identity/local-admission.js';
+import { ReplayMarkerStore, addReplayMarker } from '../../src/identity/replay-markers.js';
+import { ManualClock } from './faults.js';
+import { decodeBundle, encodeBundle } from '../../src/protocol/manual-codec.js';
+// Deterministic native transport fixture: assert the production discovery configuration,
+// then gather host candidates only. External STUN/network acceptance remains separate.
+const coordinator = new Coordinator(undefined, undefined, undefined, undefined, (role, key, hooks, clock) =>
+  new NativeRtc(role, key, hooks, clock, configuration => {
+    if (configuration.iceServers?.length !== 1 || configuration.iceServers[0]?.urls !== DISCOVERY) throw new Error('Discovery policy mismatch');
+    return new RTCPeerConnection({ ...configuration, iceServers: [] });
+  }));
+const pairing = {
+  async create() { await coordinator.initialize();
+    const result = await coordinator.handle('popup', { channelId: ID, messageNo: 1 }, { type: 'pair.create', payload: { consent: true } });
+    if (!('code' in result)) throw new Error('Expected code'); return result.code;
+  },
+  async acceptOffer(code: string) { const result = await coordinator.handle('popup', { channelId: ID, messageNo: 2 }, { type: 'pair.acceptOffer', payload: { consent: true, code } });
+    if (!('code' in result)) throw new Error('Expected code'); return result.code;
+  },
+  async acceptReply(code: string) { await coordinator.handle('popup', { channelId: ID, messageNo: 3 }, { type: 'pair.acceptReply', payload: { code } }); },
+  async wrongReply(code: string) {
+    const decoded = await decodeBundle(code, Date.now());
+    const altered = encodeBundle({ ...decoded.bundle, offerHash: '0'.repeat(64), ownerFingerprint: '0'.repeat(64) });
+    try { await pairing.acceptReply(altered); return 'ACCEPTED'; } catch (error) { return error instanceof DomainError ? error.code : 'UNEXPECTED'; }
+  },
+  async rejected(code: string) { try { await pairing.acceptOffer(code); return 'ACCEPTED'; } catch (error) { return error instanceof DomainError ? error.code : 'UNEXPECTED'; } },
+  state: () => coordinator.state().status.state,
+  blank: () => coordinator.session?.committed.grid.every(value => value === 0) === true,
+  leave: () => coordinator.leave(),
+  async cleared() { const snapshot = await coordinator.database.snapshot(); return snapshot.session === undefined && snapshot.sessionKey === undefined; },
+};
 // This entry is bundled only into .test-build, never the installed extension.
 async function databaseProbe() {
   const faults = new FaultSwitch(), database = new LocalDatabase(indexedDB, faults);
@@ -44,8 +78,34 @@ async function certificateProbe() {
     sameFingerprint: certificateFingerprint(restored.localCertificate) === key.fingerprint,
     replacementPinsStable: pins.every(pin => pin === key.fingerprint), mismatchRejected };
 }
+async function admissionProbe() {
+  const clock = new ManualClock(), database = new LocalDatabase(), admission = new LocalAdmissionStore(database, clock);
+  for (let i = 0; i < 3; i++) await admission.generation();
+  let generationBlocked = false;
+  try { await admission.generation(); } catch { generationBlocked = true; }
+  for (let i = 0; i < 5; i++) { await admission.checkImport(); await admission.invalidImport(); }
+  let importsBlocked = false; try { await admission.checkImport(); } catch { importsBlocked = true; }
+  const restarted = new LocalAdmissionStore(database, clock), initial = await restarted.read();
+  clock.advance(1000); const next = await restarted.read();
+  clock.advance(59_000); const expired = await restarted.read();
+  await restarted.generation(); clock.shiftWall(-1000);
+  const fallback = await restarted.read(); clock.advance(1000); const fallbackNext = await restarted.read();
+  clock.advance(59_000); const fallbackExpired = await restarted.read();
+  await database.close();
+  return { generationBlocked, importsBlocked, restartPreserved: initial.generationWaitMs === 60_000 && initial.invalidImportWaitMs === 60_000,
+    blockedDidNotExtend: next.generationWaitMs === 59_000, expired: expired.generationWaitMs === 0 && expired.invalidImportWaitMs === 0,
+    rollbackBounded: fallback.generationWaitMs === 60_000 && fallbackNext.generationWaitMs === 59_000 && fallbackExpired.generationWaitMs === 0 };
+}
+async function markerProbe() {
+  const database = new LocalDatabase(), markers = new ReplayMarkerStore(database), now = Date.now();
+  await database.atomic(draft => { addReplayMarker(draft, { invitationId: ID, sessionId: ACTOR, createdAt: now, rejectUntil: now + 600_000 }, now); });
+  let rejected = false; try { await markers.check(ID, ACTOR, now); } catch { rejected = true; }
+  await markers.check(ID, ACTOR, now + 600_000);
+  await database.close(); return { rejected, expired: true };
+}
 Object.defineProperty(globalThis, '__fluffyvasTest', {
-  value: Object.freeze({ ready: true, databaseProbe, certificateProbe }), writable: false, configurable: false,
+  value: Object.freeze({ ready: true, databaseProbe, certificateProbe, admissionProbe, markerProbe, pairing }), writable: false, configurable: false,
 });
-declare global { var __fluffyvasTest: { ready: boolean; databaseProbe: typeof databaseProbe; certificateProbe: typeof certificateProbe }; }
+declare global { var __fluffyvasTest: { ready: boolean; databaseProbe: typeof databaseProbe; certificateProbe: typeof certificateProbe;
+  admissionProbe: typeof admissionProbe; markerProbe: typeof markerProbe; pairing: typeof pairing }; }
 export {};

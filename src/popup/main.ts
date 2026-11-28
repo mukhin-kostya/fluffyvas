@@ -1,3 +1,99 @@
 import './styles.css';
-// Pairing controls are added after validation and storage foundations.
-export {};
+import { RuntimeClient } from '../protocol/runtime-client.js';
+import type { CodeResult, RequestType, RuntimeRequests, ViewState } from '../protocol/model.js';
+import { systemClock, StatusDeadline } from '../protocol/clock.js';
+import { LIMITS } from '../protocol/constants.js';
+import { utf8Length } from '../protocol/validation.js';
+import { labels, errors } from './copy.js';
+import { siteStatus } from './site-access.js';
+const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const consent = element<HTMLInputElement>('consent'), incoming = element<HTMLTextAreaElement>('incoming'), outgoing = element<HTMLTextAreaElement>('outgoing');
+const proof = new StatusDeadline();
+let busy = false, polling = false, opened = false, state: ViewState | null = null, codeDeadline = 0, intent = 0;
+const client = new RuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v1' }), message => {
+  if (message.type === 'view.state') apply(message.payload.state);
+}, () => { opened = false; showError('CHANNEL_CLOSED'); });
+function showError(code: keyof typeof errors): void { const box = element('error'); box.textContent = errors[code]; box.hidden = false; }
+function clearCode(): void { outgoing.value = ''; codeDeadline = 0; element('code-section').hidden = true; }
+function controls(): void {
+  const phase = state?.status.state ?? 'not-connected';
+  const generationWait = state?.status.generationWaitMs ?? 0, importWait = state?.status.invalidImportWaitMs ?? 0;
+  element<HTMLButtonElement>('create').disabled = !opened || busy || generationWait > 0 || !consent.checked || !['not-connected', 'error'].includes(phase);
+  element<HTMLButtonElement>('accept').disabled = !opened || busy || importWait > 0 || !consent.checked || !incoming.value || !['not-connected', 'error'].includes(phase);
+  element('import').hidden = phase !== 'waiting-for-reply';
+  element<HTMLButtonElement>('import').disabled = busy || importWait > 0 || !incoming.value;
+  const waits = [generationWait > 0 ? `Create another message in ${Math.ceil(generationWait / 1000)}s.` : '',
+    importWait > 0 ? `Import another message in ${Math.ceil(importWait / 1000)}s.` : ''].filter(Boolean);
+  element('admission').textContent = waits.join(' '); element('admission').hidden = waits.length === 0;
+  element('sharing').hidden = phase === 'connected';
+  element('leave').hidden = phase === 'not-connected'; element('leave-help').hidden = phase === 'not-connected';
+  element('retry').hidden = state?.status.retryMode === 'none' || !state;
+  element<HTMLButtonElement>('copy').disabled = systemClock.now() >= codeDeadline;
+}
+function apply(value: ViewState, issuedAt?: number): void {
+  if (issuedAt !== undefined) proof.acceptCorrelated(issuedAt, value.status.proofExpiresInMs);
+  if (value.status.state !== 'connected' || value.status.proofExpiresInMs === 0) proof.invalidate();
+  state = value; element('status').textContent = value.status.state === 'connected' && !proof.valid() ? 'Checking the connection…' : labels[value.status.state];
+  element('dot').classList.toggle('connected', value.status.state === 'connected' && proof.valid());
+  element('site-status').textContent = siteStatus(value.status.siteAccess);
+  element<HTMLButtonElement>('site').disabled = value.status.siteAccess === 'granted';
+  if (value.status.error) showError(value.status.error);
+  if (['connected', 'error', 'not-connected'].includes(value.status.state)) clearCode(); controls();
+}
+async function action<K extends RequestType>(type: K, payload: RuntimeRequests[K]): Promise<void> {
+  if (!opened || (busy && type !== 'session.leave' && type !== 'pair.cancel')) return;
+  const owner = ++intent; busy = true; element('error').hidden = true; controls();
+  try {
+    const result = await client.request(type, payload);
+    if (owner !== intent) return;
+    if (!result.outcome.ok) { showError(result.outcome.code); return; }
+    if ('code' in result.outcome.result) {
+      const code = result.outcome.result as CodeResult;
+      codeDeadline = result.issuedAt + code.expiresInMs; outgoing.value = code.code;
+      element('code-help').textContent = code.kind.endsWith('offer') ? 'Send this complete offer. Your partner will send a reply to import here.' : 'Send this complete reply back. Your partner must import it before you can draw.';
+      element('code-section').hidden = systemClock.now() >= codeDeadline;
+    }
+    if (['pair.acceptOffer', 'pair.acceptReply'].includes(type)) incoming.value = '';
+    if (type === 'session.leave' || type === 'pair.cancel') clearCode();
+  } catch { if (owner === intent) showError('CHANNEL_CLOSED'); }
+  finally { if (owner === intent) { busy = false; controls(); void refresh(); } }
+}
+async function refresh(): Promise<void> {
+  if (!opened || polling) return; polling = true;
+  try { const response = await client.request('view.read', {});
+    if (response.outcome.ok && 'preferences' in response.outcome.result) apply(response.outcome.result as ViewState, response.issuedAt);
+    else if (!response.outcome.ok) showError(response.outcome.code);
+  } catch { showError('CHANNEL_CLOSED'); } finally { polling = false; }
+}
+function click(id: string, work: () => void): void { element(id).addEventListener('click', event => { if (event.isTrusted) work(); }); }
+click('create', () => { void action('pair.create', { consent: true }); });
+click('accept', () => { void action('pair.acceptOffer', { consent: true, code: incoming.value }); });
+click('import', () => { void action('pair.acceptReply', { code: incoming.value }); });
+click('leave', () => { void action('session.leave', {}); });
+click('retry', () => { void action('session.retry', {}); });
+click('site', () => { void action('site.requestAccess', {}); });
+click('copy', () => {
+  if (!outgoing.value || systemClock.now() >= codeDeadline) { clearCode(); return; }
+  void navigator.clipboard.writeText(outgoing.value).then(() => { element('code-help').textContent = 'Copied. Send the complete message to your partner.'; }, () => {
+    outgoing.focus(); outgoing.select(); element('code-help').textContent = 'Copy is unavailable here. Copy the selected message using your keyboard.';
+  });
+});
+consent.addEventListener('change', controls); incoming.addEventListener('input', () => {
+  try { utf8Length(incoming.value, LIMITS.manualCodeBytes); } catch { incoming.value = ''; void action('pair.rejectOversized', {}); } controls();
+});
+incoming.addEventListener('paste', event => {
+  if (!event.isTrusted) return;
+  try { utf8Length(event.clipboardData?.getData('text') ?? '', LIMITS.manualCodeBytes); }
+  catch { event.preventDefault(); incoming.value = ''; void action('pair.rejectOversized', {}); }
+});
+void client.open({ kind: 'popup' }).then(result => { opened = result.outcome.ok; controls(); if (opened) void refresh(); });
+const timer = setInterval(() => {
+  if (state?.status.state === 'connected' && !proof.valid()) { element('status').textContent = 'Checking the connection…'; element('dot').classList.remove('connected'); }
+  if (codeDeadline) { const remaining = Math.max(0, Math.ceil((codeDeadline - systemClock.now()) / 1000)); element('countdown').textContent = `${remaining}s remaining`; if (!remaining) clearCode(); }
+  void refresh();
+}, 500);
+document.addEventListener('visibilitychange', () => {
+  if (state?.status.state === 'connected' && !proof.valid()) { element('status').textContent = 'Checking the connection…'; element('dot').classList.remove('connected'); }
+  if (!document.hidden) void refresh();
+});
+window.addEventListener('pagehide', () => { clearInterval(timer); incoming.value = ''; clearCode(); client.close(); });

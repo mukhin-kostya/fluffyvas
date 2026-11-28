@@ -84,8 +84,11 @@ export class RuntimeMessageWindow {
     const pending = this.pending.get(requestNo); requireValid(pending);
     requireValid((response.type === 'runtime.result' || response.type === 'coordinator.result') && response.replyTo === requestNo);
     this.pending.delete(requestNo);
-    if (pending.cleared) return validateRuntimeMessage({ ...response,
-      payload: { ...response.payload, outcome: { ok: false, code: 'STALE_ATTEMPT' } } });
+    if (pending.cleared) {
+      const outcome = response.payload.outcome;
+      if (!outcome.ok || (pending.scope === 'code' && !('code' in outcome.result))) return validateRuntimeMessage(response);
+      return validateRuntimeMessage({ ...response, payload: { ...response.payload, outcome: { ok: false, code: 'STALE_ATTEMPT' } } });
+    }
     const checked = validateRuntimeMessage(response), bytes = runtimeObjectSize(checked);
     if (bytes > LIMITS.runtimeResultBytes) return checked;
     while (this.cached.size >= LIMITS.runtimeResults || this.cacheBytes + bytes > LIMITS.runtimeResultBytes) {

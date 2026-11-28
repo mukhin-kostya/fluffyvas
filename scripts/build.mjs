@@ -7,7 +7,7 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const localImportsOnly = { name: 'local-code-only', setup(builder) {
   builder.onResolve({ filter: /^(?:https?:|data:|\/\/)/ }, () => ({ errors: [{ text: 'Remote executable imports are prohibited' }] }));
 } };
-export async function buildExtension(outdir = path.join(root, 'dist/extension')) {
+export async function buildExtension(outdir = path.join(root, 'dist/extension'), testPlugins = []) {
   await rm(outdir, { recursive: true, force: true });
   await mkdir(outdir, { recursive: true });
   await build({
@@ -18,7 +18,7 @@ export async function buildExtension(outdir = path.join(root, 'dist/extension'))
       'overlay/main': 'src/overlay/main.ts',
     },
     outdir, bundle: true, format: 'esm', platform: 'browser', target: 'chrome133',
-    sourcemap: false, legalComments: 'none', logLevel: 'warning', plugins: [localImportsOnly],
+    sourcemap: false, legalComments: 'none', logLevel: 'warning', plugins: [localImportsOnly, ...testPlugins],
   });
   await build({ absWorkingDir: root, entryPoints: ['src/content/main.ts'],
     outfile: path.join(outdir, 'content/main.js'), bundle: true, format: 'iife',
@@ -29,6 +29,7 @@ export async function buildExtension(outdir = path.join(root, 'dist/extension'))
   const manifest = JSON.parse(await readFile(path.join(root, 'extension/manifest.json'), 'utf8'));
   if (manifest.manifest_version !== 3) throw new Error('MV3 manifest required');
   await cp(path.join(root, 'extension/manifest.json'), path.join(outdir, 'manifest.json'));
+  await cp(path.join(root, 'extension/THIRD_PARTY_NOTICES.txt'), path.join(outdir, 'THIRD_PARTY_NOTICES.txt'));
   for (const surface of ['popup', 'overlay', 'offscreen']) {
     const html = await readFile(path.join(outdir, surface, 'index.html'), 'utf8');
     for (const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/g)) {

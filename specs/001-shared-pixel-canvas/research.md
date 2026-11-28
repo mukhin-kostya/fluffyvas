@@ -3,7 +3,7 @@
 **Date**: 2026-11-28
 **Status**: Complete; aligned with constitution v2.0.0 and connected-peer containment.
 **Amendment**: Accepted clarification policies, exact schemas and message numbering are
-incorporated in decisions 9–15; these decisions describe the implementation design.
+incorporated in decisions 9–16; these decisions describe the implementation design.
 
 ## 1. Zero application infrastructure cost
 
@@ -360,3 +360,23 @@ controls that must remain available without a connected peer. No new server is n
 
 **Sources**: [Readiness requirements](spec.md#connection-states-and-recovery),
 [local output contract](contracts/runtime-schemas.md#canvas-and-status-output-schemas).
+
+## 16. Implementation: local replay hashing on ordinary HTTP pages
+
+**Decision**: Bundle the SHA-256 submodule of pinned `@noble/hashes` 2.4.0 for local
+runtime replay comparison when SubtleCrypto is unavailable. Keep browser-native Web
+Crypto for manual/peer digests, and native RTCCertificate/DTLS for transport identity
+and encryption. Ship the dependency's MIT notice in the local extension package.
+
+**Evidence**: Native Chromium tests on a routed public HTTP fixture reported both
+isSecureContext=false and SubtleCrypto absent in the isolated content-script world;
+the same shell worked on trustworthy loopback. The compatibility digest matches native
+SHA-256 across padding/maximum-size boundaries, and ordinary HTTP mounting now passes.
+
+**Alternatives considered**: Restricting the product to HTTPS would remove planned HTTP
+support. Moving hashing through another message bridge complicates the very channel
+whose replay checks must run first. Writing a new hash implementation adds unnecessary
+review risk. Only the packaged SHA-256 submodule is imported, with no remote executable
+dependency or additional network endpoint.
+
+**Source**: [Library implementation and usage](https://github.com/paulmillr/noble-hashes).

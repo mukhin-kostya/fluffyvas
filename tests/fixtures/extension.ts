@@ -12,7 +12,8 @@ export async function launchExtension(testBuild = false): Promise<{
   try {
     context = await chromium.launchPersistentContext(profile, {
       channel: 'chromium', headless: true,
-      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`,
+        ...(testBuild ? ['--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] : [])],
       viewport: { width: 1000, height: 800 },
     });
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');

@@ -2,8 +2,9 @@ import type { NativePort } from '../background/runtime-router.js';
 import { LIMITS } from './constants.js';
 import { systemClock, TokenBucket, type Clock } from './clock.js';
 import { DomainError } from './errors.js';
-import { BoundedSerialQueue, RuntimeMessageWindow, canonicalRuntimeFrame, frameDigest } from './message-window.js';
-import type { ContextKind, Outcome, RequestType, RuntimeMessage, RuntimeOutputs, RuntimeRequests } from './model.js';
+import { BoundedSerialQueue, RuntimeMessageWindow, canonicalRuntimeFrame } from './message-window.js';
+import { runtimeFrameDigest } from './runtime-digest.js';
+import type { Outcome, RequestType, RuntimeMessage, RuntimeOutputs, RuntimeRequests } from './model.js';
 import { runtimeObjectSize, validateRuntimeMessage } from './runtime-validation.js';
 import { id, requireValid } from './validation.js';
 interface Pending { type: RequestType; resolve(value: { outcome: Outcome; issuedAt: number }): void; timer: ReturnType<typeof setTimeout>; issuedAt: number }
@@ -18,7 +19,7 @@ export class RuntimeClient {
     private readonly onClose: () => void, private readonly clock: Clock = systemClock) {
     this.rate = new TokenBucket(500, 1000, clock);
     this.queue = new BoundedSerialQueue(async message => {
-      const hash = await frameDigest(canonicalRuntimeFrame(message));
+      const hash = await runtimeFrameDigest(canonicalRuntimeFrame(message));
       if (this.closed) return;
       if (this.channelId === null) {
         requireValid(message.type === 'runtime.result' && message.payload.requestType === 'runtime.open' && message.replyTo === 1 &&

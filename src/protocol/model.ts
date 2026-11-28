@@ -134,7 +134,7 @@ export interface Session {
   committed: CommittedSnapshot; prepared: PreparedSnapshot | null;
 }
 export interface LocalAdmission {
-  generationStarts: number[]; invalidImports: number[]; lastSeenClock: number;
+  v: 1; generationStarts: number[]; invalidImports: number[]; lastSeenClock: number;
 }
 export interface ReplayMarker { invitationId: Id | null; sessionId: Id | null; createdAt: number; rejectUntil: number }
 export interface Invitation {

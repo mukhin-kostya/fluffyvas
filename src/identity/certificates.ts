@@ -26,7 +26,7 @@ export function validateSessionKey(value: unknown, now: number): SessionKey {
 }
 export class CertificateStore {
   constructor(private readonly database: LocalDatabase) {}
-  async create(sessionId: string, localParticipantId: string, role: Role, now: number): Promise<SessionKey> {
+  async create(sessionId: string, localParticipantId: string, role: Role, now: number, authorized: () => boolean = () => true): Promise<SessionKey> {
     requireValid(id(sessionId) && id(localParticipantId) && positive(now));
     let certificate: RTCCertificate;
     const algorithm: EcKeyGenParams = { name: 'ECDSA', namedCurve: 'P-256' };
@@ -37,6 +37,7 @@ export class CertificateStore {
       retentionDeadline: Math.min(now + LIMITS.invitationMs, certificate.expires), nativeExpiresAt: certificate.expires };
     validateSessionKey(key, now);
     await this.database.atomic(draft => {
+      if (!authorized()) throw new DomainError('STALE_ATTEMPT');
       if (draft.session !== undefined || draft.sessionKey !== undefined) throw new DomainError('ALREADY_PAIRED');
       draft.sessionKey = key;
     });

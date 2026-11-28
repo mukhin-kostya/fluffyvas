@@ -1,7 +1,8 @@
 import { LIMITS } from '../protocol/constants.js';
 import { TokenBucket, systemClock, type Clock } from '../protocol/clock.js';
 import { DomainError, errorCode } from '../protocol/errors.js';
-import { BoundedSerialQueue, RuntimeMessageWindow, canonicalRuntimeFrame, frameDigest } from '../protocol/message-window.js';
+import { BoundedSerialQueue, RuntimeMessageWindow, canonicalRuntimeFrame } from '../protocol/message-window.js';
+import { runtimeFrameDigest } from '../protocol/runtime-digest.js';
 import type { ContextKind, CoordinatorCommand, Outcome, ResultValue, RuntimeMessage, RuntimeOutputs } from '../protocol/model.js';
 import { authorizeRuntimeRequest, runtimeObjectSize, validateRuntimeMessage } from '../protocol/runtime-validation.js';
 import { randomId, requireValid } from '../protocol/validation.js';
@@ -46,7 +47,7 @@ export class RuntimeRouter {
     const sender = port.sender;
     requireValid(port.name === 'fluffyvas-v1' && sender?.id === this.extensionId && !sender.tab?.incognito && sender.documentLifecycle !== 'prerender');
     const origin = `chrome-extension://${this.extensionId}`;
-    if (sender.url === `${origin}/popup/index.html` && sender.tab === undefined) return 'popup';
+    if (sender.url === `${origin}/popup/index.html` && (sender.tab === undefined || sender.frameId === 0)) return 'popup';
     if (sender.url === `${origin}/offscreen/index.html` && sender.tab === undefined) return 'offscreen';
     requireValid(Number.isInteger(sender.tab?.id) && typeof sender.documentId === 'string');
     if (sender.url === `${origin}/overlay/index.html` && (sender.frameId ?? 0) > 0) return 'overlay';
@@ -74,7 +75,7 @@ export class RuntimeRouter {
       try { port.postMessage(checked); } catch { close(); throw new DomainError('CHANNEL_CLOSED'); }
     };
     const queue = new BoundedSerialQueue<RuntimeMessage>(async message => {
-      const hash = await frameDigest(canonicalRuntimeFrame(message));
+      const hash = await runtimeFrameDigest(canonicalRuntimeFrame(message));
       if (closed) return;
       if (message.type === 'runtime.open') {
         authorizeRuntimeRequest(message, kind);

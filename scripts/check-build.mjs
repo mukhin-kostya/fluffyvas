@@ -12,14 +12,17 @@ assert.equal(manifest.background.type, 'module');
 assert.match(manifest.content_security_policy.extension_pages, /connect-src 'none'/);
 assert.match(manifest.content_security_policy.extension_pages, /script-src 'self'/);
 for (const p of ['background/main.js', 'offscreen/index.html', 'offscreen/main.js',
-  'popup/index.html', 'popup/main.js', 'overlay/index.html', 'overlay/main.js', 'content/main.js']) {
+  'popup/index.html', 'popup/main.js', 'overlay/index.html', 'overlay/main.js', 'content/main.js', 'THIRD_PARTY_NOTICES.txt']) {
   await access(path.join(root, p));
 }
 async function inspect(dir) {
   for (const e of await readdir(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) await inspect(p);
-    else assert.ok(!/harness|\.map$|native-harness/.test(p), 'Private test/debug artifact in production');
+    else {
+      assert.ok(!/harness|\.map$|native-harness/.test(p), 'Private test/debug artifact in production');
+      if (p.endsWith('.js')) assert.doesNotMatch(await readFile(p, 'utf8'), /fluffyvas-test-native-state|__fluffyvasTest/);
+    }
   }
 }
 await inspect(root);

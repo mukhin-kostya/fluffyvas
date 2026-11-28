@@ -8,8 +8,15 @@ import { RuntimeClient } from '../../src/protocol/runtime-client.js';
 import { PreferenceStore } from '../../src/background/preferences.js';
 import { TestPort, settle } from '../fixtures/runtime-ports.js';
 import type { Preferences } from '../../src/protocol/model.js';
+import { runtimeFrameDigest } from '../../src/protocol/runtime-digest.js';
 const response = (no: number): RuntimeMessage => ({ v: 1, type: 'runtime.result', channelId: ID, messageNo: no, replyTo: no,
   payload: { requestType: 'session.leave', outcome: { ok: true, result: { accepted: true } } } });
+test('the local HTTP compatibility digest matches native SHA-256 across padding and size boundaries', async () => {
+  for (const length of [0, 1, 55, 56, 63, 64, 65, 1024, 100 * 1024]) {
+    const input = 'a'.repeat(length); assert.equal(await runtimeFrameDigest(input, null), await runtimeFrameDigest(input));
+  }
+  await assert.rejects(runtimeFrameDigest('a'.repeat(100 * 1024 + 1), null));
+});
 test('peer numbers admit once, compare retained digests and discard old history', () => {
   const window = new PeerMessageWindow();
   assert.equal(window.reserve(1, HASH), 'new'); assert.equal(window.reserve(1, HASH), 'duplicate');
@@ -32,7 +39,8 @@ test('Leave has a reserved inflight slot and cleared work cannot recreate a sens
   for (let no = 1; no <= 15; no++) window.admit(no, HASH, 'code');
   assert.throws(() => window.admit(16, HASH, 'code'));
   assert.equal(window.admit(16, HASH, 'session', true), 'new'); window.clearScope('code');
-  const cleared = window.complete(1, response(1)); assert.equal(window.result(1), undefined);
+  const cleared = window.complete(1, { ...response(1), type: 'runtime.result', payload: { requestType: 'pair.create',
+    outcome: { ok: true, result: { kind: 'offer', code: 'FV1:AA', expiresInMs: 1000 } } } }); assert.equal(window.result(1), undefined);
   assert.equal(cleared.type, 'runtime.result');
   if (cleared.type === 'runtime.result') assert.deepEqual(cleared.payload.outcome, { ok: false, code: 'STALE_ATTEMPT' });
 });

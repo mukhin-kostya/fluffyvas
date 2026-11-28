@@ -48,7 +48,10 @@ another manual exchange. This command produces design artifacts, not application
 and test tooling only; the installed application runs entirely in the browser.
 
 **Primary Dependencies**: Native Chrome MV3 APIs, WebRTC, Canvas 2D, IndexedDB and DOM/CSS;
-esbuild and TypeScript for build/type checks; Playwright for browser tests. No React,
+`@noble/hashes` 2.4.0 supplies locally bundled SHA-256 for runtime replay comparison in
+ordinary HTTP isolated worlds where SubtleCrypto is absent. Native Web Crypto remains
+the peer/manual digest path; native WebRTC supplies transport identity and encryption.
+esbuild and TypeScript provide build/type checks; Playwright provides browser tests. No React,
 WebRTC wrapper, runtime server package, `ws`, SQLite or production Node process.
 Pin exact tool patches in the implementation lockfile.
 

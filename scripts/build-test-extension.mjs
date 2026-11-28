@@ -1,10 +1,15 @@
 import { build } from 'esbuild';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildExtension, root } from './build.mjs';
 
 const outdir = path.join(root, '.test-build/extension');
-await buildExtension(outdir);
+await buildExtension(outdir, [{ name: 'private-native-host-fixture', setup(builder) {
+  builder.onLoad({ filter: /\/src\/offscreen\/rtc-factory\.ts$/ }, async () => ({
+    contents: await readFile(path.join(root, 'tests/fixtures/native-rtc-factory.ts'), 'utf8'),
+    loader: 'ts', resolveDir: path.join(root, 'tests/fixtures'),
+  }));
+} }]);
 await mkdir(path.join(outdir, 'harness'), { recursive: true });
 await build({ absWorkingDir: root, entryPoints: ['tests/fixtures/native-harness.ts'],
   outfile: path.join(outdir, 'harness/main.js'), bundle: true, format: 'esm',

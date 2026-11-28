@@ -1,0 +1,25 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ViewLeases } from '../../src/background/view-leases.js';
+import type { LocalContext } from '../../src/background/runtime-router.js';
+import { ManualClock } from '../fixtures/faults.js';
+import { TestPort } from '../fixtures/runtime-ports.js';
+import { ID } from '../fixtures/protocol.js';
+test('a mount binds one actual child to its current shell and cannot renew after expiry or revocation', async () => {
+  Reflect.set(globalThis, 'chrome', { storage: { session: { set: async () => {}, remove: async () => {} } } });
+  const clock = new ManualClock(); let current = true;
+  const closed: LocalContext[] = [], events: string[] = [];
+  const leases = new ViewLeases(c => current && c.active && c.tabId === 1, (_context, _type, payload) => events.push(payload.reason), c => { closed.push(c); }, clock);
+  const shell: LocalContext = { kind: 'shell', channelId: ID, port: new TestPort(), tabId: 1, frameId: 0, documentId: 'parent', active: true };
+  const child: LocalContext = { ...shell, kind: 'overlay', frameId: 1, documentId: 'child' };
+  const registered = leases.register(shell, { x: 1, y: 1 });
+  assert.equal(leases.reserve({ ...child, tabId: 2 }, registered.mountCapability), false);
+  assert.equal(leases.reserve(child, registered.mountCapability), true);
+  assert.equal(leases.reserve({ ...child }, registered.mountCapability), false);
+  const lease = await leases.consume(child, registered.mountCapability); assert.equal(lease.expiresInMs, 5000);
+  await assert.rejects(leases.consume(child, registered.mountCapability));
+  assert.equal(leases.valid(child, lease.leaseId), true); clock.advance(5000); assert.equal(leases.valid(child), false);
+  await assert.rejects(leases.renew(child, lease.leaseId));
+  current = false; leases.revoke('permission-removed'); assert.deepEqual(events, ['permission-removed', 'permission-removed']); assert.equal(closed.length, 2);
+  Reflect.deleteProperty(globalThis, 'chrome');
+});

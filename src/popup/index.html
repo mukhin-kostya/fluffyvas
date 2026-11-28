@@ -1,3 +1,19 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FluffyVas</title><link rel="stylesheet" href="main.css"></head>
-<body><main id="app"><h1>FluffyVas</h1><p role="status">Not connected</p></main><script type="module" src="main.js"></script></body></html>
+<body><main id="app">
+<header><span class="mark" aria-hidden="true">✦</span><div><h1>FluffyVas</h1><p class="subtitle">A little space for two</p></div></header>
+<section class="connection"><span class="dot" id="dot" aria-hidden="true"></span><p role="status" id="status">Not connected</p></section>
+<p id="error" role="alert" hidden></p>
+<p id="admission" class="small" hidden></p>
+<section id="sharing"><h2>Connect with someone</h2><p>Exchange two connection messages using any method you choose. Drawing opens once both of you are connected.</p>
+<details><summary>How sharing works</summary><p>Your partner and Cloudflare STUN can see network address information.</p><p>Canvas data travels directly over encrypted WebRTC. Codes select a connection; they do not verify a person. There are no accounts or relay servers.</p><p>After contact stops, this device keeps the session for at most 10 minutes. Leave clears local session data immediately. Copies in messages or the clipboard remain under your control.</p></details>
+<label class="consent"><input id="consent" type="checkbox"> <span>I understand how sharing works</span></label>
+<button id="create" type="button" disabled>Create offer</button>
+<label for="incoming">Connection message from your partner</label><textarea id="incoming" rows="3" placeholder="Paste the complete FV1: message" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+<div class="actions"><button id="accept" type="button" disabled>Accept offer</button><button id="import" type="button" hidden>Import reply</button></div>
+</section>
+<section id="code-section" hidden><h2>Your connection message</h2><p id="code-help"></p><textarea id="outgoing" aria-label="Your connection message" readonly rows="3" spellcheck="false"></textarea><div class="actions"><button id="copy" type="button">Copy message</button><span id="countdown"></span></div></section>
+<section class="site"><h2>Keep your canvas nearby</h2><p data-testid="site-status" id="site-status">No active page</p><button id="site" type="button">Allow on this site</button><p id="site-help" class="small">Click Allow, then accept Chrome’s site-access request in the address bar. Declining keeps your peer session intact.</p></section>
+<div class="actions"><button id="retry" type="button" hidden>Retry</button><button id="leave" type="button" class="secondary" hidden>Leave session</button></div>
+<p class="small" id="leave-help" hidden>Leaving clears this device now. Your partner is notified when reachable; otherwise their session locks when its proof expires and clears on its own deadline.</p>
+</main><script type="module" src="main.js"></script></body></html>
