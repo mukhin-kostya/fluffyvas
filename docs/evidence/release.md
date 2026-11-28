@@ -39,6 +39,10 @@ independent audit or an assertion that automated tests alone constitute a review
 
 Reviewed scope and evidence:
 
+The later first-import diagnostic correction and affected-path AI review are recorded
+in [pairing-failure.md](pairing-failure.md); the earlier source checkpoint below remains
+the evidence for the unchanged implementation paths.
+
 - Network flow and production permissions/resources: the native RTC adapter and factory,
   bounded send queue and page/site-access boundary; [network.md](network.md), the
   production manifest/policy audits and native configuration contracts.

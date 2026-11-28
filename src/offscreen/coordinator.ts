@@ -10,7 +10,7 @@ import { DomainError, errorCode } from '../protocol/errors.js';
 import { gridToPixels } from '../protocol/grid.js';
 import { decodeBundle, encodeBundle } from '../protocol/manual-codec.js';
 import { BoundedSerialQueue, PeerMessageWindow, frameDigest } from '../protocol/message-window.js';
-import type { AnswerBundle, CodeResult, CoordinatorCommand, CoordinatorState, ManualBundle, PeerPayloads, PeerType, RequestKey, ResultValue, Session, SessionKey } from '../protocol/model.js';
+import type { AnswerBundle, CodeResult, CoordinatorCommand, CoordinatorState, ErrorCode, ManualBundle, PeerPayloads, PeerType, RequestKey, ResultValue, Session, SessionKey } from '../protocol/model.js';
 import { canonicalPeerFrame, decodePeerFrame, validatePeerContext, validatePeerMessage } from '../protocol/peer-validation.js';
 import { randomId, requireValid, utf8Length } from '../protocol/validation.js';
 import { Invitations } from './invitations.js';
@@ -45,6 +45,7 @@ export class Coordinator {
   private numbers = new PeerMessageWindow();
   private inbound: BoundedSerialQueue<string> | null = null;
   private epoch = 0;
+  private failedAttempt: { epoch: number; code: ErrorCode | null } | null = null;
   private work: WorkAttempt | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private disposed = false;
@@ -104,6 +105,10 @@ export class Coordinator {
     }
   }
   private check(epoch: number): void { if (this.disposed || epoch !== this.epoch) throw new DomainError('STALE_ATTEMPT'); this.work?.check(this.work.owner); }
+  private pendingError(epoch: number, error: unknown): ErrorCode {
+    if (this.failedAttempt?.epoch === epoch && this.failedAttempt.code) return this.failedAttempt.code;
+    return epoch === this.epoch && this.connection.error === 'GATHERING_FAILED' ? 'GATHERING_FAILED' : errorCode(error, 'GATHERING_FAILED');
+  }
   private async available(): Promise<void> {
     const saved = await this.database.snapshot();
     if (this.session || this.rtc || this.invitations.current || saved.session !== undefined || saved.sessionKey !== undefined) throw new DomainError('ALREADY_PAIRED');
@@ -124,7 +129,7 @@ export class Coordinator {
       const current = this.invitations.start(offer, decoded.hash, 'owner', localParticipantId, decoded.remainingMs); current.localCode = code;
       this.work = null; this.connection.wait('waiting-for-reply'); this.emit(); return this.codeResult('offer');
     } catch (error) {
-      const code = this.connection.error === 'GATHERING_FAILED' ? 'GATHERING_FAILED' : errorCode(error, 'GATHERING_FAILED');
+      const code = this.pendingError(epoch, error);
       if (epoch === this.epoch) await this.failPending(code); throw new DomainError(code);
     }
   }
@@ -253,7 +258,7 @@ export class Coordinator {
       await this.initializeSession(offer, reply, key, epoch); this.check(epoch);
       this.work = null; this.connection.wait('waiting-for-owner'); this.emit(); return this.codeResult('answer');
     } catch (error) {
-      const code = this.connection.error === 'GATHERING_FAILED' ? 'GATHERING_FAILED' : errorCode(error, 'GATHERING_FAILED');
+      const code = this.pendingError(epoch, error);
       if (epoch === this.epoch) await this.failPending(code); throw new DomainError(code);
     }
   }
@@ -442,7 +447,8 @@ export class Coordinator {
     finally { this.ticking = false; }
   }
   private async failPending(code: Parameters<ConnectionStateMachine['lock']>[0]): Promise<void> {
-    const epoch = this.epoch, current = this.invitations.current;
+    this.failedAttempt = { epoch: this.epoch, code };
+    const epoch = ++this.epoch, current = this.invitations.current;
     const sessionId = this.session?.sessionId ?? this.key?.sessionId ?? current?.offer.sessionId ?? null;
     this.rtc?.close(); this.rtc = null; this.work?.cancel(); this.work = null; this.inbound?.close();
     this.invitations.clear(); this.handshake = null; this.clearCaches('code');

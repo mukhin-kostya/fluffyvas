@@ -36,6 +36,22 @@ const pairing = {
     try { await pairing.acceptReply(altered); return 'ACCEPTED'; } catch (error) { return error instanceof DomainError ? error.code : 'UNEXPECTED'; }
   },
   async rejected(code: string) { try { await pairing.acceptOffer(code); return 'ACCEPTED'; } catch (error) { return error instanceof DomainError ? error.code : 'UNEXPECTED'; } },
+  async failedAcceptOffer(code: string) {
+    await coordinator.dispose();
+    coordinator = new Coordinator(undefined, undefined, undefined, undefined, (role, key, hooks, clock) => {
+      const rtc = controlledRtc(role, key, hooks, clock);
+      rtc.localDescription = async () => {
+        // Inject the adapter's cancellation result after its failure callback. The
+        // actual coordinator has already admitted the offer and applied native SDP.
+        hooks.failed(); await Promise.resolve(); throw new DomainError('STALE_ATTEMPT');
+      };
+      return rtc;
+    });
+    await coordinator.initialize();
+    const result = await pairing.rejected(code);
+    return { result, error: coordinator.state().status.error, state: pairing.state(),
+      cleared: await pairing.cleared(), repeat: await pairing.rejected(code) };
+  },
   sequence: () => ({ busy: (coordinator as unknown as { inbound: { active: boolean } | null }).inbound?.active ?? false }),
   state: () => coordinator.state().status.state,
   blank: () => coordinator.session?.committed.grid.every(value => value === 0) === true,

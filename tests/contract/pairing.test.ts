@@ -1,4 +1,16 @@
 import { test, expect, launchExtension } from '../fixtures/extension.js';
+test('native failure during first offer import retains its cause and only repeats report an ended exchange', async ({ page, extensionId }) => {
+  const other = await launchExtension(true);
+  try {
+    const partner = await other.context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/harness/index.html`);
+    await partner.goto(`chrome-extension://${other.extensionId}/harness/index.html`);
+    const offer = await page.evaluate(() => globalThis.__fluffyvasTest.pairing.create());
+    const result = await partner.evaluate(code => globalThis.__fluffyvasTest.pairing.failedAcceptOffer(code), offer);
+    expect(result).toEqual({ result: 'DIRECT_CONNECTION_FAILED', error: 'DIRECT_CONNECTION_FAILED',
+      state: 'error', cleared: true, repeat: 'STALE_ATTEMPT' });
+  } finally { await other.close(); }
+});
 test('two installations perform both manual handoffs, bind one reply, and establish native ready peers', async ({ page, extensionId }) => {
   test.setTimeout(90_000);
   const other = await launchExtension(true);
