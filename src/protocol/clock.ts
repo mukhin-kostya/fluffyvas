@@ -60,6 +60,7 @@ export class WorkAttempt {
 export class StatusDeadline {
   private deadline = 0;
   private lastIssue = -1;
+  private minimumIssue = -1;
   constructor(private readonly clock: Clock = systemClock) {}
   private now(): number {
     try { return this.clock.now(); } catch (error) { this.invalidate(); throw error; }
@@ -67,12 +68,16 @@ export class StatusDeadline {
   acceptCorrelated(issuedAt: number, remainingMs: number): boolean {
     requireValid(Number.isFinite(issuedAt) && issuedAt >= 0 && issuedAt <= this.now() &&
       Number.isInteger(remainingMs) && remainingMs >= 0 && remainingMs <= LIMITS.proofMs);
-    if (issuedAt < this.lastIssue) return false;
+    if (issuedAt < this.lastIssue || issuedAt <= this.minimumIssue) return false;
     this.lastIssue = issuedAt;
     this.deadline = issuedAt + remainingMs;
     return true;
   }
-  invalidate(): void { this.deadline = 0; }
+  invalidate(): void {
+    this.deadline = 0;
+    try { this.minimumIssue = Math.max(this.minimumIssue, this.clock.now()); }
+    catch { this.minimumIssue = Number.POSITIVE_INFINITY; }
+  }
   valid(): boolean { try { return this.now() < this.deadline; } catch { return false; } }
   remainingMs(): number { try { return Math.max(0, Math.floor(this.deadline - this.now())); } catch { return 0; } }
 }

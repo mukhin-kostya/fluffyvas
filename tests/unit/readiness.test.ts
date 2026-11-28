@@ -36,6 +36,10 @@ test('correlated UI proof uses request issue time; delayed or older replies cann
   assert.equal(deadline.acceptCorrelated(0, 5000), false); assert.equal(deadline.valid(), false);
   // An unsolicited state event has no issue-time correlation and only invalidates.
   deadline.invalidate(); assert.equal(deadline.valid(), false);
+  assert.equal(deadline.acceptCorrelated(5000, 5000), false);
+  clock.advance(1); assert.equal(deadline.acceptCorrelated(6001, 1000), true);
+  clock.advance(100); deadline.invalidate();
+  assert.equal(deadline.acceptCorrelated(6001, 5000), false); assert.equal(deadline.valid(), false);
 });
 test('work attempts and token buckets have exact duration/burst boundaries', () => {
   const clock = new ManualClock(), work = new WorkAttempt('a', clock), bucket = new TokenBucket(500, 1000, clock);

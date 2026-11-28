@@ -1,24 +1,50 @@
 import type { LocalContext } from './runtime-router.js';
-import type { SessionStatus } from '../protocol/model.js';
+import type { RuntimeOutputs } from '../protocol/model.js';
 import { DomainError } from '../protocol/errors.js';
+import { ActiveView, type ActiveDocument } from './active-view.js';
 export class SiteAccess {
-  tabId: number | null = null;
-  windowId: number | null = null;
-  status: SessionStatus['siteAccess'] = 'no-active-page';
-  async refresh(): Promise<void> {
-    const focused = await chrome.windows.getLastFocused();
-    if (!focused.focused || focused.type !== 'normal' || focused.incognito || focused.id === undefined) { this.tabId = null; this.windowId = null; this.status = 'no-active-page'; return; }
-    const tab = (await chrome.tabs.query({ active: true, windowId: focused.id }))[0];
-    this.tabId = tab?.id ?? null; this.windowId = focused.id;
-    if (!tab || tab.id === undefined || tab.incognito) { this.status = 'no-active-page'; return; }
-    if (!tab.url) { this.status = 'not-granted'; return; }
-    try {
-      const url = new URL(tab.url);
-      if (!['http:', 'https:'].includes(url.protocol)) { this.status = 'unsupported'; return; }
-      this.status = await chrome.permissions.contains({ origins: [url.origin + '/*'] }) ? 'granted' : 'not-granted';
-    } catch { this.status = 'unsupported'; }
+  readonly authority: ActiveView;
+  private refreshing: Promise<void> | null = null;
+  private mountedDocument: string | null = null;
+  constructor(retired: (reason: RuntimeOutputs['view.revoke']['reason']) => void = () => {}) {
+    this.authority = new ActiveView(reason => { this.mountedDocument = null; retired(reason); });
   }
-  current(context: LocalContext): boolean { return context.active && context.tabId === this.tabId && this.status === 'granted'; }
+  get tabId() { return this.authority.value.tabId; }
+  get status() { return this.authority.value.status; }
+  invalidate(reason: RuntimeOutputs['view.revoke']['reason']): void { this.authority.invalidate(reason); }
+  retired(): void { this.mountedDocument = null; }
+  refresh(): Promise<void> {
+    if (!this.refreshing) this.refreshing = this.discover().finally(() => { this.refreshing = null; });
+    return this.refreshing;
+  }
+  private async discover(): Promise<void> {
+    const deadline = performance.now() + 2000;
+    do {
+      const epoch = this.authority.epoch;
+      let value: ActiveDocument = { tabId: null, windowId: null, documentId: null, status: 'no-active-page' };
+      try {
+        const focused = await chrome.windows.getLastFocused();
+        if (focused.focused && focused.type === 'normal' && !focused.incognito && focused.id !== undefined) {
+          const tab = (await chrome.tabs.query({ active: true, windowId: focused.id }))[0];
+          if (tab?.id !== undefined && !tab.incognito) {
+            value = { ...value, tabId: tab.id, windowId: focused.id, status: 'not-granted' };
+            if (tab.url) {
+              const url = new URL(tab.url);
+              if (!['http:', 'https:'].includes(url.protocol)) value.status = 'unsupported';
+              else if (await chrome.permissions.contains({ origins: [url.origin + '/*'] })) {
+                // The native result supplies identity. The function reads no page data.
+                const result = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED', func: () => undefined });
+                const documentId = result.find(entry => entry.frameId === 0)?.documentId;
+                if (documentId) { value.documentId = documentId; value.status = 'granted'; }
+              }
+            }
+          }
+        }
+      } catch { /* Navigation/permission races stay denied until a fresh browser event/read. */ }
+      if (this.authority.commit(epoch, value)) return;
+    } while (performance.now() < deadline);
+  }
+  current(context: LocalContext): boolean { return this.authority.current(context); }
   async request(): Promise<{ requested: true }> {
     await this.refresh();
     if (this.tabId === null || this.status === 'unsupported') throw new DomainError('SITE_ACCESS_UNAVAILABLE');
@@ -27,9 +53,11 @@ export class SiteAccess {
     catch { throw new DomainError('SITE_ACCESS_UNAVAILABLE'); }
     return { requested: true };
   }
-  async inject(): Promise<void> {
-    await this.refresh(); if (this.tabId === null || this.status !== 'granted') return;
-    try { await chrome.scripting.executeScript({ target: { tabId: this.tabId, frameIds: [0] }, files: ['content/main.js'], world: 'ISOLATED' }); }
-    catch { this.status = 'not-granted'; }
+  async inject(force = false): Promise<void> {
+    await this.refresh(); const { tabId, documentId, status } = this.authority.value;
+    if (tabId === null || !documentId || status !== 'granted' || !force && this.mountedDocument === documentId) return;
+    this.mountedDocument = documentId;
+    try { await chrome.scripting.executeScript({ target: { tabId, documentIds: [documentId] }, files: ['content/main.js'], world: 'ISOLATED' }); }
+    catch { if (this.mountedDocument === documentId) this.mountedDocument = null; }
   }
 }

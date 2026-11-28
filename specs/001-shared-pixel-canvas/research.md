@@ -406,3 +406,21 @@ The owner imports the resume-answer through existing pair.acceptReply, as contra
 controls without exposing membership records or deliberately offering an unauthorized
 button. This is local output metadata only; the fourteen peer schemas and permissions
 are unchanged. The constitution/specification recovery behavior is preserved.
+
+## 19. Implementation: focused-document identity without browsing permissions
+
+**Decision**: Retire active view authority immediately on native focus/tab/permission
+changes. Discover the currently granted top document using the documentId returned by a
+fixed isolated-world executeScript function that returns undefined and reads no page
+content. Inject the shell into that exact documentId. Fence asynchronous discovery by a
+local epoch; do not retain or forward URLs/titles. Existing optional host grants plus
+scripting suffice. No tabs, activeTab or webNavigation permission is added.
+
+**Rationale**: A tab ID alone survives navigation and cannot authenticate the parent
+document. Native injection results provide the required identity without an extra
+frame-tree permission. The five-second child lease remains independent of peer proof.
+Status deadline invalidation also fences replies issued before an observed lock, so a
+late correlated read cannot restore a retired readiness claim.
+
+**Sources**: [InjectionResult and documentIds](https://developer.chrome.com/docs/extensions/reference/api/scripting),
+[tab events and host-granted tab properties](https://developer.chrome.com/docs/extensions/reference/api/tabs).

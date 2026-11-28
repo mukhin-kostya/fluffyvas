@@ -20,5 +20,5 @@ export class CoordinatorLink {
     if (state.status.state !== 'connected' || state.status.proofExpiresInMs === 0) this.proof.invalidate();
     this.state = state;
   }
-  disconnected(): void { this.proof.invalidate(); }
+  disconnected(): void { this.proof.invalidate(); this.state = null; }
 }

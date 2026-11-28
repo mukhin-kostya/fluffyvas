@@ -220,25 +220,25 @@ hydration/lease/readiness precede input on return.
 
 ### Tests
 
-- [ ] T052 [P] [US3] Define multi-window/tab/navigation/reload continuity checks in `tests/e2e/tab-continuity.spec.ts`, including stale-view denial, returning-state refresh and worker restart while RTC survives.
+- [X] T052 [P] [US3] Define multi-window/tab/navigation/reload continuity checks in `tests/e2e/tab-continuity.spec.ts`, including stale-view denial, returning-state refresh and worker restart while RTC survives.
 
-- [ ] T053 [P] [US3] Define site-denial/revocation/regrant checks in `tests/e2e/site-access.spec.ts`, asserting independent popup site/peer status, no repeated prompt and a fresh authorized view before editing.
+- [X] T053 [P] [US3] Define site-denial/revocation/regrant checks in `tests/e2e/site-access.spec.ts`, asserting independent popup site/peer status, no repeated prompt and a fresh authorized view before editing.
 
-- [ ] T054 [P] [US3] Define sender/capability/channel authority attacks in `tests/integration/runtime-authority.test.ts` and `tests/e2e/hostile-page.spec.ts`, including unbound frame slot exhaustion, forged sender claims, replayed mount/renew results and peer/offscreen preference requests.
+- [X] T054 [P] [US3] Define sender/capability/channel authority attacks in `tests/integration/runtime-authority.test.ts` and `tests/e2e/hostile-page.spec.ts`, including unbound frame slot exhaustion, forged sender claims, replayed mount/renew results and peer/offscreen preference requests.
 
 ### Implementation
 
-- [ ] T055 [US3] Implement focused-normal-window/current-tab/document authority tracking in `src/background/active-view.ts`; retire the previous view on focus/navigation/document changes while keeping the same offscreen session.
+- [X] T055 [US3] Implement focused-normal-window/current-tab/document authority tracking in `src/background/active-view.ts`; retire the previous view on focus/navigation/document changes while keeping the same offscreen session.
 
-- [ ] T056 [P] [US3] Extend T027's existing single lease authority to focused-tab/document renewal, revocation and stale-child denial in `src/background/view-leases.ts`; bound deadlines to issuance and remove only the retained overlay on revocation.
+- [X] T056 [P] [US3] Extend T027's existing single lease authority to focused-tab/document renewal, revocation and stale-child denial in `src/background/view-leases.ts`; bound deadlines to issuance and remove only the retained overlay on revocation.
 
-- [ ] T057 [P] [US3] Extend T027's existing `src/background/site-access.ts` and `src/popup/site-access.ts` for focused-tab/document changes and live revocation/regrant, preserving RTC/confirmed work; reuse the existing native current-site requester rather than introducing the MVP's first permission flow here.
+- [X] T057 [P] [US3] Extend T027's existing `src/background/site-access.ts` and `src/popup/site-access.ts` for focused-tab/document changes and live revocation/regrant, preserving RTC/confirmed work; reuse the existing native current-site requester rather than introducing the MVP's first permission flow here.
 
-- [ ] T058 [P] [US3] Implement worker/coordinator Port rebinding and unknown-outcome reconciliation in `src/background/coordinator-link.ts`; invalidate old channel IDs/leases and never create another participant or silently repeat an uncertain intent.
+- [X] T058 [P] [US3] Implement worker/coordinator Port rebinding and unknown-outcome reconciliation in `src/background/coordinator-link.ts`; invalidate old channel IDs/leases and never create another participant or silently repeat an uncertain intent.
 
-- [ ] T059 [US3] Implement destination-specific state hydration in `src/background/view-state.ts` and refresh handling in `src/overlay/bootstrap.ts`; worker-owned preferences/permission/lease authority cannot be replaced by coordinator output, popup gets no pixels and shell gets only allowed placement/revocation events.
+- [X] T059 [US3] Implement destination-specific state hydration in `src/background/view-state.ts` and refresh handling in `src/overlay/bootstrap.ts`; worker-owned preferences/permission/lease authority cannot be replaced by coordinator output, popup gets no pixels and shell gets only allowed placement/revocation events.
 
-- [ ] T060 [US3] Wire tab-following injection/removal into `src/background/main.ts`, replace the earlier current-page-only mount routing, run T052–T054, and record tab-return timing and permission/authority observations in `docs/evidence/us3.md` against SC-005.
+- [X] T060 [US3] Wire tab-following injection/removal into `src/background/main.ts`, replace the earlier current-page-only mount routing, run T052–T054, and record tab-return timing and permission/authority observations in `docs/evidence/us3.md` against SC-005.
 
 **Checkpoint**: SC-005 passes and the accepted denied/revoked-permission flow preserves
 the session. No browsing metadata, codes or canvas buffers are exposed to the shell/page.

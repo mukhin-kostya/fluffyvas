@@ -8,7 +8,7 @@ endpoint = new RuntimeEndpoint({
   disconnected() { if (!retry) retry = setTimeout(() => { retry = null; void connect(); }, 500); },
 });
 async function connect(): Promise<void> {
-  try { await coordinator.initialize(); await endpoint.connect(chrome.runtime.connect({ name: 'fluffyvas-v1' })); }
+  try { await coordinator.initialize(); await endpoint.connect(chrome.runtime.connect({ name: 'fluffyvas-v1' })); endpoint.publish(coordinator.state()); }
   catch { if (!retry) retry = setTimeout(() => { retry = null; void connect(); }, 1000); }
 }
 void connect();

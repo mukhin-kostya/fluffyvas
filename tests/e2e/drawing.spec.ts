@@ -40,8 +40,7 @@ test('real local palette writes and continuous strokes converge on both native c
     await pair.ownerHost.mouse.move(box.x + 2, box.y + 50); await pair.ownerHost.mouse.up();
     await expect.poll(() => remote.evaluate(canvas => Array.from((canvas as HTMLCanvasElement).getContext('2d')!.getImageData(0, 12, 1, 1).data))).toEqual([255, 255, 255, 255]);
     await pair.owner.evaluate(() => { setTimeout(() => location.reload(), 0); });
-    await expect.poll(() => pair.ownerHost.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(0);
-    await pair.ownerPopup.getByRole('button', { name: 'Show canvas', exact: true }).click();
+    await expect.poll(() => pair.owner.isDetached()).toBe(true);
     await expect.poll(() => pair.ownerHost.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(1);
     const restored = pair.ownerHost.frames().find(frame => frame.url().endsWith('/overlay/index.html'))!;
     await expect(restored.getByRole('button', { name: 'Purple', exact: true })).toHaveAttribute('aria-pressed', 'true');

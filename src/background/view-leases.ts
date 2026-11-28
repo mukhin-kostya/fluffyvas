@@ -30,7 +30,7 @@ export class ViewLeases {
   }
   async renew(child: LocalContext, leaseId: string): Promise<Lease> {
     const mount = this.mount;
-    requireValid(mount && mount.child === child && mount.consumed && leaseId === mount.leaseId && this.current(child) &&
+    requireValid(mount && mount.child === child && mount.consumed && leaseId === mount.leaseId && this.current(child) && this.current(mount.shell) &&
       (mount.leaseDeadline === 0 || this.clock.now() < mount.leaseDeadline));
     const issuedAt = this.clock.now(); mount.leaseDeadline = issuedAt + 5000;
     await chrome.storage.session.set({ viewLease: { tabId: child.tabId, frameId: child.frameId, documentId: child.documentId,
@@ -41,7 +41,7 @@ export class ViewLeases {
   valid(context: LocalContext, leaseId?: string): boolean {
     const mount = this.mount;
     return !!mount && context === mount.child && mount.consumed && (leaseId === undefined || mount.leaseId === leaseId) &&
-      this.current(context) && this.clock.now() < mount.leaseDeadline;
+      this.current(context) && this.current(mount.shell) && this.clock.now() < mount.leaseDeadline;
   }
   bound(context: LocalContext): boolean {
     return this.mount?.child === context && this.current(context) &&

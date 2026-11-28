@@ -6,8 +6,9 @@ import { CoordinatorLink } from './coordinator-link.js';
 import { DomainError } from '../protocol/errors.js';
 import type { CoordinatorCommand, ResultValue, RuntimeMessage, ViewState } from '../protocol/model.js';
 import { requireValid } from '../protocol/validation.js';
+import { viewState } from './view-state.js';
 import { commitPreferences } from './preference-commands.js';
-const preferences = new PreferenceStore(), site = new SiteAccess();
+const preferences = new PreferenceStore(), site = new SiteAccess(reason => leases?.revoke(reason));
 let link: CoordinatorLink;
 let leases: ViewLeases;
 let pendingCode = false;
@@ -23,13 +24,17 @@ const router = new RuntimeRouter(chrome.runtime.id, {
     const status = payload.state.status;
     if (pendingCode && status.codeRemainingMs === 0) { router.clear('code'); pendingCode = false; }
     if (status.codeRemainingMs > 0) pendingCode = true;
-    link.event(payload.state); scheduleBroadcast();
+    link.event(payload.state); scheduleBroadcast(); scheduleActive();
   },
-  closed(context) { leases?.disconnected(context); if (context.kind === 'offscreen') link.disconnected(); },
+  closed(context) {
+    leases?.disconnected(context);
+    if (context.kind === 'offscreen') { link.disconnected(); leases?.revoke('channel-closed'); }
+    if (context.kind === 'shell' || context.kind === 'overlay' || context.kind === 'offscreen') { site.retired(); scheduleActive(); }
+  },
 });
 link = new CoordinatorLink(router);
 leases = new ViewLeases(context => site.current(context), (context, type, payload) => router.event(context, type, payload), context => router.close(context));
-const initialized = leases.initialize().then(() => site.refresh());
+const initialized = leases.initialize().then(() => site.inject());
 chrome.runtime.onConnect.addListener(port => router.attach(port));
 
 async function view(context: LocalContext): Promise<ViewState> {
@@ -38,9 +43,7 @@ async function view(context: LocalContext): Promise<ViewState> {
   requireValid('color' in prefs);
   const lease = context.kind === 'overlay' ? leases.lease(context) : null;
   const proofExpiresInMs = link.proof.remainingMs();
-  const enabled = !!lease && state.status.state === 'connected' && proofExpiresInMs > 0 && site.status === 'granted';
-  return { canvas: context.kind === 'overlay' ? state.canvas : null,
-    status: { ...state.status, siteAccess: site.status, proofExpiresInMs, drawingEnabled: enabled, paletteEnabled: enabled }, preferences: prefs, lease };
+  return viewState(context, state, prefs, lease, site.status, proofExpiresInMs);
 }
 async function handle(context: LocalContext, message: RuntimeMessage): Promise<ResultValue> {
   await initialized;
@@ -61,7 +64,7 @@ async function handle(context: LocalContext, message: RuntimeMessage): Promise<R
         () => link.proof.valid() && link.state?.status.state === 'connected',
         position => { for (const target of router.contexts) if (leases.shell(target)) router.event(target, 'view.place', { position }); });
     }
-    case 'site.requestAccess': { const result = await site.request(); await site.inject(); return result; }
+    case 'site.requestAccess': { const result = await site.request(); await site.inject(true); return result; }
     case 'view.read': {
       await site.refresh(); if (context.kind === 'overlay') requireValid(leases.valid(context));
       const outcome = await link.command(context, message, { type: 'view.read', payload: {} });
@@ -93,6 +96,23 @@ async function broadcast(): Promise<void> {
   } catch { /* Current views fail closed on their own lease and proof deadlines. */ }
   finally { broadcasting = false; if (dirty) scheduleBroadcast(); }
 }
-chrome.permissions.onAdded.addListener(() => { void site.inject().then(scheduleBroadcast); });
-chrome.permissions.onRemoved.addListener(() => { leases.revoke('permission-removed'); void site.refresh().then(scheduleBroadcast); });
+let activeScheduled = false;
+function scheduleActive(): void {
+  if (activeScheduled) return; activeScheduled = true;
+  setTimeout(() => { activeScheduled = false; void initialized.then(() => site.inject()).then(scheduleBroadcast).catch(() => {}); }, 0);
+}
+function retire(reason: 'inactive-view' | 'document-changed' | 'permission-removed'): void {
+  site.invalidate(reason); scheduleActive();
+}
+chrome.tabs.onActivated.addListener(() => retire('inactive-view'));
+chrome.windows.onFocusChanged.addListener(() => retire('inactive-view'));
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (tabId === site.tabId && (change.status === 'loading' || change.url !== undefined)) retire('document-changed');
+  else if (change.status === 'complete') scheduleActive();
+});
+chrome.tabs.onRemoved.addListener(tabId => { if (tabId === site.tabId) retire('inactive-view'); });
+chrome.tabs.onAttached.addListener(() => retire('inactive-view'));
+chrome.tabs.onDetached.addListener(() => retire('inactive-view'));
+chrome.permissions.onAdded.addListener(() => { retire('inactive-view'); });
+chrome.permissions.onRemoved.addListener(() => { retire('permission-removed'); });
 chrome.runtime.onInstalled.addListener(() => { void initialized; });

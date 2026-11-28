@@ -9,15 +9,17 @@ export interface CoordinatorHandler {
 }
 export class RuntimeEndpoint {
   private client: RuntimeClient | null = null;
+  private ready = false;
   constructor(private readonly coordinator: CoordinatorHandler) {}
   async connect(port: NativePort): Promise<void> {
     requireValid(!this.client);
     const client = new RuntimeClient(port, message => this.receive(message), () => {
-      if (this.client === client) { this.client = null; this.coordinator.disconnected(); }
+      if (this.client === client) { this.client = null; this.ready = false; this.coordinator.disconnected(); }
     });
     this.client = client;
     const result = await client.open({ kind: 'offscreen' });
     if (!result.outcome.ok) client.close();
+    else if (this.client === client) this.ready = true;
   }
   private async receive(message: RuntimeMessage): Promise<void> {
     requireValid(message.type === 'coordinator.command');
@@ -29,7 +31,10 @@ export class RuntimeEndpoint {
       if (this.client === client) client.coordinatorResult(message, { ok: false, code: errorCode(error, 'INVALID_MESSAGE') });
     }
   }
-  publish(state: CoordinatorState): void { this.client?.state({ state }); }
+  publish(state: CoordinatorState): void {
+    if (!this.ready || !this.client) return;
+    try { this.client.state({ state }); } catch { this.client.close(); }
+  }
   clear(scope: 'code' | 'session'): void { this.client?.clear(scope); }
-  close(): void { this.client?.close(); }
+  close(): void { this.ready = false; this.client?.close(); }
 }

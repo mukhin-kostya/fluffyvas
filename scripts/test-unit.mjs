@@ -3,7 +3,7 @@ import { readdir, mkdir, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 
-const testRoot = path.resolve('tests/unit');
+const testRoot = path.resolve('tests');
 async function collect(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
   const lists = await Promise.all(entries.map(e => e.isDirectory() ? collect(path.join(dir, e.name))
@@ -11,7 +11,7 @@ async function collect(dir) {
   return lists.flat();
 }
 let entries;
-try { entries = await collect(testRoot); } catch (error) {
+try { entries = (await Promise.all(['unit', 'integration'].map(name => collect(path.join(testRoot, name))))).flat(); } catch (error) {
   if (error.code !== 'ENOENT') throw error;
   entries = [];
 }
