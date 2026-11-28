@@ -507,3 +507,46 @@ All 74 tasks use a checkbox, sequential ID, applicable story label and explicit
 repository file paths. All 124 indexed constrained field addresses have resolving citations
 in implementing tasks. No application test or implementation task has been run by this
 generation command.
+
+
+## Phase 9: Convergence
+
+**Assessed**: 2026-11-29. Outcome: `tasks_appended`. Intent sources are spec.md,
+plan.md and every existing task, governed by constitution v2.0.0. Existing task text,
+order, IDs and checkbox claims above are preserved; a checked predecessor does not
+close a corrective task below. No application code was changed by this assessment.
+
+**Inventory**: 31 functional requirements; 10 success criteria with buildable obligations
+(SC-002–SC-010 and SC-012); 32 user-story acceptance scenarios; 10 edge-case groups;
+18 grouped technical decisions; 5 constitutional principles; all 74 existing tasks.
+All 103 explicitly referenced implementation/test/tooling paths exist. SC-001/SC-011
+human observations and the physical-network/human-review gates remain pending under
+T070/T074; they are not duplicated as new product implementation work here.
+
+**Findings**: 7 actionable gaps: 4 partial, 3 contradicts; 4 CRITICAL, 3 HIGH;
+0 missing, 0 unrequested. CRITICAL denotes a violated constitutional MUST under the
+convergence severity rule. Evidence below combines current-source inspection with
+synthetic in-memory probes of the actual modules; these are not physical-network or
+native-pointer acceptance observations. No codes, addresses or real drawings were used.
+
+- [ ] T075 CRITICAL [F1] Clear extension-managed incoming and outgoing connection material in `src/popup/main.ts` on actual local/peer Leave, exchange cancellation and associated expiry transitions, per FR-028, US1/AC6, plan: Storage and Leaving, Constitution IV and T026/T028/T071 (contradicts). Evidence: `clearCode()` clears only `outgoing`; Leave/Cancel call it without clearing `incoming`, and a terminal Not connected state retains pasted input. Add regression coverage in `tests/e2e/pairing.spec.ts` and `tests/e2e/recovery.spec.ts` for unsent pasted material, local and notified Leave, cancellation, expiry and late results. Preserve new input during ordinary idle polling and keep external clipboard/chat copies outside deletion claims.
+
+- [ ] T076 CRITICAL [F2] Complete the pre-pairing disclosure in `src/popup/index.html` per FR-026, plan: Storage and Leaving, Constitution IV and T028 (partial). Evidence: How sharing works describes peer/STUN address visibility and unverified identity, but does not explain that copied connection messages can contain addresses and temporary ICE credentials or that substituted messages can select a different peer. Add explicit English copy available before consent and assert it in `tests/e2e/pairing.spec.ts`; retain user-chosen exchange without adding accounts, private-channel enforcement or human-identity verification.
+
+- [ ] T077 CRITICAL [F3] Reconcile canceled unsent preview cells separately from admitted/in-flight drawing in `src/overlay/input.ts` and `src/overlay/pending.ts` per FR-009/FR-017, US2/AC5, US5/AC4, Constitution II and T033/T038/T039 (contradicts). Evidence: `end(true)` clears queued cells but leaves their preview; `observe()` can then label that preview All changes confirmed after an unrelated revision. A source-module probe canceled one cell before the flush: zero sends, one retained preview, then false confirmation on a peer-only revision. Add deterministic coverage and native browser cases in `tests/e2e/drawing.spec.ts` for blur/pointer cancellation before the first flush, cancellation with sent work, later peer edits and the next gesture. Clear/disclose discarded input without reporting its delivery or losing the accurate status of admitted work.
+
+- [ ] T078 CRITICAL [F4] Give connection-state alerts and local action errors explicit separate lifetimes in `src/popup/main.ts` per FR-018/FR-023, US5/AC3, Constitution II and T028/T049 (contradicts). Evidence: `apply()` shows a non-null `status.error` but never retires that state-derived alert when newer authoritative state clears it; an actual-module probe displayed Connected with the obsolete protocol-error text Drawing is locked. Add regression coverage in `tests/e2e/recovery.spec.ts` for updates initiated from another local control/view and successful recovery/Leave. Clear obsolete connection errors while keeping a newly rejected local input's actionable error readable across ordinary refreshes.
+
+- [ ] T079 HIGH [F5] Reserve Leave capacity throughout `src/background/runtime-router.ts`, `src/offscreen/runtime-endpoint.ts` and `src/protocol/runtime-client.ts`, per FR-005/FR-020, US1/AC6 and T011/T015/T026 (partial). Evidence: per-client windows reserve a Leave slot, but the worker's shared coordinator command map admits 16 ordinary requests and returns BUSY for Leave at capacity. A two-popup source-module probe filled all 16 slots and Leave was not forwarded. Add multi-channel saturation coverage in `tests/integration/runtime-authority.test.ts`, including the coordinator's receive window, so ordinary work cannot exhaust the control slot or close the bridge ahead of Leave. Verify prompt cancellation/cleanup, bounded queues and unchanged unrelated state.
+
+- [ ] T080 HIGH [F6] Interpolate the final in-bounds part of a stroke before ending capture when its next sample lies outside the canvas, in `src/overlay/input.ts`, per FR-007/FR-010, US2/AC2 and T033/T038 (partial). Evidence: the pointermove handler returns on `point() === null` before interpolating; a synthetic actual-handler probe from cell x=32 to beyond the right edge submitted only the initial cell instead of all 32 crossed in-bounds cells. Add fast exits through all edges and diagonal exits to `tests/e2e/drawing.spec.ts`; clip to valid cells, never paint outside, and preserve the rule that re-entry while held does not restart the ended gesture.
+
+- [ ] T081 HIGH [F7] Preflight escaped manual-code envelope size in `src/popup/main.ts` and validate local request admission before consuming its wire number in `src/protocol/runtime-client.ts`, per FR-021/FR-027/FR-031, plan: Exact Schemas and Repeat Handling and T009/T011/T028 (partial). Evidence: popup paste/input handlers check raw UTF-8 only; 60 KiB of quote characters fit the 96 KiB raw cap but exceed the 100 KiB escaped runtime cap. `request()` consumes the next number before validation fails; an actual-client probe transmitted numbers 1 and 3. Route oversized escaped input through the existing count-only rejection command, keep invalid-import accounting/cooldowns accurate, and add regression coverage in `tests/unit/message-window.test.ts` and `tests/e2e/pairing.spec.ts` for quotes, backslashes/control characters and a subsequent valid request without reopening the popup or disconnecting the peer.
+
+**Execution**: Complete constitutional corrections first. T075/T076/T078/T081 share
+popup files and must be implemented serially; T077/T080 share input/gesture handling
+and must also be serialized. T079 changes the runtime capacity boundary and requires
+its multi-channel checks before integrated validation. Re-run the affected suites,
+production audits and the functional pipeline, then run controlled measurements alone
+if runtime/input behavior changes. Keep T070/T074 pending until their actual observations
+exist; correcting these buildable gaps does not supply those observations.
