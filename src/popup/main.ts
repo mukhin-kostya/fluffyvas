@@ -13,9 +13,20 @@ const proof = new StatusDeadline();
 let busy = false, polling = false, opened = false, state: ViewState | null = null, codeDeadline = 0, intent = 0;
 const client = new RuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v1' }), message => {
   if (message.type === 'view.state') apply(message.payload.state);
-}, () => { opened = false; showError('CHANNEL_CLOSED'); });
+}, () => { opened = false; invalidateExchange(); showError('CHANNEL_CLOSED'); });
 function showError(code: keyof typeof errors): void { const box = element('error'); box.textContent = errors[code]; box.hidden = false; }
 function clearCode(): void { outgoing.value = ''; codeDeadline = 0; element('code-section').hidden = true; }
+function clearMaterial(): void { incoming.value = ''; clearCode(); }
+function invalidateExchange(): void { ++intent; busy = false; clearMaterial(); }
+function exchangeEnded(next: ViewState): boolean {
+  if (!state) return false;
+  const old = state.status, value = next.status;
+  const negotiating = ['gathering-offer', 'gathering-reply', 'waiting-for-reply', 'waiting-for-owner', 'connecting', 'synchronizing'].includes(old.state);
+  return old.codeRemainingMs > 0 && value.codeRemainingMs === 0 ||
+    old.recoveryRole !== null && value.recoveryRole === null ||
+    old.state !== 'not-connected' && value.state === 'not-connected' ||
+    negotiating && (value.state === 'error' || value.state === 'reconnecting');
+}
 function controls(): void {
   const phase = state?.status.state ?? 'not-connected';
   const retained = !!state?.status.recoveryRole, storageProblem = state?.status.error === 'STORAGE_FAILED';
@@ -41,6 +52,7 @@ function controls(): void {
   element<HTMLButtonElement>('copy').disabled = systemClock.now() >= codeDeadline;
 }
 function apply(value: ViewState, issuedAt?: number): void {
+  if (exchangeEnded(value)) invalidateExchange();
   if (issuedAt !== undefined) proof.acceptCorrelated(issuedAt, value.status.proofExpiresInMs);
   if (value.status.state !== 'connected' || value.status.proofExpiresInMs === 0) proof.invalidate();
   state = value; element('status').textContent = value.status.state === 'connected' && !proof.valid() ? 'Checking the connection…' : labels[value.status.state];
@@ -55,6 +67,7 @@ function apply(value: ViewState, issuedAt?: number): void {
 async function action<K extends RequestType>(type: K, payload: RuntimeRequests[K]): Promise<void> {
   if (!opened || (busy && type !== 'session.leave' && type !== 'pair.cancel')) return;
   const owner = ++intent; busy = true; element('error').hidden = true; controls();
+  if (type === 'session.leave' || type === 'pair.cancel') clearMaterial();
   try {
     const result = await client.request(type, payload);
     if (owner !== intent) return;
@@ -66,7 +79,7 @@ async function action<K extends RequestType>(type: K, payload: RuntimeRequests[K
       element('code-section').hidden = systemClock.now() >= codeDeadline;
     }
     if (['pair.acceptOffer', 'pair.acceptReply', 'pair.resumeReply'].includes(type)) incoming.value = '';
-    if (type === 'session.leave' || type === 'pair.cancel') clearCode();
+    if (type === 'session.leave' || type === 'pair.cancel') clearMaterial();
   } catch { if (owner === intent) showError('CHANNEL_CLOSED'); }
   finally { if (owner === intent) { busy = false; controls(); void refresh(); } }
 }
@@ -88,7 +101,7 @@ click('leave', () => { void action('session.leave', {}); });
 click('retry', () => { void action('session.retry', {}); });
 click('site', () => { void action('site.requestAccess', {}); });
 click('copy', () => {
-  if (!outgoing.value || systemClock.now() >= codeDeadline) { clearCode(); return; }
+  if (!outgoing.value || systemClock.now() >= codeDeadline) { invalidateExchange(); return; }
   void navigator.clipboard.writeText(outgoing.value).then(() => { element('code-help').textContent = 'Copied. Send the complete message to your partner.'; }, () => {
     outgoing.focus(); outgoing.select(); element('code-help').textContent = 'Copy is unavailable here. Copy the selected message using your keyboard.';
   });
@@ -104,11 +117,11 @@ incoming.addEventListener('paste', event => {
 void client.open({ kind: 'popup' }).then(result => { opened = result.outcome.ok; controls(); if (opened) void refresh(); });
 const timer = setInterval(() => {
   if (state?.status.state === 'connected' && !proof.valid()) { element('status').textContent = 'Checking the connection…'; element('dot').classList.remove('connected'); }
-  if (codeDeadline) { const remaining = Math.max(0, Math.ceil((codeDeadline - systemClock.now()) / 1000)); element('countdown').textContent = `${remaining}s remaining`; if (!remaining) clearCode(); }
+  if (codeDeadline) { const remaining = Math.max(0, Math.ceil((codeDeadline - systemClock.now()) / 1000)); element('countdown').textContent = `${remaining}s remaining`; if (!remaining) invalidateExchange(); }
   void refresh();
 }, 500);
 document.addEventListener('visibilitychange', () => {
   if (state?.status.state === 'connected' && !proof.valid()) { element('status').textContent = 'Checking the connection…'; element('dot').classList.remove('connected'); }
   if (!document.hidden) void refresh();
 });
-window.addEventListener('pagehide', () => { clearInterval(timer); incoming.value = ''; clearCode(); client.close(); });
+window.addEventListener('pagehide', () => { clearInterval(timer); invalidateExchange(); client.close(); });

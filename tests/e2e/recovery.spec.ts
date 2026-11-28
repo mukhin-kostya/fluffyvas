@@ -1,5 +1,15 @@
 import { test, expect } from '../fixtures/extension.js';
 import { pairedUi, clickOverlay } from '../fixtures/paired-ui.js';
+test('native peer Leave clears all managed popup material through the state notification', async () => {
+  const pair = await pairedUi();
+  try {
+    // Seed an unsubmitted field in a retained trusted view; no code or clipboard is exported.
+    await pair.ownerPopup.evaluate(() => { (document.getElementById('incoming') as HTMLTextAreaElement).value = 'Synthetic retained input'; });
+    await pair.guestPopup.getByRole('button', { name: 'Leave session', exact: true }).click();
+    await expect(pair.ownerPopup.getByRole('status')).toHaveText('Not connected');
+    for (const id of ['incoming', 'outgoing']) await expect.poll(() => pair.ownerPopup.locator('#' + id).inputValue().then(value => value.length === 0)).toBe(true);
+  } finally { await pair.close(); }
+});
 test('idle surviving native channel restores proof without another handshake or generation', async () => {
   test.setTimeout(45_000); const pair = await pairedUi();
   try {
