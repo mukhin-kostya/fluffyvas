@@ -21,3 +21,9 @@ await build({ absWorkingDir: root, entryPoints: ['tests/fixtures/native-harness.
 await writeFile(path.join(outdir, 'harness/index.html'),
   '<!doctype html><meta charset="utf-8"><title>Native API test harness</title><script type="module" src="main.js"></script>');
 process.stdout.write('Built private test extension; production excludes the harness\n');
+
+await build({ absWorkingDir: root, entryPoints: ['tests/fixtures/room-harness.ts'],
+  outfile: path.join(outdir, 'harness/room.js'), bundle: true, format: 'esm',
+  platform: 'browser', target: 'chrome133', logLevel: 'warning' });
+await writeFile(path.join(outdir, 'harness/room.html'),
+  '<!doctype html><meta charset="utf-8"><title>Room migration fixture</title><script type="module" src="room.js"></script>');

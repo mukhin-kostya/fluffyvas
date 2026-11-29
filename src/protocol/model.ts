@@ -149,3 +149,5 @@ export interface OverlayView {
   mountCapability: string; mountDeadline: number; parentDocumentId: string; tabId: number; frameId: number;
   documentId: string | null; leaseId: string | null; leaseDeadline: number; active: boolean;
 }
+
+export type { RoomMessage, RoomRequest, RoomOutput, RoomViewState, RoomStatus, RoomOutcome } from '../../shared/runtime-schemas.js';

@@ -6,6 +6,7 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   outputDir: 'test-results',
+  preserveOutput: 'never',
   reporter: [['list']],
   use: { trace: 'off', screenshot: 'off', video: 'off' },
   projects: [

@@ -155,3 +155,5 @@ export class BoundedSerialQueue<T> {
     this.queue.length = 0;
   }
 }
+
+export { MessageWindow as RoomMessageWindow } from '../../shared/window.js';

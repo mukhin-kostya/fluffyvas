@@ -261,3 +261,5 @@ export function validateBootstrap(value: unknown): string {
   requireValid(value.v === 1 && value.type === 'view.bootstrap' && value.messageNo === 1 && capability(value.mountCapability));
   return value.mountCapability;
 }
+
+export { validateRoomRuntimeMessage, authorizeRoomRequest } from '../../shared/runtime-schemas.js';

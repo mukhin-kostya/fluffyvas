@@ -51,6 +51,7 @@ credentials. Certificate-expiry failure never falls back to WS or disables verif
 | Data/preparation sockets |32 total; at most16 unauthenticated, max2 data sockets/room |
 | Reserved control sockets |8 total, separate fixed control subprotocol; no data/read/presence authority |
 | First-frame authentication |5s; close on missing/invalid opening |
+| Accepted TCP connections, including incomplete TLS/HTTP upgrades |64; close idle pre-admission connections after5s; this includes the40 WSS slots and bounds work before subprotocol classification |
 | TLS/HTTP headers |8192 bytes,32 headers,5s header deadline; no request-body API |
 | Ordinary connection opening | Per source2/s burst8; global16/s burst32; transient source buckets max256, idle expiry60s |
 | Control opening / dispatch | Independent per-source2/s burst4 and global8/s burst16 buckets;8 reserved accepted control slots and priority reducer queue, never charged to ordinary opening tokens |
