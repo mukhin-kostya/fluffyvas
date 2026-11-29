@@ -6,7 +6,7 @@ import { memberRecord } from '../../src/identity/room-record.js';
 import type { MemberRecord } from '../../src/identity/room-record.js';
 import type { RoomView } from '../../shared/service-schemas.js';
 const id='A'.repeat(22),other='B'.repeat(21)+'A',grid=blankGrid(id);
-function member():MemberRecord{return {v:2,roomId:id,memberId:id,installationId:id,role:'creator',memberToken:'A'.repeat(43),lastAttempt:1,lastCounter:0,lastReceipt:null,outstanding:null,safeExpiryWall:1000000,lastSeenWall:1,retryRequired:false,invitationSecret:null,invitationExpiresAt:null,head:grid,confirmed:grid};}
+function member():MemberRecord{return {v:2,roomId:id,memberId:id,installationId:id,role:'creator',memberToken:'A'.repeat(43),lastAttempt:1,lastCounter:0,lastReceipt:null,outstanding:null,safeExpiryWall:1600000,lastSeenWall:1000000,retryRequired:false,invitationSecret:null,invitationExpiresAt:null,head:grid,confirmed:grid};}
 function view(m:MemberRecord):RoomView{return {phase:'synchronizing',creatorId:id,partnerId:other,head:m.head,confirmed:m.confirmed,creatorReceipt:m.lastReceipt,partnerReceipt:null,invitationRemainingMs:0,pairingRemainingMs:0,recoveryRemainingMs:600000,retryRequired:false};}
 test('durable operation reservation is fenced and cannot allocate a new counter while outcome is uncertain',()=>{
  const m=member();assert.throws(()=>reserveOperation(m,[[0,1]],()=>false));assert.equal(m.outstanding,null);

@@ -115,7 +115,7 @@ async function refresh() {
             return;
         if (r.outcome.ok) {
             apply(r.outcome.result as RoomViewState, r.issuedAt);
-            if (owner === intent && !restoring && !outgoing.value && (state?.status.invitationRemainingMs ?? 0) > 0) {
+            if (owner === intent && !busy && !restoring && !outgoing.value && (state?.status.invitationRemainingMs ?? 0) > 0) {
                 restoring = true;
                 try {
                     const invitation = await client.request('room.readInvitation', {});

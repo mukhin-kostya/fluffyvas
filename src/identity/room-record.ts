@@ -21,6 +21,7 @@ export const outstandingOperation = object({ counter: positive, operationId: ide
 const memberShape = object({ v: literal(2), roomId: identifier, memberId: identifier, installationId: identifier, role: oneOf(['creator', 'partner']), memberToken: capability, lastAttempt: positive, lastCounter: uint, lastReceipt: nullable(receipt), outstanding: nullable(outstandingOperation), safeExpiryWall: positive, lastSeenWall: positive, retryRequired: bool, invitationSecret: nullable(capability), invitationExpiresAt: nullable(positive), head: gridState, confirmed: gridState });
 export function memberRecord(value: unknown) {
     const m = memberShape(value);
+    requireValue(m.safeExpiryWall <= m.lastSeenWall + 600000 && m.lastCounter <= m.head.revision);
     requireValue(m.head.hash === gridHash(m.roomId, m.head.revision, m.head.pixels) && m.confirmed.hash === gridHash(m.roomId, m.confirmed.revision, m.confirmed.pixels) && m.confirmed.revision <= m.head.revision && m.head.revision - m.confirmed.revision <= 2);
     requireValue((m.lastCounter === 0) === (m.lastReceipt === null));
     if (m.lastReceipt)

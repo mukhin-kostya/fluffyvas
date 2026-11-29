@@ -28,10 +28,13 @@ export class Peer {
     authenticated = false;
     closed = false;
     pressured = false;
+    private terminal = false;
+    private highestSent = 0;
     private readonly messages = new Bucket(100, 200);
     private readonly output: {
         text: string;
         bytes: number;
+        messageNo: number;
     }[] = [];
     private outputBytes = 0;
     private progressAt = performance.now();
@@ -92,7 +95,7 @@ export class Peer {
     send<T extends ServerFrame['type']>(type: T, payload: Extract<ServerFrame, {
         type: T;
     }>['payload'], replyTo: number | null = null): void {
-        if (this.closed || this.socket.readyState !== WebSocket.OPEN)
+        if (this.closed || this.socket.readyState !== WebSocket.OPEN || (this.terminal && type !== 'room.ended'))
             return;
         let frame = validateServerFrame({ v: 2, type, roomId: this.roomId, connectionId: this.id, messageNo: this.window.nextSend(), replyTo, payload });
         if (replyTo !== null) {
@@ -114,7 +117,7 @@ export class Peer {
             this.fail('SERVICE_UNAVAILABLE');
             return;
         }
-        this.output.push({ text, bytes });
+        this.output.push({ text, bytes, messageNo: frame.messageNo });
         this.outputBytes += bytes;
         this.flush();
     }
@@ -122,6 +125,10 @@ export class Peer {
         if (this.closed)
             return;
         const buffered = this.socket.bufferedAmount, now = performance.now();
+        if (this.terminal && buffered >= LIMITS.queueBytes) {
+            this.close();
+            return;
+        }
         if (buffered < this.previousBuffered)
             this.progressAt = now;
         this.previousBuffered = buffered;
@@ -131,9 +138,10 @@ export class Peer {
         }
         if (buffered >= LIMITS.pauseBytes)
             this.pressured = true;
-        while (this.output.length && this.socket.readyState === WebSocket.OPEN && this.socket.bufferedAmount < LIMITS.pauseBytes) {
+        while (this.output.length && this.socket.readyState === WebSocket.OPEN && (this.terminal || this.socket.bufferedAmount < LIMITS.pauseBytes)) {
             const next = this.output.shift()!;
             this.outputBytes -= next.bytes;
+            this.highestSent = Math.max(this.highestSent, next.messageNo);
             this.socket.send(next.text, { binary: false, compress: false }, error => {
                 if (error)
                     this.fail('SERVICE_UNAVAILABLE');
@@ -163,23 +171,34 @@ export class Peer {
     }
     clearSession(): void {
         this.window.clear('session');
-        this.outputBytes=0;
-        for(const queued of this.output){
-            const frame=validateServerFrame(JSON.parse(queued.text) as unknown);
-            queued.text=JSON.stringify(validateServerFrame({...frame,type:'error',payload:{code:'ROOM_UNAVAILABLE'}}));
-            queued.bytes=Buffer.byteLength(queued.text);this.outputBytes+=queued.bytes;
+        this.terminal = true;
+        this.outputBytes = 0;
+        for (const queued of this.output.splice(0)) {
+            // Previously transmitted duplicates consume no new number and can be dropped.
+            if (queued.messageNo <= this.highestSent)
+                continue;
+            const frame = validateServerFrame(JSON.parse(queued.text) as unknown);
+            queued.text = JSON.stringify(validateServerFrame({ ...frame, type: 'room.ended', replyTo: null, payload: { outcome: 'deleted' } }));
+            queued.bytes = Buffer.byteLength(queued.text);
+            this.output.push(queued);
+            this.outputBytes += queued.bytes;
         }
+        // Fixed terminal frames replace queued content and fit the existing absolute cap.
+        this.flush();
     }
     end(): void {
-        if(this.closed||this.closeTimer)return;
-        this.socket.close(1000);this.closeTimer=setTimeout(()=>this.close(),5000);
+        if (this.closed || this.closeTimer)
+            return;
+        this.socket.close(1000);
+        this.closeTimer = setTimeout(() => this.close(), 5000);
     }
     close(): void {
         if (this.closed)
             return;
         this.closed = true;
         clearTimeout(this.authTimer);
-        if(this.closeTimer)clearTimeout(this.closeTimer);
+        if (this.closeTimer)
+            clearTimeout(this.closeTimer);
         if (this.flushTimer)
             clearTimeout(this.flushTimer);
         this.output.length = 0;
@@ -195,12 +214,16 @@ export class Peer {
 export class Endpoint {
     private readonly wss: WebSocketServer;
     private readonly peers = new Set<Peer>();
-    private readonly limits = new OpeningLimits();
-    private readonly messages = new Bucket(500, 1000);
+    private readonly limits: OpeningLimits;
+    private readonly messages: Bucket;
+    private readonly controlMessages: Bucket;
     private ordinary = 0;
     private controls = 0;
     private unauthenticated = 0;
-    constructor(server: Server, extensionIds: ReadonlySet<string>, hooks: SocketHooks) {
+    constructor(server: Server, extensionIds: ReadonlySet<string>, hooks: SocketHooks, now: () => number = () => performance.now()) {
+        this.limits = new OpeningLimits(now);
+        this.messages = new Bucket(500, 1000, now);
+        this.controlMessages = new Bucket(8, 16, now);
         this.wss = new WebSocketServer({ ...TRANSPORT_OPTIONS, handleProtocols: protocols => protocols.has('fluffyvas.v2.control') ? 'fluffyvas.v2.control' : protocols.has('fluffyvas.v2') ? 'fluffyvas.v2' : false });
         this.wss.on('error', () => { });
         server.on('upgrade', (req, socket, head) => {
@@ -246,7 +269,7 @@ export class Endpoint {
                         }
                         hooks.closed(peer);
                     },
-                }, this.messages, () => {
+                }, control ? this.controlMessages : this.messages, () => {
                     if (countedUnauth) {
                         countedUnauth = false;
                         this.unauthenticated--;

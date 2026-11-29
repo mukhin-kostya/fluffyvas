@@ -276,3 +276,13 @@ Reserve capacity for control; no data is sent after closure. Error logs contain 
 
 [Deployment bounds](deployment.md) and [migration/validation](migration-validation.md)
 complete this contract; changing a bound requires updating its single canonical source.
+
+### Terminal queue handling
+
+After logical room deletion, discard queued duplicates of already transmitted server
+message numbers and replace each still-unsent numbered content frame with a fixed
+unsolicited room.ended notification at that same number. Flush only these bounded
+terminal frames ahead of graceful close, within the existing absolute output cap. Never
+change a previously transmitted numbered frame's digest or leave an invisible gap.
+Control first-frame dispatch uses its separate global budget, independent of ordinary
+message exhaustion. Deletion acknowledgement still follows the SQLite commit.

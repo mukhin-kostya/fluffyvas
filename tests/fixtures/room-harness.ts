@@ -93,9 +93,15 @@ async function journalProbe(){
  const unchanged=(await journal.snapshot()).pending!.safeExpiryWall===before;
  await journal.end();let lateRejected=false;try{await journal.nextAttempt(requestId);}catch{lateRejected=true;}
  const empty=await journal.snapshot();await db.close();
- return {oneIntent:attempts.filter(r=>r.status==='fulfilled').length===1,unchanged,lateRejected,cleared:!empty.pending&&!empty.member};
+ return {semanticErrors:attempts.filter(r=>r.status==='rejected').every(r=>r.status==='rejected'&&r.reason?.code==='ALREADY_ACTIVE'),oneIntent:attempts.filter(r=>r.status==='fulfilled').length===1,unchanged,lateRejected,cleared:!empty.pending&&!empty.member};
 }
-const roomApi={migrationProbe,journalProbe,startRoom,async draw(cells:import('../../shared/primitives.js').Cells){return coordinator!.draw(cells,()=>true);},canvas(){return coordinator!.canvas();},async create(){return coordinator!.create();},async join(invitation:string){return coordinator!.join(invitation);},status(){return coordinator!.status();},invitation(){return coordinator!.invitation();},async leave(){return coordinator!.leave();},async retry(){return coordinator!.retry();},stop(){coordinator?.close();coordinator=null;}};
+async function corruptPurgeProbe(){
+ const db=new RoomDatabase(),journal=new RoomJournal(db),pending=await journal.begin('create',null);
+ await db.atomic(d=>{d.pendingAdmission={...pending,unexpected:true};d.ended={unexpected:true};});
+ let cleared=false;try{await journal.end();const saved=await db.snapshot();cleared=saved.member==null&&saved.pendingAdmission==null;}catch{}
+ await db.close();return {cleared};
+}
+const roomApi={migrationProbe,journalProbe,corruptPurgeProbe,startRoom,async draw(cells:import('../../shared/primitives.js').Cells){return coordinator!.draw(cells,()=>true);},canvas(){return coordinator!.canvas();},async create(){return coordinator!.create();},async join(invitation:string){return coordinator!.join(invitation);},status(){return coordinator!.status();},invitation(){return coordinator!.invitation();},async leave(){return coordinator!.leave();},async retry(){return coordinator!.retry();},stop(){coordinator?.close();coordinator=null;}};
 Object.defineProperty(globalThis, '__fvRoomTest', { value: Object.freeze(roomApi), writable: false });
 declare global {
     var __fvRoomTest: typeof roomApi;

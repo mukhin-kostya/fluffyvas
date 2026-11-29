@@ -48,15 +48,19 @@ export class WssClient {
     private openReject!: (e: Error) => void;
     private readonly openingTimer: ReturnType<typeof setTimeout>;
     private readonly drainTimer: ReturnType<typeof setInterval>;
-    constructor(url: string, readonly roomId: string | null, control: boolean, private readonly hooks: WssHooks, factory: (url: string, protocol: string) => WebSocket = (url, protocol) => new WebSocket(url, protocol)) {
+    constructor(url: string, readonly roomId: string | null, control: boolean, private readonly hooks: WssHooks, factory: (url: string, protocol: string) => WebSocket = (url, protocol) => new WebSocket(url, protocol), private readonly now: () => number = () => systemClock.now()) {
         this.opened = new Promise((resolve, reject) => { this.openResolve = resolve; this.openReject = reject; });
         void this.opened.catch(() => { });
         this.socket = factory(url, control ? 'fluffyvas.v2.control' : 'fluffyvas.v2');
         this.socket.binaryType = 'arraybuffer';
         this.openingTimer = setTimeout(() => this.close('SERVICE_UNAVAILABLE'), 5000);
         this.drainTimer = setInterval(() => this.drain(), 25);
-        this.socket.onopen = () => { if (this.closed)
-            return; clearTimeout(this.openingTimer); this.openResolve(); };
+        this.socket.onopen = () => {
+            if (this.closed)
+                return;
+            clearTimeout(this.openingTimer);
+            this.openResolve();
+        };
         this.socket.onclose = () => { this.hooks.closing?.(); void this.processing.finally(() => this.close('SERVICE_UNAVAILABLE')); };
         this.socket.onerror = () => this.close('SERVICE_UNAVAILABLE');
         this.socket.onmessage = event => {
@@ -68,28 +72,40 @@ export class WssClient {
                 requireValue(this.inputFrames < 32 && this.inputBytes + bytes <= 524288, 'RATE_LIMITED');
                 this.inputFrames++;
                 this.inputBytes += bytes;
-                this.processing = this.processing.then(async () => { if (!this.closed)
-                    await this.receive(validateServerFrame(parseJson(text))); }).catch(error => this.close(error instanceof ServiceFault ? error.code : 'PROTOCOL_VIOLATION')).finally(() => { this.inputFrames--; this.inputBytes -= bytes; });
+                this.processing = this.processing.then(async () => {
+                    if (!this.closed)
+                        await this.receive(validateServerFrame(parseJson(text)));
+                }).catch(error => this.close(error instanceof ServiceFault ? error.code : 'PROTOCOL_VIOLATION')).finally(() => { this.inputFrames--; this.inputBytes -= bytes; });
             }
             catch (error) {
                 this.close(error instanceof ServiceFault ? error.code : 'PROTOCOL_VIOLATION');
             }
         };
     }
+    get usable(): boolean { return !this.closed && this.socket.readyState === 1; }
     async request<T extends ClientFrame['type']>(type: T, payload: ClientPayload<T>, timeout = 30000): Promise<{
         frame: ServerFrame;
         issuedAt: number;
     }> {
         requireValue(!this.closed, 'SERVICE_UNAVAILABLE');
         await this.opened;
-        requireValue(!this.closed, 'SERVICE_UNAVAILABLE');
+        requireValue(this.usable, 'SERVICE_UNAVAILABLE');
         requireValue(this.pending.size < (type === 'room.end' ? 16 : 15), 'RATE_LIMITED');
         const no = this.numbers.nextSendNo, frame = validateClientFrame({ v: 2, type, roomId: this.roomId, connectionId: this.connectionId, messageNo: no, replyTo: null, payload }), text = JSON.stringify(frame), bytes = utf8Size(text, 16384);
         requireValue(this.queue.length < 32 && this.queuedBytes + bytes <= 524288, 'RATE_LIMITED');
+        let issuedAt: number;
+        try {
+            issuedAt = this.now();
+            requireValue(Number.isFinite(issuedAt) && issuedAt >= 0, 'CLOCK_UNSAFE');
+        }
+        catch {
+            this.close('CLOCK_UNSAFE');
+            throw new ServiceFault('CLOCK_UNSAFE');
+        }
         this.numbers.nextSend();
         return new Promise((resolve, reject) => {
             const timer = setTimeout(() => this.close('OUTCOME_UNKNOWN'), Math.min(30000, Math.max(1, timeout)));
-            this.pending.set(no, { type, issuedAt: systemClock.now(), resolve, reject, timer });
+            this.pending.set(no, { type, issuedAt, resolve, reject, timer });
             this.queue.push({ text, bytes });
             this.queuedBytes += bytes;
             this.drain();
@@ -172,6 +188,17 @@ export class WssClient {
             this.socket.close(1000);
         }
         catch { }
-        this.hooks.closed(code);
+        try {
+            this.hooks.closed(code);
+        }
+        finally {
+            this.hooks.frame = async () => { };
+            this.hooks.closed = () => { };
+            delete this.hooks.closing;
+            this.socket.onopen = null;
+            this.socket.onclose = null;
+            this.socket.onmessage = null;
+            this.socket.onerror = null;
+        }
     }
 }

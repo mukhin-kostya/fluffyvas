@@ -187,7 +187,7 @@ invitationSecret,invitationExpiresAt,head,confirmed}`:
 
 EndEntry is exactly `{roomId:Id,localEndedAt:Wall,rejectUntil:Wall,deletion}` where deletion
 is local-only/acknowledged/failed, rejectUntil=localEndedAt+600000. Retries can update the
-outcome but not extend the original deadline. These entries contain no pixels or tokens.
+outcome but not extend the original deadline. These entries contain no pixels or tokens. Normal admission reserves space for its terminal marker. If optional local content/terminal metadata is corrupt, fixed-key content purge must still complete; do not upload unvalidated authority or evict unexpired protection metadata to admit new work. A corrupt full marker set cannot retain pixels/tokens merely because no additional marker fits.
 
 Member tokens, creator invitation output and current caches stay in private IDB only,
 never preferences/URLs/page DOM/logs/backups. Persisted state does not grant readiness.

@@ -8,7 +8,7 @@ import { serviceFiles } from '../fixtures/service.js';
 import path from 'node:path';
 test('native journal selects one durable intent and cancelled work cannot return', async ({ page, extensionId }) => {
     await page.goto(`chrome-extension://${extensionId}/harness/room.html`);
-    expect(await page.evaluate(() => globalThis.__fvRoomTest.journalProbe())).toEqual({ oneIntent: true, unchanged: true, lateRejected: true, cleared: true });
+    expect(await page.evaluate(() => globalThis.__fvRoomTest.journalProbe())).toEqual({ semanticErrors:true,oneIntent: true, unchanged: true, lateRejected: true, cleared: true });
 });
 test('native browser WSS clients persist invitation across closure and prove mutual readiness without reply exchange', async () => {
     const files = await serviceFiles(), store = new Store(path.join(files.state, 'rooms.sqlite')), grants = new Grants(new Uint8Array(32).fill(8)), service = new RoomService(store, grants), server = createServer((_q, r) => r.writeHead(404).end());
@@ -45,3 +45,5 @@ test('native browser WSS clients persist invitation across closure and prove mut
         await files.cleanup();
     }
 });
+
+test('local terminal purge cannot be blocked by corrupt optional room or terminal metadata',async({page,extensionId})=>{await page.goto(`chrome-extension://${extensionId}/harness/room.html`);expect(await page.evaluate(()=>globalThis.__fvRoomTest.corruptPurgeProbe())).toEqual({cleared:true});});

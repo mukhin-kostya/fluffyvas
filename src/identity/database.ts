@@ -1,3 +1,4 @@
+import { ServiceFault } from '../../shared/primitives.js';
 import { migrateRecords } from './migration.js';
 import { DomainError } from '../protocol/errors.js';
 import { record, requireValid } from '../protocol/validation.js';
@@ -127,7 +128,7 @@ export class RoomDatabase {
             }
             catch { } reject(new DomainError('STORAGE_FAILED')); }, 2000);
             const draft = Object.fromEntries(ROOM_KEYS.map(key => [key, undefined])) as RoomDraft;
-            let remaining = ROOM_KEYS.length, result: T;
+            let remaining = ROOM_KEYS.length, result: T,failure:unknown;
             for (const key of ROOM_KEYS) {
                 const request = store.get(key);
                 request.onsuccess = () => {
@@ -149,13 +150,13 @@ export class RoomDatabase {
                                     store.put(draft[key], key);
                             }
                     }
-                    catch {
-                        tx.abort();
+                    catch(error) {
+                        failure=error instanceof DomainError||error instanceof ServiceFault?error:new DomainError('STORAGE_FAILED');tx.abort();
                     }
                 };
             }
             tx.oncomplete = () => { clearTimeout(timer); resolve(result); };
-            tx.onerror = tx.onabort = () => { clearTimeout(timer); reject(new DomainError('STORAGE_FAILED')); };
+            tx.onerror = tx.onabort = () => { clearTimeout(timer); reject(failure??new DomainError('STORAGE_FAILED')); };
         });
     }
     snapshot(): Promise<RoomDraft> { return this.run(false, draft => draft); }

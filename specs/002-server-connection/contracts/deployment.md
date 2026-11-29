@@ -54,7 +54,7 @@ credentials. Certificate-expiry failure never falls back to WS or disables verif
 | Accepted TCP connections, including incomplete TLS/HTTP upgrades |64; close idle pre-admission connections after5s; this includes the40 WSS slots and bounds work before subprotocol classification |
 | TLS/HTTP headers |8192 bytes,32 headers,5s header deadline; no request-body API |
 | Ordinary connection opening | Per source2/s burst8; global16/s burst32; transient source buckets max256, idle expiry60s |
-| Control opening / dispatch | Independent per-source2/s burst4 and global8/s burst16 buckets;8 reserved accepted control slots and priority reducer queue, never charged to ordinary opening tokens |
+| Control opening / dispatch | Independent per-source2/s burst4 and global8/s burst16 opening buckets; separate global8/s burst16 first-frame dispatch bucket;8 reserved accepted control slots and priority reducer queue, never charged to ordinary opening tokens |
 | Selected member messages |100/s burst200;500/s burst1000 process-wide; include duplicates |
 | Changed cells/member |256/s burst512; one submitted batch until partner confirmation |
 | Application frame |16KiB; UTF-8 text, max128 cells; transport limits in service protocol |

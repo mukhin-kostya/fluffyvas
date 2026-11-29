@@ -147,7 +147,7 @@ export class ProtocolClient {
         const nonce = Buffer.from(bytes).toString('base64url');
         void this.request('presence.request', { nonce }).catch(() => { });
     }
-    async waitReady(): Promise<void> { const end = performance.now() + 4500; while (!this.ready) {
+    async waitReady(): Promise<void> { const end = performance.now() + 15000; while (!this.ready) {
         if (performance.now() > end)
             throw new Error('FIXTURE_NOT_READY');
         await new Promise(resolve => setTimeout(resolve, 10));

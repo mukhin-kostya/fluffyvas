@@ -18,6 +18,8 @@ export interface JournalState {
 function read(draft: RoomDraft): JournalState {
     const pending = draft.pendingAdmission == null ? null : pendingAdmission(draft.pendingAdmission), member = draft.member == null ? null : memberRecord(draft.member);
     requireValue(!(pending && member), 'STORAGE_FAILED');
+    const installation = object({ v: literal(2), id: identifier })(draft.installation);
+    requireValue((pending ?? member)?.installationId === undefined || (pending ?? member)!.installationId === installation.id, 'STORAGE_FAILED');
     const ended = endedRecord(draft.ended ?? { v: 2, entries: [] });
     requireValue(!ended.entries.some(e => e.roomId === (pending?.roomId ?? member?.roomId)), 'STORAGE_FAILED');
     return { pending, member, ended };
@@ -72,8 +74,9 @@ export class RoomJournal {
             return record;
         });
     }
-    async promote(requestId: string, role: 'creator' | 'partner', view: RoomView, issuedAtWall: number): Promise<MemberRecord> {
+    async promote(requestId: string, role: 'creator' | 'partner', view: RoomView, issuedAtWall: number, current: () => boolean = () => true): Promise<MemberRecord> {
         return this.database.atomic(d => {
+            requireValue(current(), 'ATTEMPT_SUPERSEDED');
             const state = read(d), p = state.pending, now = this.wall();
             requireValue(p && p.requestId === requestId && p.roomId && p.lastAttempt > 0 && now >= p.lastSeenWall, 'ATTEMPT_SUPERSEDED');
             requireValue((role === 'creator' ? view.creatorId : view.partnerId) === p.memberId, 'STATE_MISMATCH');
@@ -105,20 +108,42 @@ export class RoomJournal {
         roomId: string | null;
     }> {
         return this.database.atomic(d => {
-            const state = read(d), authority = state.pending ?? state.member, roomId = authority?.roomId ?? null, now = this.wall();
-            state.ended.entries = state.ended.entries.filter(e => e.rejectUntil > now);
-            if (roomId && !state.ended.entries.some(e => e.roomId === roomId)) {
-                requireValue(state.ended.entries.length < 128, 'STORAGE_FAILED');
-                state.ended.entries.push({ roomId, localEndedAt: now, rejectUntil: now + 600000, deletion });
+            const now = this.wall();
+            let authority: PendingAdmission | MemberRecord | null = null;
+            // Fixed-key deletion does not depend on optional content being readable.
+            try {
+                const p = d.pendingAdmission == null ? null : pendingAdmission(d.pendingAdmission), m = d.member == null ? null : memberRecord(d.member);
+                if (!(p && m))
+                    authority = p ?? m;
             }
+            catch { }
+            let ended: ReturnType<typeof endedRecord>;
+            try {
+                ended = endedRecord(d.ended ?? { v: 2, entries: [] });
+            }
+            catch {
+                ended = { v: 2, entries: [] };
+            }
+            ended.entries = ended.entries.filter(e => e.rejectUntil > now);
+            const roomId = authority?.roomId ?? null;
+            // Admission reserves marker space. Unsafe full metadata cannot block purge.
+            if (roomId && !ended.entries.some(e => e.roomId === roomId) && ended.entries.length < 128)
+                ended.entries.push({ roomId, localEndedAt: now, rejectUntil: now + 600000, deletion });
             d.pendingAdmission = null;
             d.member = null;
-            d.ended = endedRecord(state.ended);
+            d.ended = endedRecord(ended);
             return { authority, roomId };
         });
     }
+    async collect(): Promise<void> { await this.database.atomic(d => { const ended = endedRecord(d.ended ?? { v: 2, entries: [] }); ended.entries = ended.entries.filter(e => e.rejectUntil > this.wall()); d.ended = ended; }); }
     async abandon(requestId: string): Promise<void> { await this.database.atomic(d => { const state = read(d); requireValue(state.pending?.requestId === requestId && !state.member, 'ATTEMPT_SUPERSEDED'); d.pendingAdmission = null; }); }
-    async deletion(roomId: string, outcome: 'acknowledged' | 'failed'): Promise<void> { await this.database.atomic(d => { const state = read(d); for (const e of state.ended.entries)
-        if (e.roomId === roomId)
-            e.deletion = outcome; d.ended = state.ended; }); }
+    async deletion(roomId: string, outcome: 'acknowledged' | 'failed'): Promise<void> {
+        await this.database.atomic(d => {
+            const state = read(d);
+            for (const e of state.ended.entries)
+                if (e.roomId === roomId)
+                    e.deletion = outcome;
+            d.ended = state.ended;
+        });
+    }
 }

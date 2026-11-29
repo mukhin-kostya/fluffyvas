@@ -43,3 +43,12 @@ test('worker WSS does not spend numbers for invalid requests and correlates exac
     await assert.rejects(request);
     assert.equal(client.closed, true);
 });
+import { blankGrid } from '../../shared/grid.js';
+test('native close invalidates socket usability before delayed application work completes and releases hooks',async()=>{
+ const socket=new Socket();let release!:()=>void,entered=false,revoked=false;const gate=new Promise<void>(resolve=>{release=resolve;});
+ const callback=async()=>{entered=true;await gate;},hooks={frame:callback,closed:()=>{},closing:()=>{revoked=true;}};
+ const client=new WssClient('wss://support.fluffyvas.dev/v2/socket',id,false,hooks,()=>socket as unknown as WebSocket);socket.open();
+ const request=client.request('room.resume',{memberId:id,memberToken:'A'.repeat(43),connectionAttempt:1,retryConsent:false});await tick();
+ const grid=blankGrid(id);socket.receive({v:2,type:'room.opened',roomId:id,connectionId:id,messageNo:1,replyTo:1,payload:{memberId:id,role:'creator',connectionAttempt:1,view:{phase:'waiting',creatorId:id,partnerId:null,head:grid,confirmed:grid,creatorReceipt:null,partnerReceipt:null,invitationRemainingMs:600000,pairingRemainingMs:0,recoveryRemainingMs:0,retryRequired:false}}});await tick();assert.equal(entered,true);
+ socket.close();assert.equal(revoked,true);assert.equal(client.usable,false);release();await request;await tick();assert.equal(client.closed,true);assert.notEqual(hooks.frame,callback);
+});

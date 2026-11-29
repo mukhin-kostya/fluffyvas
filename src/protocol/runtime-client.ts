@@ -110,7 +110,7 @@ export class RoomRuntimeClient {
     private readonly numbers = new MessageWindow(128, 262144);
     private readonly roomRate = new TokenBucket(500, 1000);
     private readonly requests = new Map<number, RoomPending>();
-    constructor(private readonly native: NativePort, private readonly event: (message: RoomOutput) => void, private readonly disconnected: () => void, private readonly now: () => number = () => performance.now()) {
+    constructor(private readonly native: NativePort, private readonly event: (message: RoomOutput) => void, private readonly disconnected: () => void, private readonly now: () => number = () => systemClock.now()) {
         native.onMessage.addListener(value => {
             if (this.closed)
                 return;

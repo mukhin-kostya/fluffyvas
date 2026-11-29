@@ -10,9 +10,9 @@ import type { RoomRequest, RoomViewState } from '../../shared/runtime-schemas.js
 import { requireValue, ServiceFault } from '../../shared/primitives.js';
 let leases: ViewLeases;
 const preferences = new PreferenceStore(), site = new SiteAccess(reason => leases?.revoke(reason));
-let invitationWasAvailable = false;
+let invitationWasAvailable = false,previousRoomEpoch:string|null=null;
 const room = new RoomCoordinator(__FV_SERVICE_ENDPOINT__, () => { const available = room.invitation().invitation !== null; if (invitationWasAvailable && !available)
-    router.clear('invitation'); invitationWasAvailable = available; scheduleBroadcast(); });
+    router.clear('invitation'); invitationWasAvailable = available;const canvas=room.canvas(),epoch=canvas?`${canvas.roomId}.${canvas.roomEpoch}`:null;if(previousRoomEpoch!==null&&epoch!==previousRoomEpoch)router.clear('session');previousRoomEpoch=epoch;scheduleBroadcast(); });
 const router = new RoomRuntimeRouter(chrome.runtime.id, {
     authorize(context, opening) { if (context.kind === 'popup')
         return true; if (context.kind === 'shell')
