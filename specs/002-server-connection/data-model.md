@@ -69,11 +69,15 @@ that receipt is confirmed. The two unconfirmed revision numbers are distinct and
 
 | Record | Exact fields | Lifetime / bounds |
 | --- | --- | --- |
-| PrepareRecord | requestId:Id, requestHash:Hash, grant:Grant, expiresAt:Wall | One per prepared intent; expiresAt=grant.issuedAt+600000; actual metadata plus reserved terminal slots <=256 |
+| PrepareRecord | requestId:Id, requestHash:Hash, grant:Grant, expiresAt:Wall, committed:Boolean | One per prepared intent; expiresAt=grant.issuedAt+600000; actual metadata plus reserved terminal slots <=256 |
 | EndRecord | roomId:Id, creatorId:Id, partnerId:Id\|null, creatorTokenHash:Hash, partnerTokenHash:Hash\|null, endedAt:Wall, rejectUntil:Wall | rejectUntil=endedAt+600000; no pixels/raw tokens; shares the256-slot budget |
 
 Grant is the exact signed creation structure in the wire contract, including its signed
 process generation and a 30-second not-after. PrepareRecord holds no raw member/invitation secret.
+committed starts false and becomes true in the SAME transaction that inserts the room.
+If that row later disappears, a true marker cannot initialize a replacement room. Missing
+prepare metadata also denies commit; a signed grant alone is insufficient. The marker
+retains the original bounded metadata expiry; it is not drawing history.
 An exact prepare cache repeat in its issuing generation does not change its locator or
 deadlines. An older-generation cache entry returns ATTEMPT_SUPERSEDED and is not re-signed,
 replaced or extended. Release its uncommitted room/end reservations at boot, retaining

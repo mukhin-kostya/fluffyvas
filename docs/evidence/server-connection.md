@@ -63,3 +63,9 @@ No unresolved foundation finding was identified in this review. Admission/token 
 paired freshness, drawing confirmation, full input-to-page containment, operational setup
 and final diagnostic/package policy require the later integrated review in T067. This is
 not the completed application security review or authorization to release.
+
+## Admission and initial presence increment
+
+Verified locally after foundation commit `aae413f`: 21 service tests and two real local TLS/WSS contract scenarios passed. The admission suite covers 20 candidate attempts, first eligible selection, semantic repeat handling, original deadlines, pre-commit cancellation, consumed-grant/missing-room rejection, process-generation replay after metadata collection, uniform invalid invitation errors and near-expiry selection. A committed preparation marker is written atomically with first room creation; loss of a committed room cannot initialize a blank replacement. Installation IDs remain public routing hints, never authentication or a global admission index.
+
+The WSS scenarios exercise blank snapshot application before mutual proof, both current connections, outsider isolation, selected binary-input retry barriers, independent explicit Retry and terminal revocation. This is server admission/presence evidence only: the installed extension still uses the earlier transport until its worker/UI migration is integrated. No public service or two-computer outcome is asserted. The owner confirmed no existing host is available; public-host gates remain open.

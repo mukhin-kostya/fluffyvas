@@ -176,7 +176,10 @@ never independently unlocks input. A notification cannot be treated as a correla
    retaining its original expiry without replacement or re-signing. No room is created
    by preparation.
 3. Persist locator/grant, increment/persist attempt, then commit on a fresh socket within
-   the ORIGINAL30s grant deadline. Room creation starts its fixed600s invitation lifetime.
+   the ORIGINAL30s grant deadline. Require matching retained prepare metadata and set
+   its committed marker atomically with insertion. An already-consumed marker plus a
+   missing room, or missing prepare metadata, cannot initialize a blank replacement.
+   Room creation starts its fixed600s invitation lifetime.
 4. Lost commit response: resume saved locator/token to discover the authoritative outcome.
    No room plus expired or old-generation grant requires explicit fresh creation with
    a new requestId; no automatic prepare loop. A committed room still resumes with its

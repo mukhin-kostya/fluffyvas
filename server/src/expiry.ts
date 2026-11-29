@@ -26,7 +26,7 @@ export function reservations(store: Store, grants: Grants): {
     const rooms = store.rooms(), prepares = store.prepares(), ends = store.ends();
     const locators = new Set(rooms.map(room => room.roomId));
     for (const record of prepares)
-        if (!store.getEnd(record.grant.roomId) && grants.valid(record.grant))
+        if (!record.committed && !store.getEnd(record.grant.roomId) && grants.valid(record.grant))
             locators.add(record.grant.roomId);
     return { rooms: locators.size, metadata: prepares.length + ends.length + locators.size };
 }

@@ -36,6 +36,7 @@ export class Peer {
     private outputBytes = 0;
     private progressAt = performance.now();
     private previousBuffered = 0;
+    private closeTimer: ReturnType<typeof setTimeout> | null = null;
     private flushTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly authTimer: ReturnType<typeof setTimeout>;
     constructor(readonly socket: WebSocket, readonly control: boolean, private readonly hooks: SocketHooks, private readonly globalMessages: Bucket, private readonly onAuthenticate: () => void) {
@@ -91,7 +92,7 @@ export class Peer {
     send<T extends ServerFrame['type']>(type: T, payload: Extract<ServerFrame, {
         type: T;
     }>['payload'], replyTo: number | null = null): void {
-        if (this.closed)
+        if (this.closed || this.socket.readyState !== WebSocket.OPEN)
             return;
         let frame = validateServerFrame({ v: 2, type, roomId: this.roomId, connectionId: this.id, messageNo: this.window.nextSend(), replyTo, payload });
         if (replyTo !== null) {
@@ -160,15 +161,25 @@ export class Peer {
             this.close();
         }
     }
+    clearSession(): void {
+        this.window.clear('session');
+        this.outputBytes=0;
+        for(const queued of this.output){
+            const frame=validateServerFrame(JSON.parse(queued.text) as unknown);
+            queued.text=JSON.stringify(validateServerFrame({...frame,type:'error',payload:{code:'ROOM_UNAVAILABLE'}}));
+            queued.bytes=Buffer.byteLength(queued.text);this.outputBytes+=queued.bytes;
+        }
+    }
     end(): void {
-        if (!this.closed)
-            this.socket.close(1000);
+        if(this.closed||this.closeTimer)return;
+        this.socket.close(1000);this.closeTimer=setTimeout(()=>this.close(),5000);
     }
     close(): void {
         if (this.closed)
             return;
         this.closed = true;
         clearTimeout(this.authTimer);
+        if(this.closeTimer)clearTimeout(this.closeTimer);
         if (this.flushTimer)
             clearTimeout(this.flushTimer);
         this.output.length = 0;

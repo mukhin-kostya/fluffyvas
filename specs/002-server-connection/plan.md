@@ -207,6 +207,8 @@ room rows and is never restored, even with unchanged signing keys and an empty d
 Missing-room commit/pre-commit end requires the current generation; stale prepare cache
 entries fail without replacement or re-signing. Uncommitted old reservations are released;
 live rooms keep their independent tokens, state, reservations and original expiry.
+First creation atomically marks its bounded prepare record committed; later loss of the
+room row or prepare record cannot authorize a blank replacement through the old grant.
 Within one process, a wall-clock high-water mark remains active after every room is
 deleted; detected rollback latches CLOCK_UNSAFE until restart with a maintained clock
 and new epoch. No generation change unlocks drawing or silently recreates pending creation.

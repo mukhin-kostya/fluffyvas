@@ -1,13 +1,17 @@
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
-import { ServiceFault, requireValue } from '../../shared/primitives.js';
+import { ServiceFault, requireValue, isHash, isToken, capability } from '../../shared/primitives.js';
 import type { Grant } from '../../shared/service-schemas.js';
+import { hashBytes } from '../../shared/canonical.js';
 import { grant as validateGrant } from '../../shared/service-schemas.js';
 export const randomId = (): string => randomBytes(16).toString('base64url');
 export const randomToken = (): string => randomBytes(32).toString('base64url');
 export function equalSecret(a: string, b: string): boolean {
-    const left = Buffer.from(a), right = Buffer.from(b);
-    return left.length === right.length && timingSafeEqual(left, right);
+    const encoding=isHash(a)&&isHash(b)?'hex':isToken(a)&&isToken(b)?'base64url':null;
+    if(!encoding)return false;
+    const left=Buffer.from(a,encoding),right=Buffer.from(b,encoding);
+    return left.length===right.length&&timingSafeEqual(left,right);
 }
+export function tokenHash(token:string):string {capability(token);return hashBytes(Buffer.from(token,'base64url'));}
 export class Grants {
     readonly epoch: {
         generation: string;
