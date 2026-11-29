@@ -18,6 +18,7 @@ participant, connecting, disconnecting, recovery, and server unavailability."
 - Q: How should the second participant join the room? → A: The creator shares a single-use invitation code through a method of their choice. The first eligible other installation submitting it joins automatically, without creator approval.
 - Q: How long should an unused invitation code remain valid? → A: Ten minutes from creation. Reading, copying or reopening it does not extend expiry; consumption, cancellation or room termination can invalidate it earlier.
 - Q: How long should the room and drawing remain recoverable after either participant loses contact? → A: Ten minutes after the last confirmed mutual contact. Fresh synchronized contact with both participants keeps an active room alive without a fixed total duration; lone activity or retries do not extend recovery retention.
+- Q: Should the room and confirmed drawing survive a server restart? → A: Yes. The service saves the current room and confirmed canvas until termination or expiry, without drawing-version history. Restart recovery preserves the original retention deadline rather than resetting it.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -110,8 +111,8 @@ state. Repeat with expired access and unrecoverable room data.
    ends, **Then** an actionable service error appears within 30 seconds; Retry and local
    Leave remain available without endless loading or parallel retry loops.
 5. **Given** an ordinary service restart within retention, **When** both reconnect,
-   **Then** retained membership and confirmed pixels return without duplicate changes
-   or silent replacement by a blank canvas.
+   **Then** saved current membership and confirmed pixels return without duplicate changes
+   or silent replacement by a blank canvas; the existing retention deadline is unchanged.
 6. **Given** expired access, invalid membership or unrecoverable room state, **When**
    recovery is attempted, **Then** it stays locked and explicitly offers fresh invitation;
    no new room or different partner is substituted automatically.
@@ -256,8 +257,10 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
   explicit Retry; retries/polling MUST NOT extend invitation/recovery lifetimes.
 - **FR-013**: Valid retained access/state MAY recover automatically without a new
   invitation. Restore the same room, members and confirmed drawing, reconcile uncertain
-  edits and renew readiness before unlocking. Ordinary service restart within retention
-  MUST preserve recoverable confirmed room state; missing/corrupt records or invalid
+  edits and renew readiness before unlocking. The service MUST save current room membership,
+  confirmed canvas and retention deadline so they survive ordinary service restart within
+  retention, without storing drawing-version history. A restart MUST NOT reset the deadline;
+  missing/corrupt records or invalid
   membership MUST yield a locked explicit failure, never a silently blank replacement.
 - **FR-014**: A room interrupted without Leave MUST remain recoverable until ten minutes
   after last confirmed mutual contact, unless its access/state is unsafe or unrecoverable
@@ -419,8 +422,10 @@ members; hostile-member containment does not.
 - The service is trusted to process content and enforce room membership. Service messages
   remain untrusted at clients and cannot escape the canvas/session boundary. Hiding
   content from the service is outside this feature and must not be claimed.
-- Ordinary restarts preserve valid confirmed rooms. Indefinite drawing history, undo,
-  export, chat, solo/offline drawing and more than two members are excluded.
+- The service saves current room state and confirmed canvas for restart recovery only
+  until termination/expiry, preserving the existing deadline. Drawing-version history,
+  indefinite archives, undo, export, chat, solo/offline drawing and more than two members
+  are excluded.
 - Deployment targets no recurring infrastructure charges within suitable free usage
   allowances. Provider, enforceable limits, deployment credentials and capacity are
   planning dependencies; this specification authorizes no paid resources.
