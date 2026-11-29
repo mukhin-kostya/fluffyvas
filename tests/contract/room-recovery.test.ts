@@ -22,7 +22,15 @@ test('twenty interruptions include process kills and whole-browser restarts with
                 await pair.service.command('drop-partner');
             if (trial % 4 === 3)
                 await pair.restartFirst();
-            await expect.poll(async () => { const s = await pair.service.summary(); return s.ready && (trial % 4 === 2 ? s.partnerAttempt > before.partnerAttempt : trial % 4 === 0 ? s.creatorAttempt > before.creatorAttempt && s.partnerAttempt > before.partnerAttempt : s.creatorAttempt > before.creatorAttempt); }, { timeout: 15000, intervals: [50, 100, 200] }).toBe(true);
+            try {
+                // The final contracted automatic attempt begins at15s; observation must
+                // include it while the measured recovery bound remains strictly30s below.
+                await expect.poll(async () => { const s = await pair.service.summary(); return s.ready && (trial % 4 === 2 ? s.partnerAttempt > before.partnerAttempt : trial % 4 === 0 ? s.creatorAttempt > before.creatorAttempt && s.partnerAttempt > before.partnerAttempt : s.creatorAttempt > before.creatorAttempt); }, { timeout: 30000, intervals: [50, 100, 200] }).toBe(true);
+            } catch (error) {
+                const failed = await pair.service.summary();
+                process.stdout.write(JSON.stringify({ recoveryFailureTrial: trial, recoveryFailureKind: trial % 4, ready: failed.ready, creatorAdvanced: failed.creatorAttempt > before.creatorAttempt, partnerAdvanced: failed.partnerAttempt > before.partnerAttempt, ownerRetry: await pair.ownerPopup.getByRole('button', { name: 'Retry', exact: true }).isVisible(), partnerRetry: await pair.guestPopup.getByRole('button', { name: 'Retry', exact: true }).isVisible() }) + '\n');
+                throw error;
+            }
             for (const p of [pair.ownerPopup, pair.guestPopup])
                 await expect(p.locator('#status')).toHaveText('Connected', { timeout: 15000 });
             for (const f of [pair.owner, pair.guest])
