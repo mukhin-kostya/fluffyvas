@@ -11,6 +11,12 @@ migration to a server connection. Preserve shared drawing for two people, the ca
 following the user between tabs, and local settings. Describe inviting the second
 participant, connecting, disconnecting, recovery, and server unavailability."
 
+## Clarifications
+
+### Session 2026-11-29
+
+- Q: How should the second participant join the room? → A: The creator shares a single-use invitation code through a method of their choice. The first eligible other installation submitting it joins automatically, without creator approval.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Invite One Partner Through the Service (Priority: P1)
@@ -34,7 +40,7 @@ both become ready with the same blank canvas. Also test an outsider and another 
    a copyable invitation and remaining lifetime appear with Waiting for partner.
 3. **Given** an unexpired invitation, **When** another installation explicitly accepts
    the disclosure and joins, **Then** one partner is admitted and both synchronize before
-   Connected appears, without login or a return-message handoff.
+   Connected appears, without login, creator approval or a return-message handoff.
 4. **Given** a pending invitation, **When** the popup closes and reopens, **Then** the
    identical invitation and remaining lifetime return without recreating the room.
 5. **Given** invalid, expired, cancelled or used invitation material, **When** joining
@@ -198,7 +204,8 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
   reading/copying/reopening it MUST NOT renew expiry. The creator MUST be able to cancel
   a pending invitation, clearing output and ending its pending room under FR-024.
 - **FR-004**: Admission MUST select the first eligible joining installation exclusively
-  and consume further admission through that invitation. Self-join, third members,
+  without a separate creator-approval step, and consume further admission through that
+  single-use invitation code. Self-join, third members,
   outsider replacement and expired/cancelled/ended invitations MUST be rejected. Legitimate
   resume uses retained member access, not reopening a consumed invitation.
 - **FR-005**: Repeated actions MUST NOT create extra rooms/members or repeat effects.
@@ -392,7 +399,7 @@ members; hostile-member containment does not.
 - Desktop Chrome in normal windows, supported authorized pages, the fixed drawing area,
   palette, movement and compact view remain the baseline. Mobile, private browsing and
   other browsers are outside this feature.
-- Default admission uses one private copy/paste invitation, consumed by the first eligible
+- Admission uses one private copy/paste invitation code, consumed by the first eligible
   other installation. No public directory, account, contact lookup, creator approval round
   trip or verified-person claim is required. Copy is explicit; no access material is placed
   in page-readable controls or URLs.
