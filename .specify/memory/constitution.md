@@ -64,17 +64,28 @@ additional ability to control the host page, extension, or browser.
 - Messages between extension contexts MUST validate their actual sender, origin and
   permitted operation. A host page or unrelated frame MUST NOT obtain privileged access
   by imitating an extension message. Pairing material MUST remain outside page-readable UI.
-- Canvas and application-session traffic MUST use native encrypted WebRTC data channels
-  with standard browser transport and fingerprint validation enabled. Production builds
-  MUST NOT introduce an unencrypted application-data fallback.
-- Native STUN/ICE address discovery and connectivity checks MAY use protocol-required
-  unencrypted UDP, including the free Cloudflare STUN endpoint. This allowance is limited
-  to discovery/connectivity metadata; it MUST NOT carry canvas content or arbitrary
+- Canvas and application-session traffic MUST use encrypted transport. A separate
+  application server with WebSocket over TLS (WSS) MAY replace direct WebRTC. WSS MUST
+  retain standard browser TLS certificate and hostname validation; plaintext WebSocket
+  (WS) and other unencrypted application-data fallbacks are prohibited in production.
+  If WebRTC is used, native encrypted data channels and standard browser transport and
+  fingerprint validation MUST remain enabled.
+- Server-delivered data MUST pass the same finite schema, session-context and bounded
+  processing checks as direct peer input. A server connection MUST NOT grant page,
+  preference, permission or browser-control capabilities. A server MUST validate client
+  input, enforce room/session membership and bound message size, rate and queued work
+  before relaying or applying effects. Clients MUST NOT choose arbitrary destinations
+  from peer-controlled values; application endpoints MUST be documented and constrained.
+- When WebRTC is used, native STUN/ICE discovery and connectivity checks MAY use
+  protocol-required unencrypted UDP, including the free Cloudflare STUN endpoint. This
+  allowance is limited to discovery/connectivity metadata; it MUST NOT carry canvas content or arbitrary
   sensitive application data. Discovery MUST NOT be presented as encrypted or anonymous.
-- Pairing requires user-directed exchange of WebRTC connection information. Accounts,
-  login, a hosted authorization service and independent real-world identity verification
-  are not required. The exchange method is the users' choice. The UI MUST NOT claim
-  verified human identity merely because the connection is encrypted or established.
+- Joining another participant MUST require a user-directed invitation or connection
+  action under documented session-admission rules. Manual WebRTC description exchange
+  is not mandatory; server-mediated invitations and rooms MAY be used. Accounts, login
+  and independent real-world identity verification are not required. When connection
+  information is exchanged manually, its sharing method is the users' choice. The UI
+  MUST NOT claim verified human identity merely because a connection is encrypted or established.
 - Data from peers and pages MUST NOT execute as code or become unvalidated HTML.
   The content security policy MUST restrict code execution; remote executable code
   loading is prohibited. Connection secrets MUST NOT appear in logs, URLs or page DOM.
@@ -91,13 +102,19 @@ Collection, transmission, and storage MUST be limited to the stated feature's ne
 - Before sensitive data is transmitted, users MUST receive a clear explanation of what
   is sent, to whom, and why. Transmission MUST require an explicit user action or prior
   consent to the specific feature.
-- Before pairing, explain that direct peers learn connection addresses, STUN receives
-  discovery metadata, and copied connection information can contain addresses and ICE
-  credentials. Encryption MUST NOT be presented as hiding the connection's IP addresses.
+- Before connecting, explain which participant and services receive application data
+  and connection metadata, and why. For WebRTC, disclose direct-peer address visibility,
+  STUN discovery metadata and addresses/ICE credentials in copied connection information.
+  For a server-mediated design, disclose server access to addresses and any plaintext
+  application content available at TLS termination. Encryption MUST NOT be presented
+  as anonymity. Client-server TLS alone MUST NOT be presented as end-to-end encryption
+  between participants; any end-to-end claim MUST specify and verify the mechanism
+  protecting application content from intermediary services.
 - Conversation content, tokens, and personal data MUST NOT appear in diagnostic logs
   or telemetry. Diagnostics MUST use non-identifying error codes and states.
 - Specifications for stored data MUST define its storage location, retention period,
-  and deletion mechanism. Indefinite retention by default is prohibited.
+  and deletion mechanism for both extension-managed and server-managed records.
+  Indefinite retention by default is prohibited.
 - Deletion claims MUST distinguish extension-managed data from copies retained in an
   external conversation or clipboard. An unreachable peer's deletion MUST NOT be claimed
   as complete without evidence; define its local expiry and next-activation cleanup.
@@ -113,7 +130,9 @@ appropriate to their risk. Checks MUST evaluate observable behavior rather than 
 implementation details.
 
 - Affected network scenarios MUST cover success, offline operation, timeouts,
-  disconnection, recovery, and discovery failure.
+  disconnection and recovery. Server-based features MUST cover unavailable/restarted
+  servers, rejected room/session admission and loss of participant presence; WebRTC
+  features MUST cover discovery failure where applicable.
 - Session and pairing expiry MUST be checked where applicable. Changes to input handling
   or messaging MUST cover malformed data, untrusted senders and a malicious connected peer.
 - Adversarial checks MUST verify that code/HTML payloads, DOM-operation requests,
@@ -129,19 +148,28 @@ implementation details.
 ## Product and Architecture Constraints
 
 FluffyVas is a browser extension for emotional support. Supported browsers, UI tooling,
-discovery configuration and interaction patterns MUST be recorded in specifications
-and plans within the security boundaries above.
+transport architecture, server endpoints or discovery configuration, and interaction
+patterns MUST be recorded in specifications and plans within the security boundaries above.
+A separate server and WSS are permitted; WebRTC, STUN and manual SDP exchange are not
+mandatory architectural requirements.
 
 Plans for network features MUST describe extension execution contexts, data flow, trust
 boundaries, readiness and failure conditions, and the effects of suspending and restarting
 background contexts where relevant. The threat model MUST include a malicious connected
 participant and a hostile host page. A browser's ability to inject an overlay MUST NOT
 be described as a browser-enforced restriction to that overlay alone.
+Server-based plans MUST additionally define server trust and data visibility, room/session
+admission, message authority and ordering, duplicate handling, resource limits, restart
+and reconnection behavior, retention and deletion. An open WSS connection to a server
+MUST NOT by itself be treated as evidence that the other participant is present and the
+shared canvas is synchronized; specifications MUST define and verify that readiness.
 
 Pairing and human identity are separate from the capability limits of the data protocol.
-No account system or application backend may be assumed as a security prerequisite.
-Diagnostics MUST distinguish pairing, discovery and direct-connection failures when
-known, without exposing sensitive data in user messages or logs.
+An application backend MAY provide transport and session coordination; an account
+system or independent human-identity check is not a prerequisite for peer containment.
+Diagnostics MUST distinguish invitation/admission, transport, synchronization and
+applicable discovery/server failures when known, without exposing sensitive data in
+user messages or logs.
 
 ## Development and Review Workflow
 
@@ -189,4 +217,13 @@ force. Existing review evidence may satisfy the amended workflow when its source
 scope, findings and limitations are documented. Dependent status documents must reflect
 the changed gate without claiming missing physical or usability observations.
 
-**Version**: 3.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29
+On 2026-11-29, the project owner authorized v4.0.0 to permit a separate server and WSS
+in place of mandatory direct WebRTC and manual description exchange. This is an
+incompatible redefinition of the transport/admission rule, not an exemption from peer
+containment, page isolation, message validation, privacy or truthful status requirements.
+The migration specification, plan, contracts and tasks must define the chosen server
+design, data handling and verification before implementation. Existing WebRTC artifacts
+remain the record of that design; its tests and review do not establish WSS compliance.
+This amendment changes governance only and does not implement or deploy a server.
+
+**Version**: 4.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29
