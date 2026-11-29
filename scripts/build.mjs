@@ -7,7 +7,11 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const localImportsOnly = { name: 'local-code-only', setup(builder) {
   builder.onResolve({ filter: /^(?:https?:|data:|\/\/)/ }, () => ({ errors: [{ text: 'Remote executable imports are prohibited' }] }));
 } };
-export async function buildExtension(outdir = path.join(root, 'dist/extension'), testPlugins = []) {
+export async function buildExtension(outdir = path.join(root, 'dist/extension'), testPlugins = [], fixtureEndpoint = null) {
+  if (fixtureEndpoint !== null) {
+    const endpoint = new URL(fixtureEndpoint);
+    if (outdir === path.join(root, 'dist/extension') || !['ws:', 'wss:'].includes(endpoint.protocol) || endpoint.hostname !== '127.0.0.1' || endpoint.pathname !== '/v2/socket' || endpoint.search || endpoint.hash || endpoint.username || endpoint.password) throw new Error('Invalid private service fixture');
+  }
   await rm(outdir, { recursive: true, force: true });
   await mkdir(outdir, { recursive: true });
   await build({
@@ -18,6 +22,7 @@ export async function buildExtension(outdir = path.join(root, 'dist/extension'),
       'overlay/main': 'src/overlay/main.ts',
     },
     outdir, bundle: true, format: 'esm', platform: 'browser', target: 'chrome133',
+    define: { __FV_SERVICE_ENDPOINT__: JSON.stringify(fixtureEndpoint ?? '') },
     sourcemap: false, legalComments: 'none', logLevel: 'warning', plugins: [localImportsOnly, ...testPlugins],
   });
   await build({ absWorkingDir: root, entryPoints: ['src/content/main.ts'],
@@ -28,7 +33,8 @@ export async function buildExtension(outdir = path.join(root, 'dist/extension'),
   }
   const manifest = JSON.parse(await readFile(path.join(root, 'extension/manifest.json'), 'utf8'));
   if (manifest.manifest_version !== 3) throw new Error('MV3 manifest required');
-  await cp(path.join(root, 'extension/manifest.json'), path.join(outdir, 'manifest.json'));
+  if (fixtureEndpoint) manifest.content_security_policy.extension_pages = manifest.content_security_policy.extension_pages.replace(/connect-src[^;]*/, `connect-src ${new URL(fixtureEndpoint).origin}`);
+  await import('node:fs/promises').then(fs => fs.writeFile(path.join(outdir, 'manifest.json'), JSON.stringify(manifest, null, 2)));
   await cp(path.join(root, 'extension/THIRD_PARTY_NOTICES.txt'), path.join(outdir, 'THIRD_PARTY_NOTICES.txt'));
   for (const surface of ['popup', 'overlay', 'offscreen']) {
     const html = await readFile(path.join(outdir, surface, 'index.html'), 'utf8');

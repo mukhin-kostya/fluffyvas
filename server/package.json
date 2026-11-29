@@ -1,0 +1,21 @@
+{
+  "name": "@fluffyvas/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "build": "node ../scripts/build-server.mjs",
+    "start": "sh bin/start.sh",
+    "check-config": "node dist/check-config.js",
+    "init-key": "node dist/init-key.js"
+  },
+  "dependencies": {
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
+  }
+}

@@ -17,13 +17,13 @@ A field citation names every constrained field governed by that definition; cons
 
 **Goal**: Build/test scaffolding for the separate service without changing the installed product transport.
 
-- [ ] T001 Create the private npm workspace and pinned server-only dependencies in `package.json`, `package-lock.json`, `server/package.json`, `server/tsconfig.json` and `shared/tsconfig.json`; adapt `tsconfig.json`/`tsconfig.test.json` to isolate Node, shared and Chrome/DOM types and declare the quickstart build/test/start/check-config/init-key scripts. Follow plan Technical Context, including the typed SQLite compatibility import; add no framework or cloud SDK.
+- [X] T001 Create the private npm workspace and pinned server-only dependencies in `package.json`, `package-lock.json`, `server/package.json`, `server/tsconfig.json` and `shared/tsconfig.json`; adapt `tsconfig.json`/`tsconfig.test.json` to isolate Node, shared and Chrome/DOM types and declare the quickstart build/test/start/check-config/init-key scripts. Follow plan Technical Context, including the typed SQLite compatibility import; add no framework or cloud SDK.
 
-- [ ] T002 [P] Add separate ESM service build and subprocess test runners in `scripts/build-server.mjs` and `scripts/test-server.mjs`; honor the pinned project Node runtime, include only service production inputs, and make missing future entries fail clearly rather than report a placeholder pass. Depends on T001.
+- [X] T002 [P] Add separate ESM service build and subprocess test runners in `scripts/build-server.mjs` and `scripts/test-server.mjs`; honor the pinned project Node runtime, include only service production inputs, and make missing future entries fail clearly rather than report a placeholder pass. Depends on T001.
 
-- [ ] T003 [P] Create owned synthetic service/TLS/SQLite and native-browser fixtures in `tests/fixtures/service.ts` and `tests/fixtures/service-client.ts`, and adapt `scripts/build-test-extension.mjs` for their private build-time endpoint. Include disposable databases/profiles, explicit test-CA trust with hostname validation, fault points, network delay and teardown. Keep loopback WS injection test-only and exclude captures/profiles/secrets from output. Depends on T001.
+- [X] T003 [P] Create owned synthetic service/TLS/SQLite and native-browser fixtures in `tests/fixtures/service.ts` and `tests/fixtures/service-client.ts`, and adapt `scripts/build-test-extension.mjs` for their private build-time endpoint. Include disposable databases/profiles, explicit test-CA trust with hostname validation, fault points, network delay and teardown. Keep loopback WS injection test-only and exclude captures/profiles/secrets from output. Depends on T001.
 
-- [ ] T004 [P] Add reproducible legacy-build provenance and same-path upgrade setup in `tests/fixtures/legacy-extension.ts` and `tests/fixtures/legacy-extension.json` from source `3c41ef9`; retain a source/hash check, keep assets test-only and never import legacy production authority into the new service. Depends on T001.
+- [X] T004 [P] Add reproducible legacy-build provenance and same-path upgrade setup in `tests/fixtures/legacy-extension.ts` and `tests/fixtures/legacy-extension.json` from source `3c41ef9`; retain a source/hash check, keep assets test-only and never import legacy production authority into the new service. Depends on T001.
 
 **Checkpoint**: Workspace and fixtures compile; no public resources have been bought or deployed. T002–T004 may run together after T001.
 

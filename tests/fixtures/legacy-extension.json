@@ -1,0 +1,5 @@
+{
+  "revision": "3c41ef96985c5d11ec55dd4fb983e30fbc7ddf97",
+  "tree": "8f2cbffcee17a83b7f9eda62e4bd38da42e6ea91",
+  "purpose": "Synthetic same-identity legacy upgrade tests only; excluded from production artifacts"
+}

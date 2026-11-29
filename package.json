@@ -8,7 +8,7 @@
     "node": ">=26 <27"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit && tsc -p shared/tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
     "build": "node scripts/build.mjs",
     "check:build": "node scripts/check-build.mjs",
     "build:test": "node scripts/build-test-extension.mjs",
@@ -19,7 +19,10 @@
     "audit:extension": "node scripts/audit-extension.mjs",
     "test:integration": "npm run build:test && node scripts/test-unit.mjs --integration",
     "test:release": "npm run build:test && playwright test --project=release",
-    "test:performance": "npm run build:test && playwright test --project=performance"
+    "test:performance": "npm run build:test && playwright test --project=performance",
+    "test:server": "node scripts/test-server.mjs",
+    "test:upgrade": "npm run build:test && playwright test --project=upgrade",
+    "audit:server": "node scripts/audit-server.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
@@ -31,5 +34,8 @@
   },
   "dependencies": {
     "@noble/hashes": "2.4.0"
-  }
+  },
+  "workspaces": [
+    "server"
+  ]
 }

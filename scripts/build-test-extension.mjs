@@ -13,7 +13,7 @@ await buildExtension(outdir, [{ name: 'private-native-host-fixture', setup(build
     contents: await readFile(path.join(root, 'tests/fixtures/native-rtc-factory.ts'), 'utf8'),
     loader: 'ts', resolveDir: path.join(root, 'tests/fixtures'),
   }));
-} }]);
+} }], process.env.FV_TEST_ENDPOINT ?? 'ws://127.0.0.1:8787/v2/socket');
 await mkdir(path.join(outdir, 'harness'), { recursive: true });
 await build({ absWorkingDir: root, entryPoints: ['tests/fixtures/native-harness.ts'],
   outfile: path.join(outdir, 'harness/main.js'), bundle: true, format: 'esm',

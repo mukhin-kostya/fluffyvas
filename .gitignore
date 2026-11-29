@@ -15,3 +15,14 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+
+# Private service state, TLS material and crash artifacts
+.state/
+*.sqlite*
+*.db
+*.db-journal
+*.key
+*.pem
+*.crt
+*.heapsnapshot
+report.*.json
