@@ -2,6 +2,8 @@
 
 Reviewed source: **`4ca457ffbc160c2e688158748855ced1743e24df`**, 2026-11-30 local date. This review covers the WSS migration from the feature001 transport, including shared schemas, service, worker/journal, native routing, canvas/UI, packaging and operational scripts. Review was performed by AI through source tracing, reproduced failures and affected tests. Human sign-off is not required. Public host safeguards and real-person usability are separate unperformed acceptance observations.
 
+CI-only follow-up reviewed: `4537228129037b0b85b9bb7ec2fa9ed119b703e0`. Full checkout history makes the already-pinned legacy source available; the fixture and reporter expose only fixed missing-source/build codes. Production source is unchanged from the reviewed revision. Local type checking/two upgrades pass; the first Linux run's missing-history failure is explicitly retained in evidence.
+
 ## Result and limits
 
 No unresolved release-blocking code finding was identified in the reviewed paths after the corrections below. This is bounded code/test evidence, not a guarantee against compromise, malicious operators or distributed network denial of service. Public release remains blocked by the missing host/origin, actual operating/TLS observations, two-computer/network acceptance and real-participant upgrade/usability observations recorded in [evidence](../evidence/server-connection.md).
