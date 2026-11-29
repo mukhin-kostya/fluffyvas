@@ -16,6 +16,7 @@ participant, connecting, disconnecting, recovery, and server unavailability."
 ### Session 2026-11-29
 
 - Q: How should the second participant join the room? → A: The creator shares a single-use invitation code through a method of their choice. The first eligible other installation submitting it joins automatically, without creator approval.
+- Q: How long should an unused invitation code remain valid? → A: Ten minutes from creation. Reading, copying or reopening it does not extend expiry; consumption, cancellation or room termination can invalidate it earlier.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -200,7 +201,8 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
   one creator and at most one partner; tabs/windows are views, not members. Unadmitted
   installations and other rooms MUST have no access to its drawing or member data.
 - **FR-003**: Creation/join MUST require explicit action after disclosure. The creator
-  receives an unpredictable private invitation valid for at most ten minutes from creation;
+  receives an unpredictable private invitation valid for ten minutes from creation,
+  unless consumed, cancelled or invalidated by room termination earlier;
   reading/copying/reopening it MUST NOT renew expiry. The creator MUST be able to cancel
   a pending invitation, clearing output and ending its pending room under FR-024.
 - **FR-004**: Admission MUST select the first eligible joining installation exclusively
@@ -315,8 +317,9 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
   follow the existing FR-014 deadline or purge before serving/rendering on next activation.
   Remote deletion MUST NOT be claimed without acknowledgement; old codes/results cannot
   revive ended local access.
-- **FR-025**: Unjoined invitation/room data and access MUST expire within ten minutes
-  from creation and clear within five seconds of expiry, or before serving/rendering
+- **FR-025**: Unjoined invitation/room data and access MUST expire ten minutes from
+  creation, or earlier on cancellation/room termination, and clear within five seconds
+  of expiry, or before serving/rendering
   after inactivity. Interrupted-room data follows FR-014/024. Only bounded non-secret
   replay/admission metadata may survive clearing for at most ten minutes; it contains
   no pixels, reusable credentials or connection material. Local preferences are the
@@ -338,7 +341,8 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
 - **Participant**: One extension installation with room-scoped access as creator or partner;
   tabs are views, and membership does not establish a real-world person's identity.
 - **Invitation**: Private expiring admission to a pending room, with creator, creation
-  time, remaining lifetime and consumed/cancelled/expired state; admits one partner only.
+  time, fixed expiry ten minutes after creation, remaining lifetime and
+  consumed/cancelled/expired state; admits one partner only.
 - **Shared Room**: Two fixed membership slots, admission state, confirmed drawing,
   presence/readiness and recovery deadline; ends when either member leaves.
 - **Member Access**: Authority to resume as the same member until revocation/expiry,
