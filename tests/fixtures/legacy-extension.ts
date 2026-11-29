@@ -8,7 +8,9 @@ export async function legacyExtension() {
   const root = process.cwd();
   const provenance = JSON.parse(await readFile(path.join(root, 'tests/fixtures/legacy-extension.json'), 'utf8')) as { revision: string; tree: string };
   if (!/^[a-f0-9]{40}$/.test(provenance.revision) || !/^[a-f0-9]{40}$/.test(provenance.tree)) throw new Error('LEGACY_PROVENANCE_INVALID');
-  const tree = (await exec('git', ['rev-parse', `${provenance.revision}^{tree}`], { cwd: root })).stdout.trim();
+  let tree: string;
+  try { tree = (await exec('git', ['rev-parse', `${provenance.revision}^{tree}`], { cwd: root })).stdout.trim(); }
+  catch { throw new Error('LEGACY_SOURCE_UNAVAILABLE'); }
   if (tree !== provenance.tree) throw new Error('LEGACY_TREE_CHANGED');
   const directory = await mkdtemp(path.join(tmpdir(), 'fluffyvas-legacy-'));
   try {
