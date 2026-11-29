@@ -21,11 +21,10 @@ test('the sole authorized canvas follows current granted tabs and reloads withou
     await expect.poll(() => pair.ownerHost.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(1);
     await expect(pair.ownerPopup.getByRole('status')).toHaveText('Connected');
     await expect(pair.guestPopup.getByRole('status')).toHaveText('Connected');
-    const counts = await pair.ownerPopup.evaluate(() => chrome.runtime.sendMessage('fluffyvas-test-summary')) as Record<string, number>;
-    expect(counts.hello).toBe(1);
+    expect(pair.service.store.rooms().length).toBe(1);
   } finally { await pair.close(); }
 });
-test('worker termination retires old channels and rehydrates a new view while offscreen RTC survives', async () => {
+test('worker termination retires old channels and rehydrates a new view with fresh WSS ownership', async () => {
   const pair = await pairedUi();
   try {
     const session = await pair.first.context.newCDPSession(pair.ownerHost);
@@ -39,21 +38,20 @@ test('worker termination retires old channels and rehydrates a new view while of
     const version = versions.find(value => value.runningStatus === 'running')!;
     const oldFrame = pair.owner;
     await session.send('ServiceWorker.stopWorker', { versionId: version.versionId });
-    await expect.poll(() => oldFrame.isDetached()).toBe(true);
+    await expect.poll(() => oldFrame.isDetached()).toBe(true);await pair.ownerPopup.reload();
     await expect.poll(() => pair.ownerHost.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(1);
     const restored = pair.ownerHost.frames().find(frame => frame.url().endsWith('/overlay/index.html'))!;
     await expect(restored.getByLabel('Shared pixel canvas', { exact: true })).toBeVisible();
     await expect(pair.guestPopup.getByRole('status')).toHaveText('Connected');
-    const counts = await restored.evaluate(() => chrome.runtime.sendMessage('fluffyvas-test-summary')) as Record<string, number>;
-    expect(counts.hello).toBe(1); await session.detach();
+    expect(pair.service.store.rooms().length).toBe(1);await session.detach();
   } finally { await pair.close(); }
 });
-test('normal-window focus selects one view and a non-normal window retires it without closing RTC', async () => {
+test('normal-window focus selects one view and a non-normal window retires it without ending the room', async () => {
   const pair = await pairedUi();
   try {
     const worker = pair.first.context.serviceWorkers()[0]!;
     const pending = pair.first.context.waitForEvent('page');
-    await worker.evaluate(url => chrome.windows.create({ url, type: 'normal', focused: true }), pair.ownerHost.url());
+    const normal=await worker.evaluate(url => chrome.windows.create({ url, type: 'normal', focused: true }), pair.ownerHost.url());
     const other = await pending; await other.waitForLoadState();
     await expect.poll(() => pair.ownerHost.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(0);
     await expect.poll(() => other.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(1);
@@ -64,7 +62,10 @@ test('normal-window focus selects one view and a non-normal window retires it wi
     await expect(pair.guestPopup.getByRole('status')).toHaveText('Connected');
     if (!popup?.id) throw new Error('Native fixture popup unavailable');
     await worker.evaluate(id => chrome.windows.remove(id), popup.id);
-    // Closing this popup returns Chrome to its most recently focused normal window.
+    // API removal need not restore OS focus in headless Chrome; select the normal window explicitly.
+    if(normal?.id===undefined)throw new Error('FIXTURE_WINDOW_UNAVAILABLE');
+    await worker.evaluate(id=>chrome.windows.update(id,{focused:true}),normal.id);await other.bringToFront();
+    await expect.poll(()=>worker.evaluate(async()=>{const w=await chrome.windows.getLastFocused();return w.focused&&w.type==='normal';})).toBe(true);
     await expect.poll(() => other.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(1);
     expect(pair.ownerHost.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(0);
     await expect(pair.ownerPopup.getByRole('status')).toHaveText('Connected');

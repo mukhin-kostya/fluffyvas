@@ -26,7 +26,7 @@ test('native browser WSS clients persist invitation across closure and prove mut
         await a.evaluate(() => globalThis.__fvRoomTest.stop());
         await a.reload();
         await a.evaluate(() => globalThis.__fvRoomTest.startRoom());
-        expect((await a.evaluate(() => globalThis.__fvRoomTest.invitation())).invitation === original).toBe(true);
+        await expect.poll(async()=>(await a.evaluate(() => globalThis.__fvRoomTest.invitation())).invitation===original).toBe(true);
         await b.evaluate(invitation => globalThis.__fvRoomTest.join(invitation), output.invitation);
         await expect.poll(async () => (await a.evaluate(() => globalThis.__fvRoomTest.status())).state).toBe('connected');
         await expect.poll(async () => (await b.evaluate(() => globalThis.__fvRoomTest.status())).state).toBe('connected');

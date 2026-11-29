@@ -7,10 +7,10 @@ test('page-created frames and forged bootstrap/preferences messages cannot consu
       for (let n = 0; n < 12; n++) {
         const frame = document.createElement('iframe'); frame.src = `chrome-extension://${id}/overlay/index.html`;
         frame.style.display = 'none'; frame.dataset.attacker = 'true';
-        frame.onload = () => frame.contentWindow?.postMessage({ v: 1, type: 'view.bootstrap', messageNo: 1, mountCapability: 'A'.repeat(43) }, '*');
+        frame.onload = () => frame.contentWindow?.postMessage({ v: 2, type: 'view.bootstrap', messageNo: 1, mountCapability: 'A'.repeat(43) }, '*');
         document.body.append(frame);
       }
-      window.postMessage({ v: 1, type: 'preferences.commit', payload: { target: 'color', color: 7 } }, '*');
+      window.postMessage({ v: 2, type: 'preferences.commit', payload: { target: 'color', color: 7 } }, '*');
     }, pair.first.extensionId);
     await expect.poll(() => pair.ownerHost.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(13);
     for (const frame of pair.ownerHost.frames().filter(frame => frame !== pair.owner && frame.url().endsWith('/overlay/index.html')))

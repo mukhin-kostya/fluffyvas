@@ -184,21 +184,21 @@ A field citation names every constrained field governed by that definition; cons
 
 ### Tests
 
-- [ ] T053 [P] [US5] Rebind native continuity/site tests in `tests/e2e/tab-continuity.spec.ts` and `tests/e2e/site-access.spec.ts` to the service; assert room/member continuity, old document/view rejection, returning snapshots/fresh proof, no auto permission prompts and independent popup operation without an overlay.
+- [X] T053 [P] [US5] Rebind native continuity/site tests in `tests/e2e/tab-continuity.spec.ts` and `tests/e2e/site-access.spec.ts` to the service; assert room/member continuity, old document/view rejection, returning snapshots/fresh proof, no auto permission prompts and independent popup operation without an overlay.
 
-- [ ] T054 [P] [US5] Rebind geometry/hostile-page/accessibility checks in `tests/e2e/placement.spec.ts`, `tests/e2e/hostile-page.spec.ts` and `tests/e2e/accessibility.spec.ts`; exercise four handles, exit/cancel/focus, compact/zoom/resize, local preferences, keyboard/text cues and zero unrelated DOM/browser effects.
+- [X] T054 [P] [US5] Rebind geometry/hostile-page/accessibility checks in `tests/e2e/placement.spec.ts`, `tests/e2e/hostile-page.spec.ts` and `tests/e2e/accessibility.spec.ts`; exercise four handles, exit/cancel/focus, compact/zoom/resize, local preferences, keyboard/text cues and zero unrelated DOM/browser effects.
 
 ### Implementation
 
-- [ ] T055 [US5] Adapt `src/background/active-view.ts`, `src/background/view-leases.ts` and `src/background/view-state.ts` to the worker room epoch and exact current native document; revoke obsolete authority before new editing and provide the current accepted/confirmed snapshot with conservatively re-anchored proof on return.
+- [X] T055 [US5] Adapt `src/background/active-view.ts`, `src/background/view-leases.ts` and `src/background/view-state.ts` to the worker room epoch and exact current native document; revoke obsolete authority before new editing and provide the current accepted/confirmed snapshot with conservatively re-anchored proof on return.
 
-- [ ] T056 [US5] Preserve/adapt isolated shell/bootstrap and placement in `src/content/bootstrap.ts`, `src/content/shell.ts`, `src/content/placement.ts`, `src/overlay/movement.ts` and `src/overlay/compact.ts`; use runtime v2 bootstrap/lease gates without reading unrelated page content or treating remote values as DOM operations. Keep existing geometry fixes unless a test demonstrates a required change.
+- [X] T056 [US5] Preserve/adapt isolated shell/bootstrap and placement in `src/content/bootstrap.ts`, `src/content/shell.ts`, `src/content/placement.ts`, `src/overlay/movement.ts` and `src/overlay/compact.ts`; use runtime v2 bootstrap/lease gates without reading unrelated page content or treating remote values as DOM operations. Keep existing geometry fixes unless a test demonstrates a required change.
 
-- [ ] T057 [US5] Bind local preference/site commands in `src/background/preferences.ts`, `src/background/preference-commands.ts`, `src/background/site-access.ts` and `src/popup/site-access.ts` to the runtime contract; shell writes position only, bound ready controls change color, service/peer cannot change settings and permission loss removes the overlay without ending the room.
+- [X] T057 [US5] Bind local preference/site commands in `src/background/preferences.ts`, `src/background/preference-commands.ts`, `src/background/site-access.ts` and `src/popup/site-access.ts` to the runtime contract; shell writes position only, bound ready controls change color, service/peer cannot change settings and permission loss removes the overlay without ending the room.
 
-- [ ] T058 [US5] Complete local-only UI integration in `src/overlay/bootstrap.ts`, `src/overlay/main.ts`, `src/overlay/palette.ts` and `src/popup/main.ts`: preserve preferences across navigation/Leave/upgrade, enforce one view, keep status/permission states independent and verify all controls are named, keyboard accessible and not color-only.
+- [X] T058 [US5] Complete local-only UI integration in `src/overlay/bootstrap.ts`, `src/overlay/main.ts`, `src/overlay/palette.ts` and `src/popup/main.ts`: preserve preferences across navigation/Leave/upgrade, enforce one view, keep status/permission states independent and verify all controls are named, keyboard accessible and not color-only.
 
-- [ ] T059 [US5] Run the 30 tab/reload and 20 scroll trials with native Chrome and T053/T054; record usability-after-return timing, scroll drift, unintended-cell counts, preference preservation and isolation outcomes in `docs/evidence/server-connection.md` against SC-005.
+- [X] T059 [US5] Run the 30 tab/reload and 20 scroll trials with native Chrome and T053/T054; record usability-after-return timing, scroll drift, unintended-cell counts, preference preservation and isolation outcomes in `docs/evidence/server-connection.md` against SC-005.
 
 **Checkpoint**: All five story acceptance groups have their own repeatable checks. Remaining packaging, operational and real-user/network evidence is cross-cutting and mandatory before release.
 

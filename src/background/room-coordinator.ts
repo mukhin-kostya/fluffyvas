@@ -25,6 +25,7 @@ export class RoomCoordinator {
     member: MemberRecord | null = null;
     private pending: PendingAdmission | null = null;
     private data: WssClient | null = null;
+    private reconciled=false;
     private preparing: WssClient | null = null;
     private currentView: RoomView | null = null;
     private discarded = false;
@@ -270,7 +271,7 @@ export class RoomCoordinator {
             const old = this.data;
             this.data = null;
             old?.close();
-            this.data = client;
+            this.data = client;this.reconciled=false;
             this.proofUntil = 0;
             this.proofNonce = null;
             this.phase = wasMember ? 'reconnecting' : ('kind' in record && record.kind === 'join' ? 'joining' : 'creating');
@@ -317,12 +318,12 @@ export class RoomCoordinator {
                 else
                     await this.mutateMember(client, epoch, m => this.applyView(m, p.view, Math.floor(issuedWall), true));
                 this.connection(epoch, client);
-                this.pending = null;
+                this.pending = null;this.reconciled=true;
                 this.currentView = p.view;
                 this.answeredRounds.clear();
                 this.proofUntil = 0;
                 this.needsRetry = p.view.retryRequired;
-                this.phase = p.view.partnerId ? 'synchronizing' : 'waiting';
+                this.phase = p.view.retryRequired?'error':p.view.partnerId ? 'synchronizing' : 'waiting';
                 this.error = null;
                 this.applied(client);
                 this.askProof();
@@ -411,11 +412,10 @@ export class RoomCoordinator {
             case 'canvas.obsolete': throw new ServiceFault('STATE_MISMATCH');
             case 'room.state': {
                 this.proofUntil = 0;
-                this.phase = frame.payload.state;
-                this.error = frame.payload.code;
-                this.needsRetry = frame.payload.state === 'error';
-                if (this.member && this.needsRetry)
-                    await this.mutateMember(client, epoch, m => { m.retryRequired = true; });
+                this.needsRetry=frame.payload.state==='error'||this.member?.retryRequired===true;
+                this.phase=this.needsRetry?'error':frame.payload.state;
+                this.error=frame.payload.code??(this.needsRetry?this.error:null);
+                if(this.member&&(this.needsRetry||frame.payload.invitationRemainingMs===0&&this.member.invitationSecret!==null))await this.mutateMember(client,epoch,m=>{if(this.needsRetry)m.retryRequired=true;if(frame.payload.invitationRemainingMs===0){m.invitationSecret=null;m.invitationExpiresAt=null;}});
                 this.connection(epoch, client);
                 if (!this.needsRetry)
                     void client.request('sync.request', {}, 30000).catch(e => this.commandFailed(epoch, e, client));
@@ -521,6 +521,7 @@ export class RoomCoordinator {
         this.change();
     }
     private lost(code: ErrorCode): void {
+        this.reconciled=false;
         if (['PROTOCOL_VIOLATION', 'STATE_MISMATCH', 'RATE_LIMITED', 'STORAGE_FAILED', 'CLOCK_UNSAFE', 'ATTEMPT_SUPERSEDED'].includes(code)) {
             this.fault(code, true);
             return;
@@ -589,6 +590,7 @@ export class RoomCoordinator {
         expiresInMs: number;
     } {
         const m = this.member, now = Date.now();
+        if(!this.reconciled)return {invitation:null,expiresInMs:0};
         if (this.leaving || now < this.lastWall)
             return { invitation: null, expiresInMs: 0 };
         try {

@@ -65,6 +65,7 @@ async function handle(context: LocalContext, message: RoomRequest): Promise<unkn
             await site.refresh();
             if (context.kind === 'overlay')
                 requireValue(leases.valid(context));
+            if(context.kind==='popup'&&site.status==='granted'&&!shellMounted())await site.inject(true);
             return view(context);
         case 'room.create': return room.create();
         case 'room.join': return room.join(message.payload.invitation);
@@ -108,11 +109,20 @@ async function broadcast(): Promise<void> {
     }
 }
 let activeScheduled = false;
-function scheduleActive(): void {
+function shellMounted():boolean{return router.contexts.some(context=>context.kind==='shell'&&leases.shell(context));}
+function scheduleActive(attempt=0): void {
     if (activeScheduled)
         return;
     activeScheduled = true;
-    setTimeout(() => { activeScheduled = false; void initialized.then(() => site.inject()).then(scheduleBroadcast).catch(() => { }); }, 0);
+    setTimeout(() => {
+        activeScheduled = false;
+        void initialized.then(()=>site.inject(attempt>0&&!shellMounted())).then(()=>{
+            scheduleBroadcast();
+            // Native disconnect delivery can trail an earlier injection. Retry the
+            // authorized document after its obsolete shell has finished disposal.
+            if(!shellMounted()&&attempt<4&&!['unsupported','not-granted'].includes(site.status))setTimeout(()=>scheduleActive(attempt+1),100);
+        }).catch(()=>{});
+    }, 0);
 }
 function retire(reason: 'inactive-view' | 'document-changed' | 'permission-removed'): void {
     site.invalidate(reason);
