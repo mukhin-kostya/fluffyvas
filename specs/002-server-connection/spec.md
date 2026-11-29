@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft — ready for clarification or planning
+**Status**: Draft — clarification complete; ready for planning
 
 **Input**: User description, translated into English: "Create a specification for
 migration to a server connection. Preserve shared drawing for two people, the canvas
@@ -19,6 +19,7 @@ participant, connecting, disconnecting, recovery, and server unavailability."
 - Q: How long should an unused invitation code remain valid? → A: Ten minutes from creation. Reading, copying or reopening it does not extend expiry; consumption, cancellation or room termination can invalidate it earlier.
 - Q: How long should the room and drawing remain recoverable after either participant loses contact? → A: Ten minutes after the last confirmed mutual contact. Fresh synchronized contact with both participants keeps an active room alive without a fixed total duration; lone activity or retries do not extend recovery retention.
 - Q: Should the room and confirmed drawing survive a server restart? → A: Yes. The service saves the current room and confirmed canvas until termination or expiry, without drawing-version history. Restart recovery preserves the original retention deadline rather than resetting it.
+- Q: What should happen when either participant selects Leave session? → A: End the room for both participants, revoke access and delete its canvas. Starting again requires a fresh invitation. Local clearing is independent of service availability; remote deletion is acknowledged when reachable or follows the existing expiry deadline.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -135,7 +136,8 @@ session records, retry interrupted deletion, and observe invitation/recovery exp
 **Acceptance Scenarios**:
 
 1. **Given** a live room, **When** either member leaves, **Then** local session material
-   clears; the reachable service ends the room and notifies the partner to clear it.
+   clears; the reachable service permanently ends the room for both, revokes access,
+   deletes its drawing and notifies the partner to clear it.
 2. **Given** an unreachable service, **When** a member leaves, **Then** local Leave
    completes independently and prevents local resume; no unacknowledged remote deletion
    is claimed, and remote records expire by their existing deadline.
@@ -145,6 +147,9 @@ session records, retry interrupted deletion, and observe invitation/recovery exp
    stays locked, the incomplete scope is identified and retry does not revive the session.
 5. **Given** copied invitations, **When** the room ends, **Then** they cannot reopen it;
    the UI explains that external conversation/clipboard copies cannot be erased.
+6. **Given** a member has explicitly left, **When** they reopen FluffyVas or choose Retry,
+   **Then** the old room cannot resume during the recovery window; starting again needs
+   a fresh invitation and a new blank room.
 
 ---
 
@@ -315,8 +320,11 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
   violations close the offending connection and lock affected editing with explicit Retry;
   valid duplicates are harmless. Malicious traffic MUST NOT affect other rooms or create
   unbounded work. Bounded outgoing congestion MUST NOT be misreported as malicious input.
-- **FR-024**: Leave by either member MUST end the room upon service acknowledgement,
-  revoke access/invitations and clear drawing/pending work/access material. Local clearing
+- **FR-024**: Leave by either member MUST request permanent termination for both members;
+  upon service acknowledgement it MUST end the room, revoke both members' access and
+  invitations, and clear drawing/pending work/access material. An installation that left
+  MUST NOT resume that room during the recovery window; starting again requires a fresh
+  invitation and new room. Local clearing
   MUST complete or show a locked deletion error within five seconds; reachable service
   and notified partner MUST clear within five seconds of receipt. Unreachable components
   follow the existing FR-014 deadline or purge before serving/rendering on next activation.
@@ -393,7 +401,8 @@ members; hostile-member containment does not.
   unrelated pages, rooms, preferences, permissions, clipboard or browser actions. Across
   20 concurrent-join races, each invitation admits at most one partner.
 - **SC-008**: Every Leave/expiry/storage-failure check meets FR-024/025 deletion deadlines;
-  no old invitation or delayed result restores access. Diagnostics/app-managed backups
+  either member's acknowledged Leave ends access for both, and no Retry, old invitation
+  or delayed result restores it. Diagnostics/app-managed backups
   contain zero test drawing content or reusable access material.
 - **SC-009**: At least 9 of 10 usability participants distinguish Waiting for partner,
   Connected, Reconnecting and Service unavailable and identify the next action unaided.
@@ -426,6 +435,9 @@ members; hostile-member containment does not.
   until termination/expiry, preserving the existing deadline. Drawing-version history,
   indefinite archives, undo, export, chat, solo/offline drawing and more than two members
   are excluded.
+- Explicit Leave by either member ends the shared room for both and deletes its canvas
+  under FR-024. Recovery retention applies to interruptions without Leave. A new session
+  after Leave requires a fresh invitation and starts with a blank drawing.
 - Deployment targets no recurring infrastructure charges within suitable free usage
   allowances. Provider, enforceable limits, deployment credentials and capacity are
   planning dependencies; this specification authorizes no paid resources.
