@@ -3,7 +3,7 @@
 **Feature**: `002-server-connection`; current Git branch: `main`.
 **Input**: [plan](plan.md), [spec](spec.md), [research](research.md), [data model](data-model.md), [service protocol](contracts/service-protocol.md), [extension runtime](contracts/extension-runtime.md), [deployment](contracts/deployment.md), [migration/validation](contracts/migration-validation.md), [quickstart](quickstart.md).
 **Governance**: [Constitution v4.0.0](../../.specify/memory/constitution.md).
-**Status**: Generated work list; no implementation or acceptance outcome is asserted.
+**Status**: Local implementation and AI review completed at `4ca457f`;64/71 tasks completed. T062/T063/T065/T066 retain their missing production/Linux inputs; T068–T070 retain actual host/network/participant observations. See [evidence](../../docs/evidence/server-connection.md) for exact completed checks and limits.
 
 Tests are included because the specification explicitly requires observable success/failure scenarios and measurable acceptance, reinforced by constitution V. For each changed behavior, write its tests before implementation, demonstrate the relevant failure, then implement and run them. Use synthetic data and sanitized aggregate output. A checkbox means the described work and its verification actually completed; unavailable host, physical-network or usability observations remain unchecked with the missing prerequisite recorded.
 
@@ -66,15 +66,15 @@ A field citation names every constrained field governed by that definition; cons
 
 ### Tests
 
-- [ ] T016 [P] [US1] Add admission/service contract tests in `tests/server/admission.test.ts` and `tests/contract/service-admission.test.ts`: grant preparation/commit, lost replies, altered semantic repeats, pre-commit cancellation/replay after metadata GC, first eligible guest, selected-join repeat after invitation consumption and 20 concurrent-join races. Inject malformed/privileged/flood input from a selected member and cross-room outsiders; only the offending member may trigger its room retry barriers, with no effects on unrelated state. Add the U1 regression: Leave -> all room/prepare/end records collected -> restart with unchanged signing key and wall time inside the original grant interval -> reject the old commit and pre-commit end without recreating either record. Test stale prepare-cache rejection without re-signing/renewal, same-process rollback latch/clock correction, and committed-member resume under a new generation with unchanged retention.
+- [X] T016 [P] [US1] Add admission/service contract tests in `tests/server/admission.test.ts` and `tests/contract/service-admission.test.ts`: grant preparation/commit, lost replies, altered semantic repeats, pre-commit cancellation/replay after metadata GC, first eligible guest, selected-join repeat after invitation consumption and 20 concurrent-join races. Inject malformed/privileged/flood input from a selected member and cross-room outsiders; only the offending member may trigger its room retry barriers, with no effects on unrelated state. Add the U1 regression: Leave -> all room/prepare/end records collected -> restart with unchanged signing key and wall time inside the original grant interval -> reject the old commit and pre-commit end without recreating either record. Test stale prepare-cache rejection without re-signing/renewal, same-process rollback latch/clock correction, and committed-member resume under a new generation with unchanged retention.
 
-- [ ] T017 [P] [US1] Add native popup/initial-readiness tests in `tests/e2e/pairing.spec.ts` and `tests/contract/room-runtime.test.ts` for disclosure consent, single room, explicit Copy, popup closure during create/join, same-code restore, input preservation and intent fencing, plus no-ready-on-open, sender separation and real legacy-to-new extension reload with T004. Inject invalid service frames and verify no preference/permission/clipboard/navigation/arbitrary-storage effects. Use the new service fixtures, not RTC substitution.
+- [X] T017 [P] [US1] Add native popup/initial-readiness tests in `tests/e2e/pairing.spec.ts` and `tests/contract/room-runtime.test.ts` for disclosure consent, single room, explicit Copy, popup closure during create/join, same-code restore, input preservation and intent fencing, plus no-ready-on-open, sender separation and real legacy-to-new extension reload with T004. Inject invalid service frames and verify no preference/permission/clipboard/navigation/arbitrary-storage effects. Use the new service fixtures, not RTC substitution.
 
 ### Implementation
 
 - [X] T018 [US1] Implement signed prepare/cache/commit and member admission in `server/src/admission.ts` using contracts/service-protocol.md and T012 records. Bind semantic request hashes and independent tokens, persist before responses, consume the invitation atomically, authenticate selected repeats before unused-invitation checks and never initialize a missing room on join/resume. Atomically consume PrepareRecord.committed with first room creation and reject missing-room replay after that marker or prepare metadata was lost; never substitute a blank room. Bind the signed Grant.generation and HMAC preimage to the current process epoch; reject stale grants/cache repeats with ATTEMPT_SUPERSEDED, never re-sign them or reuse their locator, and release only uncommitted old-generation reservations while preserving live-room reservations.
 
-- [ ] T019 [US1] Implement the room reducer and minimum safe cancellation/end handlers in `server/src/room.ts`, dispatching from `server/src/main.ts`: serialized membership, higher-attempt replacement, expiry rechecks and pre-commit tombstones with reserved capacity. US1 cancellation must already delete/revoke safely; T047 later integrates every drawing/recovery/pressure branch.
+- [X] T019 [US1] Implement the room reducer and minimum safe cancellation/end handlers in `server/src/room.ts`, dispatching from `server/src/main.ts`: serialized membership, higher-attempt replacement, expiry rechecks and pre-commit tombstones with reserved capacity. US1 cancellation must already delete/revoke safely; T047 later integrates every drawing/recovery/pressure branch.
 
 - [X] T020 [US1] Implement initial snapshot/applied synchronization and paired presence in `server/src/presence.ts`, wired to `server/src/room.ts`. Govern [`paired round.roundId`, `paired round.nonce`, `paired round.issuedAt`, `paired round.expiresAt`, `paired round.prefix`, `paired round.connections`, `paired round.answered`](data-model.md#3-volatile-process-state) and the last-completed lease per [data-model §3](data-model.md#3-volatile-process-state); keep renewal separate from a valid prior lease, pin a confirmed prefix and persist mutual-contact issuance only after both current members answer. Opening sockets or lone activity cannot establish readiness.
 
@@ -90,7 +90,7 @@ A field citation names every constrained field governed by that definition; cons
 
 - [X] T026 [US1] Project initial room status/readiness in `src/background/view-state.ts`, `src/content/bootstrap.ts`, `src/overlay/bootstrap.ts` and `src/overlay/status.ts`; update the minimal shell-to-child bootstrap version now, then use exact runtime output shapes and correlated proof, keep popup canvas/lease null and prevent shell access to canvas/secrets. Native view reads may only shorten proof lifetime; returning snapshots alone do not unlock.
 
-- [ ] T027 [US1] Run T016/T017 with native extension/service fixtures and record source revision and aggregate admission/readiness outcomes in `docs/evidence/server-connection.md`; verify every US1 acceptance scenario, including reachable cancellation, no extra rooms and no secret diagnostics. Do not describe local fixtures as public-network acceptance.
+- [X] T027 [US1] Run T016/T017 with native extension/service fixtures and record source revision and aggregate admission/readiness outcomes in `docs/evidence/server-connection.md`; verify every US1 acceptance scenario, including reachable cancellation, no extra rooms and no secret diagnostics. Do not describe local fixtures as public-network acceptance.
 
 **Checkpoint**: Invitation/blank-canvas readiness is independently verifiable. This is an admission milestone; useful drawing MVP additionally needs US2. Basic cancellation/expiry protection is already active.
 
@@ -101,9 +101,9 @@ A field citation names every constrained field governed by that definition; cons
 
 ### Tests
 
-- [ ] T028 [P] [US2] Add drawing contract/SQLite cut-point tests in `tests/server/drawing.test.ts` and `tests/contract/service-drawing.test.ts` for revision order, counter gaps/overflow, exact/altered/obsolete repeats, both applied watermarks, bounded pending receipts and restart between commit and reply. Verify accepted-unconfirmed work is preserved.
+- [X] T028 [P] [US2] Add drawing contract/SQLite cut-point tests in `tests/server/drawing.test.ts` and `tests/contract/service-drawing.test.ts` for revision order, counter gaps/overflow, exact/altered/obsolete repeats, both applied watermarks, bounded pending receipts and restart between commit and reply. Verify accepted-unconfirmed work is preserved.
 
-- [ ] T029 [P] [US2] Rebind native drawing/pending tests in `tests/e2e/drawing.spec.ts` and `tests/integration/room-drawing.test.ts` to the service; pause partner application, trigger pointer exit/cancel/focus loss and readiness loss, and assert correct crossed cells, visible pending/discarded work and zero solo queue.
+- [X] T029 [P] [US2] Rebind native drawing/pending tests in `tests/e2e/drawing.spec.ts` and `tests/integration/room-drawing.test.ts` to the service; pause partner application, trigger pointer exit/cancel/focus loss and readiness loss, and assert correct crossed cells, visible pending/discarded work and zero solo queue.
 
 ### Implementation
 
@@ -117,9 +117,9 @@ A field citation names every constrained field governed by that definition; cons
 
 - [X] T034 [US2] Bind `src/overlay/input.ts` and `src/overlay/palette.ts` to current view lease/two-member readiness and typed draw admission; preserve the established grid/palette, final in-bounds exit segment, terminated held re-entry and local-only color changes. A stale view, locked palette or local control gesture cannot paint.
 
-- [ ] T035 [US2] Adapt `tests/e2e/performance.spec.ts` and add `tests/server/drawing-performance.test.ts` for the spec timing envelope and 100 simultaneous-drawing trials; measure acceptance-to-partner application and end-state convergence, including duplicates/recovery. Isolate timing from functional test contention and emit aggregates only.
+- [X] T035 [US2] Adapt `tests/e2e/performance.spec.ts` and add `tests/server/drawing-performance.test.ts` for the spec timing envelope and 100 simultaneous-drawing trials; measure acceptance-to-partner application and end-state convergence, including duplicates/recovery. Isolate timing from functional test contention and emit aggregates only.
 
-- [ ] T036 [US2] Run US2 functional checks and then its isolated workload/convergence checks; record measured SC-003/004 outcomes and any limits in `docs/evidence/server-connection.md`. Preserve a pending result when the partner has not applied; do not relabel old RTC timing as WSS evidence.
+- [X] T036 [US2] Run US2 functional checks and then its isolated workload/convergence checks; record measured SC-003/004 outcomes and any limits in `docs/evidence/server-connection.md`. Preserve a pending result when the partner has not applied; do not relabel old RTC timing as WSS evidence.
 
 **Checkpoint**: US1+US2 provide a useful local-fixture MVP. It is not public release acceptance; interruption, lifecycle, browsing and final release gates remain required.
 
@@ -130,13 +130,13 @@ A field citation names every constrained field governed by that definition; cons
 
 ### Tests
 
-- [ ] T037 [P] [US3] Add service recovery/fault tests in `tests/server/recovery.test.ts` for persisted attempt replacement, late old socket callbacks, barriers, crash/restart applied/proof reset, pinned-prefix renewal during continuous drawing, near-expiry admission and no deadline renewal by lone/duplicate traffic.
+- [X] T037 [P] [US3] Add service recovery/fault tests in `tests/server/recovery.test.ts` for persisted attempt replacement, late old socket callbacks, barriers, crash/restart applied/proof reset, pinned-prefix renewal during continuous drawing, near-expiry admission and no deadline renewal by lone/duplicate traffic.
 
-- [ ] T038 [P] [US3] Rebind `tests/e2e/recovery.spec.ts` and `tests/contract/browser-restart.test.ts` to real service/process and full-browser restarts; cover unknown create/join/draw results, outage during each phase, sleep/timer delay, rollback, overlapping retry prevention and truthful explicit errors.
+- [X] T038 [P] [US3] Rebind `tests/e2e/recovery.spec.ts` and `tests/contract/browser-restart.test.ts` to real service/process and full-browser restarts; cover unknown create/join/draw results, outage during each phase, sleep/timer delay, rollback, overlapping retry prevention and truthful explicit errors.
 
 ### Implementation
 
-- [ ] T039 [US3] Complete authenticated resume/replacement/manual-barrier behavior in `server/src/admission.ts`, `server/src/room.ts` and `server/src/presence.ts` per the service contract; no missing-room initialization, old attempt callbacks or restored persisted readiness. Selected protocol errors lock both retry barriers while rejected outsiders cannot mutate them.
+- [X] T039 [US3] Complete authenticated resume/replacement/manual-barrier behavior in `server/src/admission.ts`, `server/src/room.ts` and `server/src/presence.ts` per the service contract; no missing-room initialization, old attempt callbacks or restored persisted readiness. Selected protocol errors lock both retry barriers while rejected outsiders cannot mutate them.
 
 - [X] T040 [US3] Implement unknown-outcome recovery in `src/background/room-coordinator.ts` and `src/background/room-operations.ts`: discover committed creation using saved grant/locator/token, selected join using candidate token and edits from durable receipts/watermarks. Require fresh explicit intent when no effect can safely be resumed; never silently create another room or replay an offline join. After restart, use saved member authority to reconcile a committed room; an absent room with an old-generation grant requires a fresh explicit intent/new requestId and cannot automatically prepare a replacement.
 
@@ -146,7 +146,7 @@ A field citation names every constrained field governed by that definition; cons
 
 - [X] T043 [US3] Complete actionable English recovery/status projection and controls in `src/background/view-state.ts`, `src/protocol/errors.ts`, `src/popup/recovery.ts` and `src/overlay/status.ts`; distinguish known invitation/service/presence/synchronization causes, clear obsolete authoritative errors and keep unknown causes explicit with Retry/Leave.
 
-- [ ] T044 [US3] Run 20 recoverable interruptions and the 100 no-readiness input attempts from SC-002/006 with T037/T038; record source/configuration, deadlines, preservation/discard outcomes and aggregates in `docs/evidence/server-connection.md`. Missing/unsafe state must remain locked with a fresh-invitation action.
+- [X] T044 [US3] Run 20 recoverable interruptions and the 100 no-readiness input attempts from SC-002/006 with T037/T038; record source/configuration, deadlines, preservation/discard outcomes and aggregates in `docs/evidence/server-connection.md`. Missing/unsafe state must remain locked with a fresh-invitation action.
 
 **Checkpoint**: Recoverable interruptions retain identity/work without false readiness; unsuccessful work produces a bounded actionable result. No recovery path extends retention by itself.
 
@@ -157,9 +157,9 @@ A field citation names every constrained field governed by that definition; cons
 
 ### Tests
 
-- [ ] T045 [P] [US4] Add terminal/control contract tests in `tests/server/termination.test.ts` and `tests/contract/room-termination.test.ts`: both roles, live/ended/missing state, expired optional grant with valid member token, owner end before commit, cancelled late join, old grant after GC, metadata reservation exhaustion and priority control under ordinary pressure. Include live/ended member-token authentication with a stale-generation optional grant, and reject missing-room pre-commit termination from that same stale grant without inserting a marker.
+- [X] T045 [P] [US4] Add terminal/control contract tests in `tests/server/termination.test.ts` and `tests/contract/room-termination.test.ts`: both roles, live/ended/missing state, expired optional grant with valid member token, owner end before commit, cancelled late join, old grant after GC, metadata reservation exhaustion and priority control under ordinary pressure. Include live/ended member-token authentication with a stale-generation optional grant, and reject missing-room pre-commit termination from that same stale grant without inserting a marker.
 
-- [ ] T046 [P] [US4] Adapt privacy/lifecycle checks in `tests/integration/privacy-lifecycle.test.ts` and add `tests/e2e/leave.spec.ts`; force local/server cleanup failure, offline Leave, popup close and delayed results, inspect synthetic fixed-key records/caches and assert acknowledgement scopes, no resurrection or sensitive output.
+- [X] T046 [P] [US4] Adapt privacy/lifecycle checks in `tests/integration/privacy-lifecycle.test.ts` and add `tests/e2e/leave.spec.ts`; force local/server cleanup failure, offline Leave, popup close and delayed results, inspect synthetic fixed-key records/caches and assert acknowledgement scopes, no resurrection or sensitive output.
 
 ### Implementation
 
@@ -169,11 +169,11 @@ A field citation names every constrained field governed by that definition; cons
 
 - [X] T049 [US4] Integrate cancel/Leave results, native-channel result scopes and DOM clearing in `src/background/runtime-router.ts`, `src/protocol/runtime-client.ts`, `src/protocol/message-window.ts`, `src/popup/main.ts` and `src/overlay/main.ts`; sensitive late responses cannot repopulate content. Report local failure separately from unconfirmed remote deletion; retain external-copy explanations and available local controls.
 
-- [ ] T050 [US4] Complete expiry/GC and deletion-failure paths across `server/src/expiry.ts` and `src/identity/room-expiry.ts`; apply [data-model storage/clock rules](data-model.md#5-storage-clocks-and-erasure) to invitation, pairing, mutual-contact, metadata and inactive-startup cases. Retry bounded cleanup without serving expired data or refreshing markers; distinguish logical deletion from forensic erasure.
+- [X] T050 [US4] Complete expiry/GC and deletion-failure paths across `server/src/expiry.ts` and `src/identity/room-expiry.ts`; apply [data-model storage/clock rules](data-model.md#5-storage-clocks-and-erasure) to invitation, pairing, mutual-contact, metadata and inactive-startup cases. Retry bounded cleanup without serving expired data or refreshing markers; distinguish logical deletion from forensic erasure.
 
 - [X] T051 [US4] Rework `tests/release/retention-expiry.spec.ts` for a real elapsed invitation/recovery retention observation, offline components and process restart after expiry; inspect only disposable synthetic storage and clear test artifacts. A clock-advanced unit check must never count as actual-time evidence.
 
-- [ ] T052 [US4] Run US4 automated/fault/pressure cases and the actual elapsed local retention check; record FR-024/025 deadlines, deletion scopes and storage/log inspection outcomes in `docs/evidence/server-connection.md`. Keep any failed or unperformed observation open instead of inferring deletion from UI.
+- [X] T052 [US4] Run US4 automated/fault/pressure cases and the actual elapsed local retention check; record FR-024/025 deadlines, deletion scopes and storage/log inspection outcomes in `docs/evidence/server-connection.md`. Keep any failed or unperformed observation open instead of inferring deletion from UI.
 
 **Checkpoint**: Complete lifecycle behavior is verified with scope-aware claims; terminal results and old codes cannot restore local or service authority.
 
@@ -206,21 +206,21 @@ A field citation names every constrained field governed by that definition; cons
 
 **Goal**: Ship one reviewed transport, with honest evidence and an operable self-hosted service. No task below authorizes buying infrastructure.
 
-- [ ] T060 Remove retired production modules/assets in `src/offscreen/`, `src/background/coordinator-link.ts`, `src/background/offscreen-owner.ts`, `src/protocol/manual-codec.ts`, `src/protocol/peer-validation.ts`, `src/protocol/handshake.ts`, `src/protocol/sequencer.ts`, `src/protocol/follower.ts`, `src/protocol/recovery.ts`, `src/protocol/effects.ts` and obsolete identity certificate/session/replay modules per contracts/migration-validation.md. Remove imports/RTC authority, preserving necessary shared primitives and the guarded legacy purge only.
+- [X] T060 Remove retired production modules/assets in `src/offscreen/`, `src/background/coordinator-link.ts`, `src/background/offscreen-owner.ts`, `src/protocol/manual-codec.ts`, `src/protocol/peer-validation.ts`, `src/protocol/handshake.ts`, `src/protocol/sequencer.ts`, `src/protocol/follower.ts`, `src/protocol/recovery.ts`, `src/protocol/effects.ts` and obsolete identity certificate/session/replay modules per contracts/migration-validation.md. Remove imports/RTC authority, preserving necessary shared primitives and the guarded legacy purge only.
 
-- [ ] T061 Replace remaining RTC/offscreen/certificate test assumptions in `tests/unit/`, `tests/integration/`, `tests/contract/` and `tests/fixtures/extension.ts`, `tests/fixtures/native-harness.ts`, `tests/fixtures/paired-ui.ts`; remove `tests/fixtures/controlled-rtc.ts` and `tests/fixtures/native-rtc-factory.ts` after service faults replace their behavioral coverage. Keep only the isolated pinned legacy upgrade fixture, never production dual mode.
+- [X] T061 Replace remaining RTC/offscreen/certificate test assumptions in `tests/unit/`, `tests/integration/`, `tests/contract/` and `tests/fixtures/extension.ts`, `tests/fixtures/native-harness.ts`, `tests/fixtures/paired-ui.ts`; remove `tests/fixtures/controlled-rtc.ts` and `tests/fixtures/native-rtc-factory.ts` after service faults replace their behavioral coverage. Keep only the isolated pinned legacy upgrade fixture, never production dual mode.
 
 - [ ] T062 [P] Update `scripts/build.mjs`, `scripts/build-test-extension.mjs`, `scripts/check-build.mjs` and `scripts/audit-extension.mjs`, and add `scripts/audit-server.mjs`: require one real configured origin in production, exact WSS CSP, preserve extension identity, remove offscreen resources/permission and old STUN/no-WebSocket assertions, reject RTC/FV1/plain-WS/fetch/test hooks/diagnostics. Verify the private build endpoint from T003 remains test-only, and exercise production WSS in `tests/e2e/extension-load.spec.ts` without assuming a new service host permission.
 
 - [ ] T063 [P] Provide `server/bin/start.sh`, `server/deploy/fluffyvas.service`, `server/deploy/cert-renew-hook.sh`, `server/src/check-config.ts` and `server/src/init-key.ts` per the deployment contract: shared lifetime flock, unprivileged direct TLS, protected key/cert ownership, safe renewal/reload, effective storage/resource checks, no secret output or silent key overwrite. Add process/config and competing-writer startup checks in `tests/server/deployment.test.ts`; do not touch a real host in this repository task. Verify each launch initializes a fresh non-restored generation before bind with the same key file; process restart must preserve existing membership tokens/deadlines while invalidating outstanding creation grants.
 
-- [ ] T064 [P] Update `README.md` and create `docs/server-operations.md` and `docs/server-data-flow.md` with the single authoritative data flow, privacy/admission/retention explanation, existing-host prerequisites, command/config setup and failure/renewal/cleanup runbook. Preserve historical feature001 evidence as history, not current instructions or WSS proof.
+- [X] T064 [P] Update `README.md` and create `docs/server-operations.md` and `docs/server-data-flow.md` with the single authoritative data flow, privacy/admission/retention explanation, existing-host prerequisites, command/config setup and failure/renewal/cleanup runbook. Preserve historical feature001 evidence as history, not current instructions or WSS proof.
 
 - [ ] T065 Wire every quickstart command into `package.json`, `scripts/test-unit.mjs`, the resulting test runner scripts, `playwright.config.ts` and `.github/workflows/ci.yml`; run shared/server/native/upgrade functional checks and both package audits before isolated performance. Configure the non-secret actual origin via repository variable, disable sensitive CI artifacts, and keep actual public-network/usability gates separate from localhost CI.
 
 - [ ] T066 Run the complete implemented quickstart functional/build/audit pipeline, then isolated timing/capacity/flood/slow-consumer suites; record actual revisions/configuration and measured limits in `docs/evidence/server-connection.md`. Include all service resource bounds and parser/transport options; a safety room cap is not a measured throughput claim.
 
-- [ ] T067 Perform and record changed-path AI security review in `docs/security/server-connection-review.md`: trace peer/service/page/native input through validation to every effect, review token admission/storage/TLS/permissions/logging/terminal pressure and truthful UI, cite exact source revision and test/code evidence, and list limitations. Resolve release-blocking findings and rerun affected checks; human sign-off is not required.
+- [X] T067 Perform and record changed-path AI security review in `docs/security/server-connection-review.md`: trace peer/service/page/native input through validation to every effect, review token admission/storage/TLS/permissions/logging/terminal pressure and truthful UI, cite exact source revision and test/code evidence, and list limitations. Resolve release-blocking findings and rerun affected checks; human sign-off is not required.
 
 - [ ] T068 Using supplied authorized existing-host/DNS/certificate inputs, validate the actual public service against `docs/server-operations.md` and contracts/deployment.md; record host clock, public TLS/renewal, restart, backup/snapshot/swap/dump exclusions and deletion configuration in `docs/evidence/server-connection.md`. Keep this task unchecked if inputs or authority are absent; do not buy/provision infrastructure, enable hidden recovery history or weaken TLS.
 
@@ -228,7 +228,7 @@ A field citation names every constrained field governed by that definition; cons
 
 - [ ] T070 Collect the first-time pairing and status-comprehension observations for SC-001/009, and complete ten real same-identity upgrade trials for SC-010; record actual counts, timings, browser/OS/source, preserved preferences and zero legacy upload in `docs/evidence/server-connection.md`. Do not invent participants or mark these observations complete from scripted UI checks alone.
 
-- [ ] T071 Reconcile implemented commands/behavior with `specs/002-server-connection/quickstart.md`, `README.md` and `docs/evidence/server-connection.md`; link the security review, map every FR/SC to actual evidence and retain all failed/unperformed release gates explicitly. Mark only actually completed tasks; release is blocked by a capability escape, sensitive disclosure, false readiness/deletion or missing mandatory acceptance evidence.
+- [X] T071 Reconcile implemented commands/behavior with `specs/002-server-connection/quickstart.md`, `README.md` and `docs/evidence/server-connection.md`; link the security review, map every FR/SC to actual evidence and retain all failed/unperformed release gates explicitly. Mark only actually completed tasks; release is blocked by a capability escape, sensitive disclosure, false readiness/deletion or missing mandatory acceptance evidence.
 
 ## Dependencies and execution order
 

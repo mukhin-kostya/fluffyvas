@@ -2,10 +2,11 @@
 
 ## Scope and current status
 
-The WSS migration is in progress. T001–T015 cover workspace setup and the shared,
-transport, storage and migration foundation. Room admission, paired presence, drawing,
-worker/UI integration and release acceptance are not complete at this checkpoint.
-The existing WebRTC product has not yet been replaced by a releasable WSS build.
+The local WSS implementation and changed-path AI review are complete at source
+`4ca457ffbc160c2e688158748855ced1743e24df`. The current source/build has one WSS transport;
+retired RTC/offscreen production modules and assumptions were removed. Read the latest
+verification and requirement mapping below; earlier sections are historical increments.
+A production deployment/package configured for the owner's endpoint is unavailable.
 
 The owner confirmed that no public host is available. No hosting, domain, certificate
 installation or paid resources have been provisioned. Public-origin/network/usability
@@ -105,3 +106,97 @@ Native IndexedDB regressions now distinguish semantic ALREADY_ACTIVE/BUSY errors
 After source base `886833b`, all 11 native browsing/geometry/accessibility/isolation cases passed. Twenty scroll trials had maximum drift 0px. An isolated 30-trial run (20 tab switches, 10 reloads) preserved both membership identities and the confirmed drawing, with maximum usable-return time 109ms and zero unintended revisions. Permission revocation/regrant, ungranted destinations, worker termination, normal/non-normal window focus, keyboard placement/palette/Leave and hostile page-created frames were exercised. A reproduced return-from-popup-window defect required bounded reinjection of the currently authorized document after obsolete native channels finish disposal; ordinary permission discovery is still required on every injection. These are scripted local Chromium observations, not human usability or physical-network evidence.
 
 The selected member's manual Retry barrier now survives another member's reconnect; each participant must independently clear their own barrier. The native two-profile regression passed. Invitation output after worker restoration is withheld until authenticated reconciliation, and consumed invitation material is cleared on the authoritative room-state update. Type checking passed.
+
+## Integrated verification — 2026-11-30 local date
+
+Source: `4ca457ffbc160c2e688158748855ced1743e24df`; pinned Node26.13.1 and Playwright Chromium on desktop macOS. The complete available functional/audit pipeline passed. Subsequent focused checks covered the additional failed-local-Leave and counter/presence/capacity regressions. Historical v1-only tests were retired with their implementations; their old counts are not current WSS acceptance.
+
+| Check | Actual outcome |
+| --- | --- |
+| Type checking and whitespace | Passed all four contexts, including the safe browser reporter; `git diff --check` passed |
+| Current unit suite | 35 passed |
+| Current service suite | 39 passed; one Linux-only lifetime-lock check skipped on macOS |
+| Local preference authority integration | 1 passed |
+| Native WSS contracts | Full-run19 passed; focused failed-local-Leave case also passed |
+| Native browser scenarios | 29 passed: drawing/pending, admission closure/cancel, isolation, offline Leave, recovery, permissions, placement, focus and accessibility |
+| Scripted same-path upgrade | 2 passed from the pinned archived source, explicit native package reload then restart, unchanged extension identity, migration barrier, retained preferences/sentinels, no old offscreen context and no service prepare/room upload |
+| Production-policy syntax build/audit | Passed in a removed private artifact; no origin was contacted or assigned to deployment |
+| Server build/audit | Passed; only production main/check-config/init-key entries and pinned server dependency |
+| Isolated return timing | 20 tab switches +10 reloads: maximum77ms, zero extra members/unintended revisions |
+| Scroll/geometry | 20 scroll trials, maximum0px drift; four handles/zoom/compact/resize/local settings checks passed |
+| Isolated WSS timing/convergence | 100 simultaneous trials, 2,000 changed cells/member, 100ms injected per-client RTT: pre-request-to-both-applied p95208ms, maximum210ms, maximum visible convergence292ms; exactly200 revisions, zero duplicates |
+| Recoverable interruptions | 20 including five real Node kills/restarts and five whole-browser restarts; maximum4,070ms in the integrated run; no new rooms or lost confirmed drawing |
+| Non-readiness | 100 rejected edits across seven stages: solo, joining, delayed synchronization, absent partner, service loss, local expired access, ended access; zero accepted service revisions |
+| Concurrent invitation races | 20 real simultaneous two-candidate WSS races: exactly20 selected partners, zero extra members |
+| Unknown admission/draw outcomes | Process death after accepted create/join output and after drawing commit reconciles the same room/member/effect; no silent blank replacement |
+| Failed/offline Leave | Both roles clear local credentials without claiming remote deletion; native IDB failure stays locked, explicit retry purges; service transaction failure cannot acknowledge deletion |
+
+The accepted-latency observation deliberately starts before local request issuance, so it bounds acceptance-to-partner application conservatively. This local workload is not an Internet latency or eight-room host-throughput claim. Package-policy testing uses the non-contacted syntax origin stated in `scripts/test-packaging.mjs`; it never creates the owner's production `dist/extension`. Actual production packaging needs the missing SERVICE_ORIGIN. CI is wired for Ubuntu24.04 and optional production packaging from its repository variable; an in-progress/unknown CI run is not a recorded pass.
+
+The same-path upgrade observations are scripted synthetic old active/pending storage cases, not ten first-time human upgrade trials or verified live sessions between real people. The fixture must explicitly reload the unpacked package: restarting Chrome alone can retain its previous worker code cache. It waits for an actual v2 view-read response before examining migration, so a default initial UI label cannot be counted as migration success.
+
+### Resource and parser checks
+
+| Canonical bound | Local code/test evidence and limit |
+| --- | --- |
+| 8 room/grant reservations;256 actual+reserved metadata;16MiB SQLite | Eight live rooms reject a ninth without eviction; full metadata still leaves a reserved end slot. Effective4096-page cap, fixed tables and checked storage pragmas. Eight-room disposable storage measured110,592bytes; process RSS96,354,304bytes and CPU30,043µs in that local safety-cap run, not host workload capacity. |
+| 32 ordinary /16 unauthenticated /8 control /64 raw connections | Actual local TLS socket-cap tests and raw pre-TLS overflow checks passed. Controlled opening clocks isolate fixed slot caps from token replenishment; they are not elapsed-time evidence. |
+| Open rates: source2/s burst8, global16/s burst32; separate control source2/s burst4, global8/s burst16;256 sources/60s | Bucket boundary/backwards-time/idle-source tests; separate real control dispatch under ordinary exhaustion. |
+| Selected100/s burst200; process500/s burst1000; cells256/s burst512; control dispatch8/s burst16 | Closed quotas in Peer/Drawing; ordinary/control exhaustion regression and workload tests. These are enforced safety bounds, not measured public capacity. |
+| 5s authentication/header deadline;8192-byte/32 headers; no request-body API | Native server options inspected/tested; fixed HTTP404 and TLS/origin failures. |
+| 16KiB text frame;128 cells;32frames/512KiB queues;64KiB pause/16KiB resume;2s stall | Schema largest-input/rejection checks, bounded worker/native queues, terminal numbering/pressure and actual two-second synthetic slow-consumer observation. |
+| ws options: no compression, UTF-8 validation,16 fragments,32 buffered chunks,8 automatic pongs | Exact transport options plus real fragmented-input/automatic-pong rejection tests. |
+| JSON depth8,24 object fields,128 array elements,2048 traversed values; duplicate/prototype/unsafe-number rejection | Shared bounded parser/schema tests; exact finite directional registries. No malformed input reaches arbitrary browser effects. |
+| Room body32KiB; fixed local6 record keys;128 terminal markers; directional digest/reply windows | Stored schemas/corruption tests, migration/IDB rollback, numbered duplicate/cache clearing tests, no growing history. |
+| Sweep1s / healthy deletion<=5s; retry2/4/8/16/30s; five-second proof /30s work /ten-minute retention | Reducer/expiry/clock source review and service/native faults; real601,290ms retention remains the separately pinned earlier observation. |
+| systemd512MiB /swap0 /restricted writes/UID/capabilities/core/FD/tasks | Supplied configuration and reviewed launcher; effective settings and root-owned certificate renewal on an actual Linux host are still unobserved. |
+
+### Requirements and actual evidence
+
+| Requirement | Evidence / remaining boundary |
+| --- | --- |
+| FR-001 | Worker WSS + private service fixtures, both package audits; actual public endpoint absent |
+| FR-002 | One-intent journal, room/member token admission, concurrent races |
+| FR-003 | Consent/explicit Copy/cancel/close/reopen native UI tests |
+| FR-004 | Single-use invitation/selection/self/outsider/near-expiry service tests;20 actual races |
+| FR-005 | Semantic/numbered repeats, uncertain create/join/draw cuts, no extra effects |
+| FR-006 | Native64x64 renderer, palette/continuous strokes and boundary tests |
+| FR-007 | Global ordered revisions, same-cell concurrency and100 native trials |
+| FR-008 | Held partner application, separate pending layer, common prefix, epoch confirmation fence |
+| FR-009 |100 rejected non-ready actions over seven stages; bound palette gating |
+| FR-010 | Text statuses/keyboard controls; real-person comprehension remains open |
+| FR-011 | Initial applied-before-proof, current paired challenge, immediate loss/five-second proof fences |
+| FR-012 | Durable attempt ownership,0/1/3/7/15 schedule,30-second budget and unknown outcomes |
+| FR-013 |20 actual recoveries with same members/drawing and no new invitation |
+| FR-014 | Fresh mutual-only retention, clock/sleep/rollback/restart and pinned elapsed observation |
+| FR-015 | Capacity, storage, malformed-frame/manual Retry and unreachable-service native cases |
+| FR-016 | Current granted document/view leases;30 returns, worker and window focus cases |
+| FR-017 | Four handles/zoom/resize/compact and20 zero-drift scroll trials |
+| FR-018 | Local-only color/position authority, preservation across tabs/Leave/scripted upgrades |
+| FR-019 | Permission revoke/regrant, denied/unsupported destinations and hostile-page tests |
+| FR-020 | Service visibility/bearer/retention/external-copy disclosure before consent |
+| FR-021 | Native Node TLS trust/wrong-host/reload checks; public Chrome WSS and actual renewal absent |
+| FR-022 | Exact finite shared/runtime schemas, numbered windows and native/service containment |
+| FR-023 | Resource checks above, controlled malformed/flood/pressure and capacity cases |
+| FR-024 | Either-role terminal authentication/control priority, commit failure, offline/local failure and scope-aware copy |
+| FR-025 | Invitation/pairing/recovery expiry checks and actual elapsed purge-before-listen observation |
+| FR-026 | Fixed-code/aggregate reporters, no CI artifacts, no app history/backup routes; real host exclusions absent |
+| FR-027 | English named keyboard/text controls; actual user comprehension unobserved |
+| FR-028 | Pinned native schema +two same-path reloads, preserved local preferences/identity and no legacy upload; real upgrade trials absent |
+
+| Success criterion | Actual status |
+| --- | --- |
+| SC-001 | Automated invitation/first pixel passes;9/10 real first-time pairs and physical networks unobserved |
+| SC-002 |100 attempts/seven stages, zero accepted effects; proof and loss fences tested |
+| SC-003 | Local100ms RTT workload p95208ms/max210ms conservative application bound; public path unobserved |
+| SC-004 |100 simultaneous trials/200 revisions converge within292ms, zero duplicate effects; uncertain commit recovery tested |
+| SC-005 |30 returns maximum77ms,20 scrolls0px drift; no extra members or unintended cells |
+| SC-006 |20 recoverable interruptions, maximum4,070ms; same membership/drawing |
+| SC-007 | Schema/outsider/hostile service/page/pressure cases and20 concurrent races pass locally |
+| SC-008 | Local failure/control/elapsed retention evidence recorded; host snapshot/swap/dump/deletion configuration unobserved |
+| SC-009 | Scripted keyboard/text checks pass;9/10 actual participant comprehension unobserved |
+| SC-010 | Two scripted same-path upgrades pass;ten real upgrade observations remain unperformed |
+
+### Open release prerequisites
+
+The owner supplied no host. T062's actual production Chrome WSS exercise, T063's full Linux launcher/certificate-operation checks, T065's actual origin repository configuration and T066's owner-configured production pipeline remain open alongside T068/T069/T070. Their independent code/scripts/local tests are implemented, but missing deployment inputs or observations cannot be inferred from loopback fixtures. No public resources were bought or provisioned. All other task completion markers refer to work actually performed. The [changed-path AI review](../security/server-connection-review.md) records resolved findings and these limits; it is not permission to bypass them.

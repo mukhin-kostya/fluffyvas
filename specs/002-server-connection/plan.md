@@ -2,7 +2,7 @@
 
 **Feature context**: `002-server-connection`; Git branch: `main` (no branch hook configured).
 **Date**: 2026-11-29. **Spec**: [spec.md](spec.md).
-**Status**: Phase0 research and Phase1 design complete; ready for task extraction.
+**Status**: Local WSS implementation and AI review completed; production/host/network/participant gates remain open. Actual outcomes: [evidence](../../docs/evidence/server-connection.md).
 
 ## Summary
 
