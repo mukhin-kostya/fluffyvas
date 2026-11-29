@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CanvasInput } from '../../src/overlay/input.js';
 import { PendingLayer } from '../../src/overlay/pending.js';
-import type { RuntimeCell, ViewState } from '../../src/protocol/model.js';
-import { ID, status } from '../fixtures/protocol.js';
+import type { RuntimeCell } from '../../src/protocol/model.js';
+import { ID } from '../fixtures/protocol.js';
 import { systemClock } from '../../src/protocol/clock.js';
 
 function inputFixture(send: (cells: RuntimeCell[]) => Promise<void> = async () => {}) {
@@ -21,8 +21,7 @@ function inputFixture(send: (cells: RuntimeCell[]) => Promise<void> = async () =
     async send(cells) { sent.push(structuredClone(cells)); await send(cells); }, refresh() {} });
   const event = (type: string, x: number, y = 2) => listeners.get(type)!({ isTrusted: true, isPrimary: true, button: 0, pointerId: 1,
     target: canvas, clientX: x, clientY: y, preventDefault() {} } as unknown as PointerEvent);
-  const observe = (revision: number, pendingCells = 0) => input.observe({ canvas: { kind: 'snapshot', value: { sessionId: ID, generation: 0, revision, pixels: '0'.repeat(4096) } },
-    status: { ...status, pendingCells }, preferences: { position: { x: 1, y: 1 }, color: 2 }, lease: null } as ViewState, systemClock.now());
+  const observe = (revision: number, pendingCells = 0, roomEpoch = 0) => input.observe({ canvas: { roomId: ID, roomEpoch, revision, pixels: '0'.repeat(4096), confirmedRevision: revision, confirmedPixels: '0'.repeat(4096) }, status: { pendingCells } } as unknown as import('../../shared/runtime-schemas.js').RoomViewState, systemClock.now());
   observe(0);
   return { input, pending, label, sent, event, blur: () => blur(), observe };
 }
@@ -57,3 +56,5 @@ test('a fast exit paints its complete in-bounds segment and re-entry does not re
     } finally { f.input.lock(); }
   }
 });
+
+test('a recovered room epoch cannot confirm an earlier submitted preview from a later peer revision',async()=>{const f=inputFixture();try{f.event('pointerdown',2);f.event('pointerup',2);await flush();assert.equal(f.sent.length,1);f.observe(1,0,2);assert.doesNotMatch(f.label.textContent!,/All changes confirmed/);assert.match(f.label.textContent!,/reconciled/);}finally{f.input.lock();}});

@@ -14,7 +14,8 @@
   "include": [
     "src/**/*.ts",
     "tests/**/*.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "scripts/safe-playwright-reporter.ts"
   ],
   "exclude": [
     "node_modules",

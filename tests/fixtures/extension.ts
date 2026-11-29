@@ -3,17 +3,16 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-export async function launchExtension(testBuild = false): Promise<{
+export async function launchExtension(testBuild = false, override?: string): Promise<{
   context: BrowserContext; extensionId: string; restart: () => Promise<void>; close: () => Promise<void>;
 }> {
   const profile = await mkdtemp(path.join(os.tmpdir(), 'fluffyvas-'));
-  const extension = path.resolve(testBuild ? '.test-build/extension' : 'dist/extension');
+  const extension = path.resolve(override ?? (testBuild ? '.test-build/extension' : 'dist/extension'));
   let context: BrowserContext;
   const launch = () => chromium.launchPersistentContext(profile, {
       channel: 'chromium', headless: true,
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`,
-        '--window-size=1000,900',
-        ...(testBuild ? ['--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] : [])],
+        '--window-size=1000,900'],
       viewport: null,
   });
   try {
@@ -34,7 +33,7 @@ export async function launchExtension(testBuild = false): Promise<{
 }
 export const test = base.extend<{ extensionId: string }>({
   context: async ({}, use, info) => {
-    const extension = await launchExtension(info.project.name === 'contract');
+    const extension = await launchExtension(info.project.name !== 'public');
     try { await use(extension.context); } finally { await extension.close(); }
   },
   extensionId: async ({ context }, use) => {
@@ -43,4 +42,4 @@ export const test = base.extend<{ extensionId: string }>({
   },
 });
 export { expect };
-export { ManualClock, FaultSwitch, ControlledWire } from './faults.js';
+export { ManualClock } from './faults.js';

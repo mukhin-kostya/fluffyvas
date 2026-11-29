@@ -101,7 +101,15 @@ async function corruptPurgeProbe(){
  let cleared=false;try{await journal.end();const saved=await db.snapshot();cleared=saved.member==null&&saved.pendingAdmission==null;}catch{}
  await db.close();return {cleared};
 }
-const roomApi={migrationProbe,journalProbe,corruptPurgeProbe,startRoom,async draw(cells:import('../../shared/primitives.js').Cells){return coordinator!.draw(cells,()=>true);},canvas(){return coordinator!.canvas();},async create(){return coordinator!.create();},async join(invitation:string){return coordinator!.join(invitation);},status(){return coordinator!.status();},invitation(){return coordinator!.invitation();},async leave(){return coordinator!.leave();},async retry(){return coordinator!.retry();},stop(){coordinator?.close();coordinator=null;}};
+async function expireRoom(){coordinator?.close();coordinator=null;const db=new RoomDatabase();await db.atomic(d=>{if(d.member&&typeof d.member==='object')d.member={...d.member,safeExpiryWall:Date.now()-1};});await db.close();await startRoom();}
+async function leaveFailureProbe(){
+ coordinator?.close();const db=new RoomDatabase(),journal=new RoomJournal(db);await journal.begin('create',null);coordinator=new RoomCoordinator('ws://127.0.0.1:8787/v2/socket',()=>{},db);await coordinator.initialized;
+ const before=(await db.snapshot()).installation,original=IDBObjectStore.prototype.put;let firstFailed=false;
+ try{IDBObjectStore.prototype.put=function(value:unknown,key?:IDBValidKey){if(key==='pendingAdmission'&&value===null)throw new DOMException('Synthetic failure','QuotaExceededError');return original.call(this,value,key);};try{await coordinator.leave();}catch{firstFailed=true;}}finally{IDBObjectStore.prototype.put=original;}
+ const retainedAfterFailure=(await db.snapshot()).pendingAdmission!=null,locked=coordinator.status().state==='error'&&coordinator.status().error==='STORAGE_FAILED'&&coordinator.status().deletion==='failed';
+ await coordinator.leave();const after=await db.snapshot();coordinator.close();coordinator=null;await db.close();return {firstFailed,retainedAfterFailure,locked,purgedAfterRetry:after.pendingAdmission==null&&after.member==null,identityKept:JSON.stringify(before)===JSON.stringify(after.installation)};
+}
+const roomApi={leaveFailureProbe,expireRoom,migrationProbe,journalProbe,corruptPurgeProbe,startRoom,async draw(cells:import('../../shared/primitives.js').Cells){return coordinator!.draw(cells,()=>true);},canvas(){return coordinator!.canvas();},async create(){return coordinator!.create();},async join(invitation:string){return coordinator!.join(invitation);},status(){return coordinator!.status();},invitation(){return coordinator!.invitation();},async leave(){return coordinator!.leave();},async retry(){return coordinator!.retry();},stop(){coordinator?.close();coordinator=null;}};
 Object.defineProperty(globalThis, '__fvRoomTest', { value: Object.freeze(roomApi), writable: false });
 declare global {
     var __fvRoomTest: typeof roomApi;

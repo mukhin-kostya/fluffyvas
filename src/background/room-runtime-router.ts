@@ -55,22 +55,32 @@ export class RoomRuntimeRouter {
         let channel: Channel | null = null, closed = false;
         const rate = new TokenBucket(500, 1000);
         const timer = setTimeout(() => close(), 5000);
-        const close = () => { if (closed)
-            return; closed = true; clearTimeout(timer); queue.close(); if (channel) {
-            channel.context.active = false;
-            channel.numbers.close();
-            this.channels.delete(channel);
-            this.hooks.closed(channel.context);
-        } try {
-            port.disconnect();
-        }
-        catch { } };
-        const send = (frame: RoomOutput) => { requireValue(!closed, 'SERVICE_UNAVAILABLE'); try {
-            port.postMessage(validateRoomRuntimeMessage(frame));
-        }
-        catch {
-            close();
-        } };
+        const close = () => {
+            if (closed)
+                return;
+            closed = true;
+            clearTimeout(timer);
+            queue.close();
+            if (channel) {
+                channel.context.active = false;
+                channel.numbers.close();
+                this.channels.delete(channel);
+                this.hooks.closed(channel.context);
+            }
+            try {
+                port.disconnect();
+            }
+            catch { }
+        };
+        const send = (frame: RoomOutput) => {
+            requireValue(!closed, 'SERVICE_UNAVAILABLE');
+            try {
+                port.postMessage(validateRoomRuntimeMessage(frame));
+            }
+            catch {
+                close();
+            }
+        };
         const queue = new BoundedSerialQueue<RoomRequest>(async (frame) => {
             const digest = hashArray([2, 'runtime', sortedJson(frame)]);
             if (closed)
@@ -137,14 +147,16 @@ export class RoomRuntimeRouter {
         const c = [...this.channels].find(c => c.context === context);
         if (!c || !context.active)
             return;
-        requireValue(context.kind !== 'offscreen' && (context.kind !== 'shell' || type !== 'view.state'));
+        requireValue((context.kind !== 'shell' || type !== 'view.state'));
         const frame = validateRoomRuntimeMessage({ v: 2, type, channelId: context.channelId, messageNo: c.numbers.nextSend(), replyTo: null, payload }) as RoomOutput;
         if (context.kind === 'popup' && frame.type === 'view.state')
             requireValue(frame.payload.state.canvas === null && frame.payload.state.lease === null);
         c.send(frame);
     }
-    clear(scope: 'invitation' | 'session'): void { for (const c of this.channels)
-        c.numbers.clear(scope); }
+    clear(scope: 'invitation' | 'session'): void {
+        for (const c of this.channels)
+            c.numbers.clear(scope);
+    }
     close(context: LocalContext): void { [...this.channels].find(c => c.context === context)?.close(); }
     get contexts(): readonly LocalContext[] { return [...this.channels].map(c => c.context); }
 }

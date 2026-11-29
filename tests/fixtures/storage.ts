@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 // Inspect one unrelated synthetic record only. Never serialize session/key records.
 export function unrelatedRecord(page: Page, write = false): Promise<unknown> {
   return page.evaluate(write => new Promise((resolve, reject) => {
-    const opening = indexedDB.open('fluffyvas-v1', 1);
+    const opening = indexedDB.open('fluffyvas-v1', 2);
     opening.onerror = () => reject(new Error('Synthetic record unavailable'));
     opening.onsuccess = () => {
       const database = opening.result, transaction = database.transaction('records', write ? 'readwrite' : 'readonly');

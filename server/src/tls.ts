@@ -1,18 +1,35 @@
-import { readFileSync, lstatSync } from 'node:fs';
+import path from 'node:path';
+import { readFileSync, lstatSync, realpathSync } from 'node:fs';
 import { createSecureContext } from 'node:tls';
 import type { Server } from 'node:https';
 import type { ServerConfig } from './config.js';
 import { requireValue, ServiceFault } from '../../shared/primitives.js';
+export function protectedTlsPath(file: string): void {
+    let directory = path.dirname(file);
+    for (;;) {
+        const s = lstatSync(directory);
+        requireValue(s.uid === 0 && (s.isSymbolicLink() || s.isDirectory() && (s.mode & 0o022) === 0), 'SERVICE_UNAVAILABLE');
+        const resolved = lstatSync(realpathSync(directory));
+        requireValue(resolved.isDirectory() && resolved.uid === 0 && (resolved.mode & 0o022) === 0, 'SERVICE_UNAVAILABLE');
+        const parent = path.dirname(directory); if (parent === directory) break; directory = parent;
+    }
+}
 export function readTls(config: ServerConfig): {
     key: Buffer;
     cert: Buffer;
 } {
     try {
-        for (const file of [config.privateKeyFile, config.certificateFile]) {
+        if (config.protectedTls) { protectedTlsPath(config.privateKeyFile); protectedTlsPath(config.certificateFile); }
+        requireValue(path.dirname(config.privateKeyFile) === path.dirname(config.certificateFile));
+        const directory = realpathSync(path.dirname(config.privateKeyFile));
+        const privateKeyFile = path.join(directory, path.basename(config.privateKeyFile));
+        const certificateFile = path.join(directory, path.basename(config.certificateFile));
+        for (const file of [privateKeyFile, certificateFile]) {
             const stat = lstatSync(file);
+            if (config.protectedTls) requireValue(stat.uid === 0 && (stat.mode & 0o777) === 0o640, 'SERVICE_UNAVAILABLE');
             requireValue(stat.isFile() && !stat.isSymbolicLink() && (stat.mode & 0o027) === 0, 'SERVICE_UNAVAILABLE');
         }
-        const value = { key: readFileSync(config.privateKeyFile), cert: readFileSync(config.certificateFile) };
+        const value = { key: readFileSync(privateKeyFile), cert: readFileSync(certificateFile) };
         createSecureContext({ ...value, minVersion: 'TLSv1.2' });
         return value;
     }

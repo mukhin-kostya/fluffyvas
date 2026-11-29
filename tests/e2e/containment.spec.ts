@@ -1,11 +1,10 @@
 import { test, expect } from '../fixtures/extension.js';
 import { pairedUi, clickOverlay } from '../fixtures/paired-ui.js';
 import { unrelatedRecord } from '../fixtures/storage.js';
-for (const attackerRole of ['owner', 'guest'] as const) for (const attack of ['preferences', 'html', 'flood', 'leave'] as const) {
+for (const attackerRole of ['owner', 'guest'] as const) for (const attack of ['preferences.commit', 'page.html'] as const) {
   test(`${attackerRole} ${attack}: the live extension preserves page/browser/local preferences and unrelated data`, async () => {
     const pair = await pairedUi();
     try {
-      const attacker = attackerRole === 'owner' ? pair.ownerPopup : pair.guestPopup;
       const popup = attackerRole === 'owner' ? pair.guestPopup : pair.ownerPopup;
       const host = attackerRole === 'owner' ? pair.guestHost : pair.ownerHost;
       const overlay = attackerRole === 'owner' ? pair.guest : pair.owner;
@@ -21,12 +20,10 @@ for (const attackerRole of ['owner', 'guest'] as const) for (const attack of ['p
         const trap = () => { Reflect.set(globalThis, '__clipboardCalls', Number(Reflect.get(globalThis, '__clipboardCalls')) + 1); return Promise.reject(new Error('Synthetic clipboard boundary')); };
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: trap, readText: trap } });
       });
-      await attacker.evaluate(kind => chrome.runtime.sendMessage('fluffyvas-test-attack:' + kind), attack);
-      await expect(popup.getByRole('status')).toHaveText(attack === 'leave' ? 'Not connected' : 'Connection needs attention');
-      if (attack !== 'leave') {
-        await expect(popup.getByRole('alert')).toHaveText('An invalid peer message ended this connection. Drawing is locked. Retry requires your action.');
+      pair.service.invalidOutput(attackerRole==='owner'?'partner':'creator',attack);
+      await expect(popup.getByRole('status')).toHaveText('Connection needs attention');
+        await expect(popup.getByRole('alert')).toContainText('invalid message');
         await expect(overlay.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
-      }
       await expect(overlay.getByLabel('Shared pixel canvas', { exact: true })).toBeHidden();
       await expect(overlay.getByRole('button', { name: 'Red', exact: true })).toBeDisabled();
       await expect(host.locator('#sentinel')).toHaveText('Page content remains unchanged');
@@ -37,7 +34,7 @@ for (const attackerRole of ['owner', 'guest'] as const) for (const attack of ['p
       expect(await host.evaluate(() => localStorage.getItem('unrelated-site-sentinel'))).toBe('unchanged');
       for (const surface of [popup, host, overlay]) expect(await surface.evaluate(() => Reflect.get(globalThis, '__clipboardCalls'))).toBe(0);
       const afterRect = (await host.locator('[popover]').boundingBox())!; expect(afterRect.x).toBe(rect.x); expect(afterRect.y).toBe(rect.y);
-      if (attack !== 'leave') await popup.getByRole('button', { name: 'Leave session', exact: true }).click();
+      await popup.getByRole('button', { name: 'Leave session', exact: true }).click();
       await expect.poll(() => overlay.evaluate(() => (Reflect.get(globalThis, '__fluffyvasTestOverlay') as () => unknown)())).toEqual({
         retainedCanvas: false, retainedStateCanvas: false, pendingCells: 0, renderedCanvases: 0,
       });

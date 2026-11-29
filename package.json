@@ -14,15 +14,16 @@
     "build:test": "node scripts/build-test-extension.mjs",
     "test:unit": "node scripts/test-unit.mjs",
     "test:contract": "npm run build:test && playwright test --project=contract",
-    "test:e2e": "npm run build && npm run check:build && npm run audit:extension && npm run build:test && playwright test --project=e2e",
-    "test": "npm run typecheck && npm run test:unit && npm run test:integration && npm run test:contract && npm run test:e2e",
+    "test:e2e": "npm run build:test && playwright test --project=e2e",
+    "test": "npm run typecheck && npm run test:unit && npm run test:server && npm run test:integration && npm run test:contract && npm run test:e2e && npm run test:upgrade && npm run test:packaging && npm run build --workspace server && npm run audit:server",
     "audit:extension": "node scripts/audit-extension.mjs",
     "test:integration": "npm run build:test && node scripts/test-unit.mjs --integration",
     "test:release": "npm run build:test && playwright test --project=release",
     "test:performance": "npm run build:test && playwright test --project=performance",
     "test:server": "node scripts/test-server.mjs",
     "test:upgrade": "npm run build:test && playwright test --project=upgrade",
-    "audit:server": "node scripts/audit-server.mjs"
+    "audit:server": "node scripts/audit-server.mjs",
+    "test:packaging": "node scripts/test-packaging.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

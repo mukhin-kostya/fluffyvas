@@ -7,10 +7,11 @@ export default defineConfig({
   retries: 0,
   outputDir: 'test-results',
   preserveOutput: 'never',
-  reporter: [['list']],
+  reporter: [['./scripts/safe-playwright-reporter.ts']],
   use: { trace: 'off', screenshot: 'off', video: 'off' },
   projects: [
     { name: 'contract', testDir: './tests/contract', testMatch: '**/*.test.ts' },
+    { name: 'upgrade', testDir: './tests/upgrade', testMatch: '**/*.spec.ts' },
     { name: 'release', testDir: './tests/release', testMatch: '**/*.spec.ts' },
     { name: 'performance', testDir: './tests/e2e', testMatch: '**/*performance.spec.ts' },
     { name: 'e2e', testDir: './tests/e2e', testMatch: '**/*.spec.ts', testIgnore: '**/*performance.spec.ts' },

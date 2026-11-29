@@ -1,9 +1,6 @@
 # Quickstart: Validation Guide for the Planned WSS Migration
 
-**Status**: Phase1 design guide. Commands/new scripts below are implementation targets,
-not commands executed or currently all available. Do not report their outcomes until
-speckit-tasks/implement creates and runs them. The existing npm test exercises WebRTC
-and cannot establish these migration outcomes.
+**Status**: Implemented local WSS validation guide. Public deployment and real-participant acceptance remain unavailable without the inputs recorded in [evidence](../../docs/evidence/server-connection.md). Feature001 direct-transport evidence is historical.
 
 ## Prerequisites and configuration
 
@@ -23,9 +20,9 @@ and cannot establish these migration outcomes.
   operator-prepared protected paths. init-key writes a new32-byte key to0600 file and
   never prints it; rerunning must not overwrite a live key silently.
 
-## Planned local validation sequence
+## Local validation sequence
 
-From the repository root after implementation:
+From the repository root:
 
 ```sh
 npm ci
@@ -36,6 +33,9 @@ npm run test:integration
 npm run test:contract
 npm run test:e2e
 npm run test:upgrade
+npm run test:packaging
+npm run build --workspace server
+npm run audit:server
 npm run test:performance
 ```
 
@@ -45,10 +45,12 @@ an owned loopback private service fixture and compile only the private extension
 it. Test-only WS must never enter dist/extension or the public server entry. Stop fixtures
 and remove disposable profiles/databases after each suite, including preconnected sockets.
 
-The complete root npm test pipeline includes functional server/native/upgrade checks and
+The root `npm test` pipeline includes functional server/native/upgrade checks and
 both package-policy audits. Run timing separately afterward. CI retains sanitized console
 counts/timing/error enums only; no codes, frame bodies, traces, screenshots, HTML contexts,
 profiles or storage dumps are uploaded.
+
+`test:packaging` uses an explicitly non-contacted syntax origin in a removed `.test-build/package-policy` artifact. It does not create `dist/extension`, load a browser or assign a deployment endpoint. The actual configured origin remains absent. CI's optional production packaging step reads repository variable `SERVICE_ORIGIN` only when supplied.
 
 Build/package checks with the actual configured origin:
 
@@ -65,9 +67,9 @@ offscreen assets/permission, remote code or probes. Existing optional page acces
 user-directed; no new service host permission is assumed. Server artifact contains only
 its production entry/dependencies and no local plain-WS startup or raw diagnostics.
 
-## Planned service start and certificate validation
+## Service start and certificate validation
 
-The implementation supplies the workspace scripts below; operator prepares directories
+The repository supplies these workspace scripts; operator prepares directories
 and initial valid certificates separately under the deployment contract:
 
 ```sh
@@ -146,4 +148,4 @@ support drawings, connection codes, addresses, certificates or secrets belong in
 Public acceptance includes two physical networks without a usable direct path and the
 first-time pairing/status-comprehension trials from the spec. A localhost fixture is not
 that observation. Record the changed-path AI security review and any remaining gaps.
-Planning has not deployed a server, installed an extension or completed release gates.
+No public server has been deployed. Scripted fixture upgrades do not replace the ten real upgrade/usability observations.

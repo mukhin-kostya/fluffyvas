@@ -1,0 +1,28 @@
+# WSS data flow and authority
+
+The worker owns one pending admission or selected membership. The popup creates/joins, copies a private invitation only on an explicit action, exposes truthful status and cancels/leaves independently of its lifetime. Invitation/member credentials remain in trusted extension contexts and fixed private IndexedDB keys. Legacy data is atomically purged before any new participation; only installation identity and local preferences survive. No old canvas/key is uploaded.
+
+```mermaid
+flowchart LR
+  Popup[Trusted popup] -->|finite native requests| Worker[Extension worker]
+  Page[Authorized isolated shell] -->|position and view mounting| Worker
+  Overlay[Bound extension canvas] -->|validated local cells| Worker
+  Worker -->|fixed WSS endpoint| Service[Room service]
+  Service -->|transactional current state| SQLite[(Private bounded SQLite)]
+  Service <-->|independent WSS membership| Partner[Partner worker]
+  Worker -->|accepted and confirmed pixels| Overlay
+```
+
+The page has no extension-service endpoint credentials. Its isolated shell owns only placement and one-use mounting. Actual native sender/document identity and expiring leases bind the child canvas to the current granted normal-window document. Browser events retire obsolete views before new authority. Page-created frames/messages cannot gain those capabilities. Color and position stay local; remote messages cannot invoke browser APIs or alter settings. Permission requests require trusted local controls.
+
+Every service frame is bounded UTF-8 text with an exact closed schema and directional sequence number. Unknown types/fields, malformed numbers, duplicate/prototype keys and invalid capabilities fail before effects. Bounded semantic digests suppress exact duplicates and reject altered repeats. No frame contains executable commands, URLs or generic storage keys. The single build-time WSS destination is independent of invitation input.
+
+Create preparation binds a short-lived signed grant to one request and fresh process generation. Commit atomically consumes its creation authorization. A missing committed room cannot be silently recreated. One single-use ten-minute bearer invitation selects the first eligible other installation; two independent private member tokens authorize subsequent access. Origin is an extra gate, not room authentication or proof of a person's identity. A separate bounded control socket authenticates either member's Leave even when ordinary work is full.
+
+Initial snapshots must be applied before both current connections answer a pinned paired challenge. Connected means fresh correlated proof, not an open socket. Proof expires at its original five-second issuance deadline; only fresh mutual contact renews ten-minute recovery. Lone activity, retries, reads and repeated answers cannot renew it. Restarts preserve membership/head/receipts but require new synchronization and volatile proof.
+
+The service serializes accepted changes in one global revision order. Each member can have one unconfirmed receipt. The common applied prefix advances shared confirmation; raw service acceptance remains visually pending. The worker reserves an operation durably before dispatch and reconciles uncertain outcomes before allocating another counter. Timed retries and asynchronous callbacks are fenced to their owning attempt/socket. Unsent previews are discarded/explained after loss; no solo/offline queue is admitted.
+
+Either member's acknowledged Leave deletes the current service room and revokes both. Local Leave clears managed authority first, even offline. An unreachable service result remains unconfirmed and expires under its unchanged deadline. Fixed bounded non-content replay markers prevent resurrection; terminal output clears cached canvas/invitation results without reusing wire numbers. Expired/corrupt storage is never served as valid state. No drawing history/export/backup is managed by the app. Host exclusions and forensic limits are in [operations](server-operations.md).
+
+WSS encrypts transport to a trusted content-processing service; it does not hide drawings or addresses from its operator. External invitations/messages/clipboard copies are outside managed deletion. Reports contain only fixed error enums and aggregate counts/timings; no raw exception/payload/DOM diagnostics or CI artifacts are retained.

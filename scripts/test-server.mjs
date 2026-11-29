@@ -12,7 +12,7 @@ await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
 await build({ entryPoints: entries.map(name => path.join(testRoot, name)), outdir,
   bundle: true, format: 'esm', platform: 'node', target: 'node26', packages: 'external', logLevel: 'silent' });
-const child = spawn(process.execPath, ['--test', ...entries.map(name => path.join(outdir, name.replace(/\.ts$/, '.js')))],
+const child = spawn(process.execPath, ['--test', '--test-reporter=./scripts/safe-node-reporter.mjs', ...entries.map(name => path.join(outdir, name.replace(/\.ts$/, '.js')))],
   { stdio: 'inherit', cwd: root });
 child.once('error', () => { process.stderr.write('SERVICE_TEST_PROCESS_FAILED\n'); });
 process.exitCode = await new Promise(resolve => child.once('close', code => resolve(code ?? 1)));

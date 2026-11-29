@@ -213,13 +213,23 @@ export const text = (max = 256): Schema<string> => v => { requireValue(typeof v 
 export function object<S extends Record<string, Schema<unknown>>>(shape: S): Schema<{
     [K in keyof S]: Infer<S[K]>;
 }> {
-    return value => { exact(value, Object.keys(shape)); for (const key of Object.keys(shape))
-        shape[key]!(value[key]); return value as {
-        [K in keyof S]: Infer<S[K]>;
-    }; };
+    return value => {
+        exact(value, Object.keys(shape));
+        for (const key of Object.keys(shape))
+            shape[key]!(value[key]);
+        return value as {
+            [K in keyof S]: Infer<S[K]>;
+        };
+    };
 }
-export function list<T>(schema: Schema<T>, max = 128, min = 0): Schema<T[]> { return v => { requireValue(Array.isArray(v) && v.length >= min && v.length <= max); for (const entry of v)
-    schema(entry); return v as T[]; }; }
+export function list<T>(schema: Schema<T>, max = 128, min = 0): Schema<T[]> {
+    return v => {
+        requireValue(Array.isArray(v) && v.length >= min && v.length <= max);
+        for (const entry of v)
+            schema(entry);
+        return v as T[];
+    };
+}
 export const pixels: Schema<Pixels> = v => { requireValue(typeof v === 'string' && /^[0-7]{4096}$/.test(v)); return v; };
 export const cells: Schema<Cells> = v => {
     requireValue(Array.isArray(v) && v.length >= 1 && v.length <= 128);

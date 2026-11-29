@@ -72,7 +72,8 @@ export class Presence {
         state.round = null;
         state.lease = null;
     }
-    forget(roomId: string,notify=true): void { if(notify)this.invalidate(roomId, 'ROOM_UNAVAILABLE'); this.states.delete(roomId); }
+    forget(roomId: string, notify = true): void { if (notify)
+        this.invalidate(roomId, 'ROOM_UNAVAILABLE'); this.states.delete(roomId); }
     ready(roomId: string): boolean {
         const now = this.grants.checkClock(), state = this.states.get(roomId), pair = this.pair(roomId), lease = state?.lease;
         if (!pair || !lease || now >= lease.expiresAt || pair.creator.pressured || pair.partner.pressured || lease.connections.creator !== pair.creator.id || lease.connections.partner !== pair.partner.id)
@@ -173,6 +174,8 @@ export class Presence {
         }
     }
     appliedCheckpoint(peer: Peer): Checkpoint | null { return this.states.get(peer.roomId!)?.applied.get(peer.id) ?? null; }
-    close(): void { for (const roomId of this.states.keys())
-        this.forget(roomId); }
+    close(): void {
+        for (const roomId of this.states.keys())
+            this.forget(roomId);
+    }
 }

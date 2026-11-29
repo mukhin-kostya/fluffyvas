@@ -8,8 +8,10 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 const incoming = el<HTMLTextAreaElement>('incoming'), outgoing = el<HTMLTextAreaElement>('outgoing'), consent = el<HTMLInputElement>('consent');
 const proof = new StatusDeadline();
 let state: RoomViewState | null = null, opened = false, busy = false, polling = false, intent = 0, restoring = false, deadline = 0, actionError: LocalError | null = null;
-const client = new RoomRuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v2' }), message => { if (message.type === 'view.state')
-    apply(message.payload.state); }, () => { opened = false; clearFields(); actionError = 'CHANNEL_CLOSED'; render(); });
+const client = new RoomRuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v2' }), message => {
+    if (message.type === 'view.state')
+        apply(message.payload.state);
+}, () => { opened = false; clearFields(); actionError = 'CHANNEL_CLOSED'; render(); });
 function clearFields() { outgoing.value = ''; incoming.value = ''; deadline = 0; }
 function render() {
     const s = state?.status, phase = s?.state ?? 'not-connected', retained = phase !== 'not-connected' && (phase !== 'error' || s?.retryRequired);
@@ -20,6 +22,9 @@ function render() {
     el('error').textContent = error ? roomErrors[error] : '';
     el<HTMLButtonElement>('create').disabled = !opened || busy || retained || !consent.checked || (s?.generationWaitMs ?? 0) > 0;
     el<HTMLButtonElement>('accept').disabled = !opened || busy || retained || !consent.checked || !incoming.value || (s?.invalidJoinWaitMs ?? 0) > 0;
+    const wait = Math.max(s?.generationWaitMs ?? 0, s?.invalidJoinWaitMs ?? 0);
+    el('admission').hidden = wait <= 0;
+    el('admission').textContent = wait > 0 ? `Try again in ${Math.ceil(wait / 1000)}s.` : '';
     el('sharing').hidden = phase === 'connected';
     el('cancel').hidden = !['creating', 'waiting', 'joining', 'synchronizing'].includes(phase);
     el('leave').hidden = phase === 'not-connected';
@@ -142,36 +147,63 @@ async function refresh() {
         render();
     }
 }
-function click(id: string, callback: () => void) { el(id).addEventListener('click', e => { if (e.isTrusted)
-    callback(); }); }
+function click(id: string, callback: () => void) {
+    el(id).addEventListener('click', e => {
+        if (e.isTrusted)
+            callback();
+    });
+}
 click('create', () => { void action('room.create', { consent: true }); });
 click('accept', () => { void action('room.join', { consent: true, invitation: incoming.value }); });
 click('leave', () => { void action('session.leave', {}); });
 click('cancel', () => { void action('room.cancel', {}); });
 click('retry', () => { void action('session.retry', {}); });
 click('site', () => { void action('site.requestAccess', {}); });
-click('copy', () => { if (!outgoing.value || systemClock.now() >= deadline)
-    return; void navigator.clipboard.writeText(outgoing.value).then(() => { el('code-help').textContent = 'Copied. Send the private invitation to your partner.'; }, () => { outgoing.focus(); outgoing.select(); el('code-help').textContent = 'Copy the selected invitation using your keyboard.'; }); });
+click('copy', () => {
+    if (!outgoing.value || systemClock.now() >= deadline)
+        return;
+    void navigator.clipboard.writeText(outgoing.value).then(() => { el('code-help').textContent = 'Copied. Send the private invitation to your partner.'; }, () => { outgoing.focus(); outgoing.select(); el('code-help').textContent = 'Copy the selected invitation using your keyboard.'; });
+});
 consent.addEventListener('change', render);
-incoming.addEventListener('input', () => { if (new TextEncoder().encode(incoming.value).length > 256) {
+function rejectOversized() {
     incoming.value = '';
+    actionError = 'INVALID_INPUT';
+    const owner = intent;
     if (opened)
-        void client.request('room.rejectOversized', {}).then(r => { if (!r.outcome.ok)
-            actionError = r.outcome.code; render(); });
-} render(); });
+        void client.request('room.rejectOversized', {}).then(r => {
+            if (owner === intent && !r.outcome.ok) {
+                actionError = r.outcome.code;
+                render();
+            }
+        }).catch(() => { });
+    render();
+}
+incoming.addEventListener('input', () => { if (new TextEncoder().encode(incoming.value).length > 256)
+    rejectOversized();
+else
+    render(); });
 incoming.addEventListener('paste', e => { if (e.isTrusted && new TextEncoder().encode(e.clipboardData?.getData('text') ?? '').length > 256) {
     e.preventDefault();
-    incoming.value = '';
-    actionError = 'INVALID_INVITATION';
-    render();
+    rejectOversized();
 } });
-void client.open({ kind: 'popup' }).then(r => { opened = r.outcome.ok; render(); if (opened)
-    void refresh(); });
-const timer = setInterval(() => { if (deadline && systemClock.now() >= deadline) {
-    outgoing.value = '';
-    deadline = 0;
-} void refresh(); render(); }, 500);
+void client.open({ kind: 'popup' }).then(r => {
+    opened = r.outcome.ok;
+    render();
+    if (opened)
+        void refresh();
+});
+const timer = setInterval(() => {
+    if (deadline && systemClock.now() >= deadline) {
+        outgoing.value = '';
+        deadline = 0;
+    }
+    void refresh();
+    render();
+}, 500);
 window.addEventListener('pagehide', () => { clearInterval(timer); ++intent; clearFields(); client.close(); });
-document.addEventListener('visibilitychange', () => { render(); if (!document.hidden)
-    void refresh(); });
+document.addEventListener('visibilitychange', () => {
+    render();
+    if (!document.hidden)
+        void refresh();
+});
 render();

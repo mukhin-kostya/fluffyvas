@@ -5,7 +5,7 @@ export class TestPort implements NativePort {
   peer: TestPort | null = null;
   private incoming: ((value: unknown) => void)[] = [];
   private disconnecting: (() => void)[] = [];
-  constructor(readonly sender?: chrome.runtime.MessageSender,readonly name:string='fluffyvas-v1') {}
+  constructor(readonly sender?: chrome.runtime.MessageSender,readonly name:string='fluffyvas-v2') {}
   onMessage = { addListener: (listener: (value: unknown) => void): void => { this.incoming.push(listener); } };
   onDisconnect = { addListener: (listener: () => void): void => { this.disconnecting.push(listener); } };
   receive(value: unknown): void { for (const callback of this.incoming) callback(value); }

@@ -14,7 +14,7 @@ const opening = new Set(['create.prepare', 'create.commit', 'room.join', 'room.r
 export class RoomService implements SocketHooks {
     readonly admission: Admission;
     readonly presence: Presence;
-    readonly drawing:Drawing;
+    readonly drawing: Drawing;
     private readonly pairs = new Map<string, Pair>();
     private readonly timer: ReturnType<typeof setInterval>;
     private stopped = false;
@@ -22,7 +22,8 @@ export class RoomService implements SocketHooks {
     private cleanupAttempt = 0;
     private retryAt = 0;
     constructor(readonly store: Store, readonly grants: Grants) {
-        this.admission = new Admission(store, grants);this.drawing=new Drawing(store,grants);
+        this.admission = new Admission(store, grants);
+        this.drawing = new Drawing(store, grants);
         this.admission.purge();
         this.presence = new Presence(store, grants, id => this.pairs.get(id));
         this.timer = setInterval(() => this.tick(), 1000);
@@ -82,10 +83,19 @@ export class RoomService implements SocketHooks {
                     return;
                 case 'draw.propose': {
                     this.current(peer);
-                    const result=this.drawing.propose(peer.roomId!,peer.memberId!,frame.payload,()=>{this.current(peer);return this.presence.ready(peer.roomId!);});
-                    if(result.type==='canvas.obsolete'){peer.send(result.type,result.payload,frame.messageNo);return;}
-                    if(result.patch){const pair=this.pairs.get(peer.roomId!);for(const target of [pair?.creator,pair?.partner])if(target&&!target.closed)target.send('canvas.patch',result.patch);}
-                    peer.send('canvas.accepted',result.payload,frame.messageNo);return;
+                    const result = this.drawing.propose(peer.roomId!, peer.memberId!, frame.payload, () => { this.current(peer); return this.presence.ready(peer.roomId!); });
+                    if (result.type === 'canvas.obsolete') {
+                        peer.send(result.type, result.payload, frame.messageNo);
+                        return;
+                    }
+                    if (result.patch) {
+                        const pair = this.pairs.get(peer.roomId!);
+                        for (const target of [pair?.creator, pair?.partner])
+                            if (target && !target.closed)
+                                target.send('canvas.patch', result.patch);
+                    }
+                    peer.send('canvas.accepted', result.payload, frame.messageNo);
+                    return;
                 }
             }
         }
@@ -153,15 +163,20 @@ export class RoomService implements SocketHooks {
         if (deadline(room) <= now)
             return;
         for (const peer of [pair.creator, pair.partner])
-            if (peer && !peer.closed){
-                const retry=peer.memberId===room.creator.memberId?room.creator.retryRequired:room.partner?.retryRequired===true;
-                peer.send('room.state', { state:retry?'error':state, code, invitationRemainingMs: room.invitationHash === null ? 0 : Math.max(0, room.invitationExpiresAt - now), recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now) });
+            if (peer && !peer.closed) {
+                const retry = peer.memberId === room.creator.memberId ? room.creator.retryRequired : room.partner?.retryRequired === true;
+                peer.send('room.state', { state: retry ? 'error' : state, code, invitationRemainingMs: room.invitationHash === null ? 0 : Math.max(0, room.invitationExpiresAt - now), recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now) });
             }
     }
-    private confirm(roomId:string):void{
-        const pair=this.pairs.get(roomId);if(!pair?.creator||!pair.partner)return;
-        const checkpoint=this.drawing.confirm(roomId,this.presence.appliedCheckpoint(pair.creator),this.presence.appliedCheckpoint(pair.partner));
-        if(checkpoint)for(const target of [pair.creator,pair.partner])if(!target.closed)target.send('canvas.confirmed',{checkpoint});
+    private confirm(roomId: string): void {
+        const pair = this.pairs.get(roomId);
+        if (!pair?.creator || !pair.partner)
+            return;
+        const checkpoint = this.drawing.confirm(roomId, this.presence.appliedCheckpoint(pair.creator), this.presence.appliedCheckpoint(pair.partner));
+        if (checkpoint)
+            for (const target of [pair.creator, pair.partner])
+                if (!target.closed)
+                    target.send('canvas.confirmed', { checkpoint });
     }
     private terminate(roomId: string): void {
         this.drawing.forget(roomId);
@@ -170,7 +185,7 @@ export class RoomService implements SocketHooks {
         if (pair)
             for (const peer of [pair.creator, pair.partner])
                 peer?.clearSession();
-        this.presence.forget(roomId,false);
+        this.presence.forget(roomId, false);
         if (!pair)
             return;
         for (const peer of [pair.creator, pair.partner])

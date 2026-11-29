@@ -67,18 +67,26 @@ export class WssClient {
             if (this.closed)
                 return;
             try {
-                requireValue(typeof event.data === 'string');
+                requireValue(typeof event.data === 'string', 'PROTOCOL_VIOLATION');
                 const text = event.data, bytes = utf8Size(text, 16384);
                 requireValue(this.inputFrames < 32 && this.inputBytes + bytes <= 524288, 'RATE_LIMITED');
                 this.inputFrames++;
                 this.inputBytes += bytes;
                 this.processing = this.processing.then(async () => {
-                    if (!this.closed)
-                        await this.receive(validateServerFrame(parseJson(text)));
+                    if (!this.closed) {
+                        let frame: ServerFrame;
+                        try {
+                            frame = validateServerFrame(parseJson(text));
+                        }
+                        catch {
+                            throw new ServiceFault('PROTOCOL_VIOLATION');
+                        }
+                        await this.receive(frame);
+                    }
                 }).catch(error => this.close(error instanceof ServiceFault ? error.code : 'PROTOCOL_VIOLATION')).finally(() => { this.inputFrames--; this.inputBytes -= bytes; });
             }
             catch (error) {
-                this.close(error instanceof ServiceFault ? error.code : 'PROTOCOL_VIOLATION');
+                this.close(error instanceof ServiceFault && error.code === 'RATE_LIMITED' ? error.code : 'PROTOCOL_VIOLATION');
             }
         };
     }

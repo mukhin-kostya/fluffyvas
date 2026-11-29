@@ -25,9 +25,14 @@ const palette = new Palette(document.getElementById('palette')!, ready, async (c
 }, () => { delivery.textContent = 'Color could not be saved'; });
 const input = new CanvasInput(drawing, pending, {
     canvas: () => renderer.element, ready, color: () => palette.color, refresh: () => { void read(); },
-    async send(cells) { const canvas = lastState?.canvas; if (!client || !lease || !canvas || !ready())
-        throw new DomainError('UNAUTHORIZED'); const r = await client.request('draw.propose', { leaseId: lease.leaseId, roomId: canvas.roomId, roomEpoch: canvas.roomEpoch, cells }); if (!r.outcome.ok)
-        throw new DomainError(r.outcome.code === 'BUSY' || r.outcome.code === 'RATE_LIMITED' ? r.outcome.code : 'UNAUTHORIZED'); },
+    async send(cells) {
+        const canvas = lastState?.canvas;
+        if (!client || !lease || !canvas || !ready())
+            throw new DomainError('UNAUTHORIZED');
+        const r = await client.request('draw.propose', { leaseId: lease.leaseId, roomId: canvas.roomId, roomEpoch: canvas.roomEpoch, cells });
+        if (!r.outcome.ok)
+            throw new DomainError(r.outcome.code === 'BUSY' || r.outcome.code === 'RATE_LIMITED' ? r.outcome.code : 'UNAUTHORIZED');
+    },
 });
 const movement = new MovementControls(document.getElementById('movement')!, bound, async (position) => {
     if (!client || !bound())
@@ -41,10 +46,17 @@ const compact = new CompactView(bound, value => { compactMode = value; input.loc
 function bound() { return !!client && !!lease && !!lastState && lastState.lease?.leaseId === lease.leaseId && leaseProof.valid(); }
 function ready() { return !compactMode && !!lastState && lastState.status.state === 'connected' && lastState.status.drawingEnabled && proof.valid() && leaseProof.valid() && !!lease; }
 function lock() { drawing.hidden = true; input.lock(); palette.refresh(); renderer.clear(); }
-function paint() { if (!ready() || !lastState?.canvas) {
-    lock();
-    return;
-} drawing.hidden = false; renderer.apply(lastState.canvas); pending.paint(); pending.acceptedPending(lastState.canvas.revision>lastState.canvas.confirmedRevision);palette.refresh(); }
+function paint() {
+    if (!ready() || !lastState?.canvas) {
+        lock();
+        return;
+    }
+    drawing.hidden = false;
+    renderer.apply(lastState.canvas);
+    pending.paint();
+    pending.acceptedPending(lastState.canvas.revision > lastState.canvas.confirmedRevision);
+    palette.refresh();
+}
 function apply(state: RoomViewState, issuedAt?: number) {
     lastState = state;
     if (issuedAt !== undefined)
@@ -62,41 +74,49 @@ function apply(state: RoomViewState, issuedAt?: number) {
     compact.refresh();
     paint();
 }
-async function read() { if (!client || !lease || polling)
-    return; polling = true; try {
-    const r = await client.request('view.read', {});
-    if (r.outcome.ok)
-        apply(viewState(r.outcome.result), r.issuedAt);
-    else {
+async function read() {
+    if (!client || !lease || polling)
+        return;
+    polling = true;
+    try {
+        const r = await client.request('view.read', {});
+        if (r.outcome.ok)
+            apply(viewState(r.outcome.result), r.issuedAt);
+        else {
+            proof.invalidate();
+            lock();
+        }
+    }
+    catch {
         proof.invalidate();
         lock();
     }
+    finally {
+        polling = false;
+    }
 }
-catch {
-    proof.invalidate();
-    lock();
+async function renew() {
+    if (!client || !lease || renewing)
+        return;
+    renewing = true;
+    try {
+        const r = await client.request('view.renew', { leaseId: lease.leaseId });
+        if (!r.outcome.ok)
+            throw new Error('UNAUTHORIZED');
+        const next = validateLease(r.outcome.result);
+        if (next.leaseId !== lease.leaseId)
+            throw new Error('UNAUTHORIZED');
+        lease = next;
+        leaseProof.acceptCorrelated(r.issuedAt, next.expiresInMs);
+    }
+    catch {
+        leaseProof.invalidate();
+        lock();
+    }
+    finally {
+        renewing = false;
+    }
 }
-finally {
-    polling = false;
-} }
-async function renew() { if (!client || !lease || renewing)
-    return; renewing = true; try {
-    const r = await client.request('view.renew', { leaseId: lease.leaseId });
-    if (!r.outcome.ok)
-        throw new Error('UNAUTHORIZED');
-    const next = validateLease(r.outcome.result);
-    if (next.leaseId !== lease.leaseId)
-        throw new Error('UNAUTHORIZED');
-    lease = next;
-    leaseProof.acceptCorrelated(r.issuedAt, next.expiresInMs);
-}
-catch {
-    leaseProof.invalidate();
-    lock();
-}
-finally {
-    renewing = false;
-} }
 async function bootstrap(event: MessageEvent<unknown>) {
     if (client || event.source !== parent || !/^https?:\/\//.test(event.origin))
         return;
@@ -135,18 +155,34 @@ async function bootstrap(event: MessageEvent<unknown>) {
 }
 window.addEventListener('message', bootstrap);
 let lastRenew = 0;
-const timer = setInterval(() => { if (!ready())
-    lock(); movement.refresh(); compact.refresh(); if (performance.now() - lastRenew >= 1000) {
-    lastRenew = performance.now();
-    void renew();
-} void read(); }, 250);
-document.addEventListener('visibilitychange', () => { if (!ready())
-    lock(); if (!document.hidden) {
-    void renew();
+const timer = setInterval(() => {
+    if (!ready())
+        lock();
+    movement.refresh();
+    compact.refresh();
+    if (performance.now() - lastRenew >= 1000) {
+        lastRenew = performance.now();
+        void renew();
+    }
     void read();
-} });
-document.getElementById('retry')!.addEventListener('click', e => { if (e.isTrusted && client)
-    void client.request('session.retry', {}).then(() => read()); });
-document.getElementById('leave')!.addEventListener('click', e => { if (!e.isTrusted || !client)
-    return; proof.invalidate(); lock(); void client.request('session.leave', {}); });
+}, 250);
+document.addEventListener('visibilitychange', () => {
+    if (!ready())
+        lock();
+    if (!document.hidden) {
+        void renew();
+        void read();
+    }
+});
+document.getElementById('retry')!.addEventListener('click', e => {
+    if (e.isTrusted && client)
+        void client.request('session.retry', {}).then(() => read());
+});
+document.getElementById('leave')!.addEventListener('click', e => {
+    if (!e.isTrusted || !client)
+        return;
+    proof.invalidate();
+    lock();
+    void client.request('session.leave', {});
+});
 window.addEventListener('pagehide', () => { clearInterval(timer); client?.close(); lastState = null; lock(); });

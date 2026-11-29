@@ -28,6 +28,8 @@ export function validateRoom(v: unknown): RoomRecord {
     requireValue(room.invitationExpiresAt === room.createdAt + 600000 && room.grantNotAfter > room.createdAt && room.grantNotAfter <= room.createdAt + 30000 && room.lastSeenWall >= room.createdAt);
     for (const grid of [room.head, room.confirmed])
         requireValue(grid.hash === gridHash(room.roomId, grid.revision, grid.pixels) && (grid.revision !== 0 || grid.pixels === '0'.repeat(4096)));
+    const total = room.creator.lastCounter + (room.partner?.lastCounter ?? 0);
+    requireValue(Number.isSafeInteger(total) && total === room.head.revision);
     requireValue(room.head.revision >= room.confirmed.revision && room.head.revision - room.confirmed.revision <= 2);
     if (room.phase === 'waiting')
         requireValue(room.partner === null && room.invitationHash !== null && room.joinDeadline === null && room.lastMutualAt === null && room.recoveryUntil === null && room.head.revision === 0);

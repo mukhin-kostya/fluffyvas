@@ -22,6 +22,6 @@ await mkdir(outdir, { recursive: true });
 await build({ entryPoints: entries, outbase: testRoot, outdir, bundle: true,
   format: 'esm', platform: 'node', target: 'node26', packages: 'external', logLevel: 'warning' });
 const compiled = entries.map(p => path.join(outdir, path.relative(testRoot, p).replace(/\.ts$/, '.js')));
-const child = spawn(process.execPath, ['--test', ...compiled], { stdio: 'inherit' });
+const child = spawn(process.execPath, ['--test', '--test-reporter=./scripts/safe-node-reporter.mjs', ...compiled], { stdio: 'inherit' });
 child.on('error', error => { throw error; });
 process.exitCode = await new Promise(resolve => child.on('exit', code => resolve(code ?? 1)));

@@ -25,11 +25,11 @@ export async function fixtureSocket(url:string,options:ClientOptions&Pick<Connec
   socket.once('error',()=>{clearTimeout(timer);reject(new Error('FIXTURE_CONNECT_FAILED'));});
  });return socket;
 }
-export function nextFrame(socket:WebSocket):Promise<unknown>{
+export function nextFrame(socket:WebSocket,timeoutMs=2000):Promise<unknown>{
  const state=reader(socket);if(state.frames.length)return Promise.resolve(state.frames.shift());
  if(state.closed)return Promise.reject(new Error('FIXTURE_SOCKET_CLOSED'));
  return new Promise((resolve,reject)=>{
-  const waiter:Waiter={resolve,reject,timer:setTimeout(()=>{const index=state.waiters.indexOf(waiter);if(index>=0)state.waiters.splice(index,1);reject(new Error('FIXTURE_FRAME_TIMEOUT'));},2000)};
+  const waiter:Waiter={resolve,reject,timer:setTimeout(()=>{const index=state.waiters.indexOf(waiter);if(index>=0)state.waiters.splice(index,1);reject(new Error('FIXTURE_FRAME_TIMEOUT'));},timeoutMs)};
   state.waiters.push(waiter);
  });
 }

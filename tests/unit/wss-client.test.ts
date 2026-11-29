@@ -20,14 +20,15 @@ class Socket {
 const id = 'A'.repeat(22), tick = () => new Promise(r => setTimeout(r, 0));
 test('worker WSS rejects invalid service input before invoking application effects', async () => {
     const socket = new Socket();
-    let effects = 0, closed = 0;
-    const client = new WssClient('wss://support.fluffyvas.dev/v2/socket', id, false, { frame: async () => { effects++; }, closed: () => { closed++; } }, () => socket as unknown as WebSocket);
+    let effects = 0, closed = 0, code: string | null = null;
+    const client = new WssClient('wss://support.fluffyvas.dev/v2/socket', id, false, { frame: async () => { effects++; }, closed: value => { closed++; code=value; } }, () => socket as unknown as WebSocket);
     socket.open();
     socket.receive({ v: 2, type: 'preferences.commit', roomId: id, connectionId: id, messageNo: 1, replyTo: null, payload: { color: 7 } });
     await tick();
     assert.equal(effects, 0);
     assert.equal(closed, 1);
     assert.equal(client.closed, true);
+    assert.equal(code, 'PROTOCOL_VIOLATION');
 });
 test('worker WSS does not spend numbers for invalid requests and correlates exact response type', async () => {
     const socket = new Socket(), client = new WssClient('wss://support.fluffyvas.dev/v2/socket', null, false, { frame: async () => { }, closed: () => { } }, () => socket as unknown as WebSocket);

@@ -94,4 +94,6 @@ export function validateServerFrame(value: unknown): ServerFrame {
         requireValue(frame.payload.counter < frame.payload.lastCounter);
     return frame;
 }
-export type ClientPayload<T extends ClientFrame['type']>=Extract<ClientFrame,{type:T}>['payload'];
+export type ClientPayload<T extends ClientFrame['type']> = Extract<ClientFrame, {
+    type: T;
+}>['payload'];

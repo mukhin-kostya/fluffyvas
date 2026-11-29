@@ -38,3 +38,10 @@ test('terminal output discards queued old duplicates and preserves fresh numbers
         peer.close();
     }
 });
+
+test('a non-progressing slow consumer closes within its two-second pressure budget',async()=>{
+ const socket=new PressureSocket();socket.bufferedAmount=65536;let code:string|null=null;
+ const peer=new Peer(socket as unknown as WebSocket,false,{frame(){},closed(){},failed(_peer,value){code=value;}},new Bucket(500,1000),()=>{});
+ try{peer.roomId='A'.repeat(22);peer.bind('A'.repeat(22),1);const began=performance.now();peer.send('room.state',{state:'waiting',code:null,invitationRemainingMs:600000,recoveryRemainingMs:0});while(!peer.closed){assert.ok(performance.now()-began<2600);await new Promise(r=>setTimeout(r,20));}assert.equal(code,'SERVICE_UNAVAILABLE');}
+ finally{peer.close();}
+});

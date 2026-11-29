@@ -72,3 +72,17 @@ test('outsiders cannot disturb a ready pair; selected malformed input requires e
         await f.close();
     }
 });
+
+test('20 concurrent invitation races each select at most one partner',async()=>{
+ test.setTimeout(60000);let selected=0;
+ for(let trial=0;trial<20;trial++){
+  const f=await fixture();try{
+   const owner=actor(),preparer=await f.connect(null),prepared=await preparer.request('create.prepare',{requestId:owner.requestId,installationId:owner.installationId,memberId:owner.memberId,ownerTokenHash:tokenHash(owner.memberToken),invitationHash:tokenHash(owner.invitationSecret)});
+   if(prepared.type!=='create.prepared')throw new Error('FIXTURE_PREPARE_FAILED');const {grant}=prepared.payload,creator=await f.connect(grant.roomId);await creator.request('create.commit',{grant,memberToken:owner.memberToken,connectionAttempt:1});
+   const clients=await Promise.all([f.connect(grant.roomId),f.connect(grant.roomId)]),actors=[actor(),actor()];
+   const outcomes=await Promise.allSettled(clients.map((client,i)=>client.request('room.join',{requestId:actors[i]!.requestId,installationId:actors[i]!.installationId,memberId:actors[i]!.memberId,memberToken:actors[i]!.memberToken,invitationSecret:owner.invitationSecret,connectionAttempt:1})));
+   expect(outcomes.filter(o=>o.status==='fulfilled').length).toBe(1);expect(f.store.rooms().length).toBe(1);expect(f.store.getRoom(grant.roomId)?.partner!==null).toBe(true);selected++;
+  }finally{await f.close();}
+ }
+ process.stdout.write(JSON.stringify({concurrentJoinRaces:20,selectedPartners:selected,extraPartners:0})+'\n');
+});

@@ -1,4 +1,4 @@
-name: Validate extension
+name: Validate FluffyVas
 
 on:
   push:
@@ -37,6 +37,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Build, policy audit and functional acceptance
         run: npm test
+      - name: Configured production package (no service connection)
+        if: vars.SERVICE_ORIGIN != ''
+        env:
+          SERVICE_ORIGIN: ${{ vars.SERVICE_ORIGIN }}
+        run: npm run build && npm run check:build && npm run audit:extension
       - name: Isolated timing and convergence acceptance
         run: npm run test:performance
       - name: Real elapsed retention observation

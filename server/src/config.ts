@@ -1,4 +1,5 @@
 export interface ServerConfig {
+    protectedTls?: boolean;
     origin: string;
     certificateFile: string;
     privateKeyFile: string;

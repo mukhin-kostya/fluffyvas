@@ -50,7 +50,7 @@ export class ProtocolClient {
     private async pump(): Promise<void> {
         try {
             while (!this.closed) {
-                const frame = validateServerFrame(await nextFrame(this.socket));
+                const frame = validateServerFrame(await nextFrame(this.socket,10000));
                 if (this.connectionId === null)
                     this.connectionId = frame.connectionId;
                 requireValue(frame.connectionId === this.connectionId && frame.roomId === this.roomId);
