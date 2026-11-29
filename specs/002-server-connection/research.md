@@ -106,10 +106,22 @@ seconds; generic transport ping is not proof of a present synchronized partner.
 Clients generate/save secrets before admission; the server stores hashes. A preparation
 socket returns a short server-signed creation grant and closes. Persist its locator/grant
 before committing on a new data socket. Preparation never creates a room. A grant's
-absolute 30-second not-after prevents replay after the ten-minute end-marker cache is
-removed; join/resume cannot initialize missing room state. Repeated preparation within
-its cache returns the same grant/deadline; later cache-GC preparation can only receive a
-new locator, never revive the old room.
+absolute 30-second not-after and a process-wide latched clock guard prevent same-process
+replay after the ten-minute end-marker cache is removed. Each grant also signs a fresh
+random process generation; cross-process replay fails even with an empty database,
+unchanged signing key and rolled-back wall time. The epoch is volatile, so no indefinite
+room replay archive or extra persisted clock record is required. join/resume cannot
+initialize missing room state. Repeated preparation in its issuing generation returns
+the same grant/deadline; an older-generation cache entry is rejected without re-signing
+or renewal. Later cache-GC preparation can only receive a new locator, never revive the
+old room. Committed rooms still resume with independent member tokens; an unusable
+uncommitted grant requires a fresh explicit intent, not automatic replacement.
+
+**Alternative considered**: A durable global clock watermark could outlive deleted room
+rows, but would add persisted metadata and clock-recovery rules. A fresh signed generation
+directly prevents cross-start creation replay while preserving the existing bounded
+prepare/end metadata policy. Maintained host clocks remain required for live-room expiry;
+generation changes do not reset any room deadline or restore readiness.
 
 Origin checks are supplementary browser isolation, not authentication against arbitrary
 clients. Room/member capabilities provide authority. A local singleton and journal enforce

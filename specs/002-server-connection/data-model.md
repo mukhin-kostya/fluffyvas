@@ -70,22 +70,39 @@ that receipt is confirmed. The two unconfirmed revision numbers are distinct and
 | Record | Exact fields | Lifetime / bounds |
 | --- | --- | --- |
 | PrepareRecord | requestId:Id, requestHash:Hash, grant:Grant, expiresAt:Wall | One per prepared intent; expiresAt=grant.issuedAt+600000; actual metadata plus reserved terminal slots <=256 |
-| EndRecord | roomId:Id, creatorId:Id, partnerId:Id|null, creatorTokenHash:Hash, partnerTokenHash:Hash|null, endedAt:Wall, rejectUntil:Wall | rejectUntil=endedAt+600000; no pixels/raw tokens; shares the256-slot budget |
+| EndRecord | roomId:Id, creatorId:Id, partnerId:Id\|null, creatorTokenHash:Hash, partnerTokenHash:Hash\|null, endedAt:Wall, rejectUntil:Wall | rejectUntil=endedAt+600000; no pixels/raw tokens; shares the256-slot budget |
 
-Grant is the exact signed creation structure in the wire contract, with30s not-after.
-PrepareRecord holds no raw member/invitation secret. An exact prepare cache repeat does
-not change its locator or deadlines. After cache GC a new prepare can only get a fresh
+Grant is the exact signed creation structure in the wire contract, including its signed
+process generation and a 30-second not-after. PrepareRecord holds no raw member/invitation secret.
+An exact prepare cache repeat in its issuing generation does not change its locator or
+deadlines. An older-generation cache entry returns ATTEMPT_SUPERSEDED and is not re-signed,
+replaced or extended. Release its uncommitted room/end reservations at boot, retaining
+bounded metadata until original expiry; a live room keeps its own reservation.
+After cache GC a new prepare can only get a fresh
 random locator; the old grant cannot commit an old room. Never evict unexpired protection
 metadata to admit new work. At capacity reject admission, retaining control/deletion capacity.
 
-An owner with its valid original grant/token can end before commit: atomically install
-EndRecord, so delayed commit cannot recreate it. Existing-member termination uses token
+An owner with its valid current-generation original grant/token can end before commit:
+atomically install EndRecord, so delayed commit cannot recreate it. Existing-member termination uses token
 hashes; repeated termination authenticated by EndRecord returns already-ended without
 resurrecting or refreshing metadata. An unselected guest cannot terminate a creator's room.
 A lost/cancelled guest join that later reaches admission remains provisional and cannot
 complete a post-admission fresh round; its pairing deadline bounds cleanup to30s.
 
 ## 3. Volatile process state
+
+`GrantEpoch={generation:Id,lastSeenWall:Wall,clockUnsafe:Boolean}` is one process-global
+record, independent of room rows. Generate generation from fresh cryptographic randomness
+before listening on every process start; never persist, restore or accept an earlier
+generation for grant authorization. clockUnsafe starts false; lastSeenWall starts at
+current maintained wall time,
+advances monotonically and is checked before every effect/read and on the expiry sweep,
+including with no room rows. A detected regression sets clockUnsafe=true permanently for
+that process, invalidates readiness and blocks serving/new effects until restart with a
+maintained clock; clock correction alone cannot unlatch it. Clear the record on process exit.
+The original signing key may remain unchanged: the signed generation check prevents old
+grants from authorizing missing-room creation after restart even with all metadata gone
+and wall time rolled back. Existing membership tokens are independent of this epoch.
 
 Never persist presence as ready. Each selected member has at most one current data socket,
 its random connectionId, directional number window, applied checkpoint and one pending

@@ -102,7 +102,18 @@ Logs/metrics contain fixed non-identifying codes and aggregate counts only; no r
 addresses, frames, expanded SQL, credentials, invitations or pixels. ACME operational logs
 are separate and do not receive application traffic.
 
-On startup SQLite recovery and bounded expiry/record validation complete before bind.
+On every startup create a fresh cryptographically random GrantEpoch.generation in memory
+before bind, even with an empty database and unchanged GRANT_KEY_FILE. Verify grant MACs
+and signed generation against this process; never restore a previous epoch. Clear no
+live membership or original retention deadline merely because the generation changed.
+Discard uncommitted prior-generation reservations, retaining only their bounded prepare
+cache until its original expiry; never re-sign its cached grants. Resume committed rooms
+using independent member tokens; unknown uncommitted creation needs a new explicit intent.
+
+SQLite recovery and bounded expiry/record validation complete before bind. Maintain the
+process-wide clock high-water mark even without room rows. A detected regression latches
+CLOCK_UNSAFE, revokes readiness and blocks serving/new effects; recovery requires restart
+with a maintained clock and a new epoch, not just correction within the same process.
 A rollback/unsafe clock or corrupt record cannot extend access. Healthy sweeps delete
 expired/current room rows and caches in one transaction. Failure remains locked with a
 sanitized storage error; retry cleanup at2,4,8,16,30s then require operator action while
@@ -128,8 +139,9 @@ availability on the selected host. Local fixture processes use separate temporar
 Graceful shutdown rejects new work, invalidates readiness, closes sockets and commits
 only already-admitted transactions. A crash retains the last durable head/receipts, not
 volatile presence. Upgrade compatibility is explicit v2 only; no automatic historical
-restore or downgrade of storage/TLS. Rotate grant signing keys deliberately: outstanding
-30s grants may become invalid, while established independent member tokens remain valid.
+restore or downgrade of storage/TLS. The signing key can survive restart; grant generations
+cannot. A deliberate signing-key rotation also invalidates outstanding grants. Neither
+change invalidates established independent member tokens or resets room retention.
 
 Public deployment, firewall/DNS changes and certificate installation are later explicit
 operations. Their required hostname/cert paths are configuration inputs, not authorization

@@ -107,7 +107,7 @@ shared/
 server/
   package.json tsconfig.json
   bin/start.sh
-  src/main.ts config.ts tls.ts socket.ts admission.ts room.ts store.ts expiry.ts limits.ts
+  src/main.ts config.ts tls.ts grants.ts socket.ts admission.ts room.ts store.ts expiry.ts limits.ts
   deploy/fluffyvas.service cert-renew-hook.sh
 src/
   background/room-coordinator.ts wss-client.ts room-journal.ts
@@ -133,8 +133,10 @@ Preserve the extension identity during upgrade, instead of adding a new manifest
   receipts; both applied acknowledgements define shared delivery.
 - Identity: private invitation plus independent member capabilities; no accounts or
   real-world-person claim. A public installation ID is not authentication.
-- Creation: cached prepare -> persist signed30s grant -> commit on a new socket. End/grant
-  expiry prevents resurrection after metadata GC; unknown outcomes reconcile, not recreate.
+- Creation: cached prepare -> persist a signed 30-second current-generation grant -> commit on a
+  new socket. Signed fresh process generations and a process-wide latched clock guard
+  prevent resurrection after metadata GC/restart/rollback; unknown outcomes reconcile.
+  A previous-generation prepare cache entry cannot be re-signed or renew its deadline.
 - Proof: paired issuance-bound5s rounds at2s cadence, with stable confirmed-prefix binding.
 - Lifecycle: exact10min invite/recovery, separate30s initial synchronization, no restart
   renewal, terminal Leave and offline deletion limits. User input/model constraints remain intact.
@@ -199,6 +201,16 @@ and unrelated state, and mark completion only after successful purge. Full nativ
 with active old contexts must prove teardown; no offscreen API call is assumed after
 removing that permission.
 
+Creation grants include a signed process generation generated from fresh cryptographic
+randomness before each service start. This volatile GrantEpoch exists independently of
+room rows and is never restored, even with unchanged signing keys and an empty database.
+Missing-room commit/pre-commit end requires the current generation; stale prepare cache
+entries fail without replacement or re-signing. Uncommitted old reservations are released;
+live rooms keep their independent tokens, state, reservations and original expiry.
+Within one process, a wall-clock high-water mark remains active after every room is
+deleted; detected rollback latches CLOCK_UNSAFE until restart with a maintained clock
+and new epoch. No generation change unlocks drawing or silently recreates pending creation.
+
 ### Removal and validation sequence
 
 1. Implement shared contracts and service admission/store/reducer/socket behavior with
@@ -229,10 +241,18 @@ local envelopes serialize to 11787 and 9223 bytes respectively, within 16 KiB an
 depth/key/array/value limits. These are document/size checks, not runtime test results.
 The implementation and release matrix remains required; no server was deployed here.
 
+Follow-up analysis U1 is addressed in the design by the signed process generation and
+process-wide clock guard. T006/T016 cover empty-store restart with the same signing key,
+rolled-back wall time and an old grant; T013/T018 implement the fence. The replay case
+also covers stale prepare caching, unchanged committed-member recovery and pre-commit
+termination. I1's four malformed Markdown table rows are corrected without changing
+their nullable types. These are design corrections, not completed runtime checks.
+
 ## Complexity Tracking
 
 No constitutional deviations. The separate service and current accepted/confirmed grids
 are required by server authority and truthful partner confirmation, not a general history
-system. Signed short creation grants close a replay/resurrection gap that a deleted room
-and bounded tombstone alone cannot close. Removing offscreen/P2P authority reduces the
+system. Short creation grants with signed process generations and a global clock guard
+close the replay/resurrection gap that deleted rows and bounded tombstones alone cannot
+close, without an indefinite replay archive. Removing offscreen/P2P authority reduces the
 number of persistent contexts and network failure paths rather than layering two protocols.

@@ -80,12 +80,24 @@ silently creates a new operation under a new number.
 
 ## Named structures
 
-Grant is exactly `{v,purpose,roomId,requestId,installationId,memberId,ownerTokenHash,
-invitationHash,issuedAt,notAfter,mac}`: v=2, purpose="create", four Ids, two Hashes,
-Wall issuedAt, notAfter=issuedAt+30000, Token mac. HMAC-SHA256 under the server-only
-32-byte key covers compact JSON array
-[2,"create",roomId,requestId,installationId,memberId,ownerTokenHash,invitationHash,issuedAt,notAfter].
+Grant is exactly `{v,purpose,generation,roomId,requestId,installationId,memberId,ownerTokenHash,
+invitationHash,issuedAt,notAfter,mac}`: v=2, purpose="create", five Ids, two Hashes,
+Wall issuedAt, notAfter=issuedAt+30000, Token mac. generation is the current process's
+cryptographically random GrantEpoch.generation, never restored from storage. HMAC-SHA256
+under the server-only 32-byte key covers compact JSON array
+[2,"create",generation,roomId,requestId,installationId,memberId,ownerTokenHash,invitationHash,issuedAt,notAfter].
 Constant-time decoded hash/MAC comparisons; never ship the HMAC key in the extension.
+Whenever a grant would authorize missing-room creation or pre-commit termination,
+require its signed generation to equal the current process generation as well as a
+valid MAC and original expiry. Reject old generations with ATTEMPT_SUPERSEDED without
+creating a room/end marker, re-signing the grant or refreshing its deadline.
+
+Generate the epoch before accepting traffic even with an empty database and unchanged
+signing key. Maintain its process-wide wall-clock high-water mark independently of room
+rows; a detected regression latches CLOCK_UNSAFE, revokes readiness and blocks serving
+or new effects until restart with a maintained host clock. Correcting the clock in the
+same process does not clear the latch. A new process always has a new generation.
+This is not permission to reset existing room expiry or restore persisted readiness.
 
 Operation is exactly `{counter:Positive,operationId:Id,operationDigest:Hash,cells:Cells}`.
 Receipt is exactly `{counter:Positive,operationId:Id,operationDigest:Hash,revision:Positive,
@@ -110,10 +122,10 @@ Payloads below are exact. Role is derived from successful authentication, not ca
 | Type | Phase / authority | Payload |
 | --- | --- | --- |
 | create.prepare | Opening, explicit create intent | {requestId:Id,installationId:Id,memberId:Id,ownerTokenHash:Hash,invitationHash:Hash} |
-| create.commit | Opening, original unexpired Grant | {grant:Grant,memberToken:Token,connectionAttempt:Positive} |
+| create.commit | Opening, original unexpired current-generation Grant | {grant:Grant,memberToken:Token,connectionAttempt:Positive} |
 | room.join | Opening, unused invitation or exact selected-join repeat | {requestId:Id,installationId:Id,memberId:Id,memberToken:Token,invitationSecret:Token,connectionAttempt:Positive} |
 | room.resume | Opening, existing selected member | {memberId:Id,memberToken:Token,connectionAttempt:Positive,retryConsent:Boolean} |
-| room.end | Opening CONTROL only | {requestId:Id,memberId:Id,memberToken:Token,creationGrant:Grant|null} |
+| room.end | Opening CONTROL only | {requestId:Id,memberId:Id,memberToken:Token,creationGrant:Grant\|null} |
 | sync.request | Bound current data member | {} |
 | sync.applied | Bound current data member | {checkpoint:Checkpoint} |
 | draw.propose | Bound current ready member, or duplicate resolution | Operation |
@@ -144,8 +156,8 @@ stored retry barrier. Never initialize missing rooms on join/resume.
 | canvas.patch | null | {base:Checkpoint,head:Checkpoint,memberId:Id,operation:Operation} |
 | canvas.confirmed | null | {checkpoint:Checkpoint} |
 | presence.challenge | null | {roundId:Id,nonce:Id,prefix:Checkpoint,connections:Connections,remainingMs:Positive<=5000} |
-| presence.result | presence.request | {nonce:Id,ready:Boolean,roundId:Id|null,prefix:Checkpoint|null,connections:Connections|null,validForMs:U53<=5000,recoveryRemainingMs:U53<=600000,code:Error|null} |
-| room.state | null | {state:waiting-or-synchronizing-or-reconnecting-or-error,code:Error|null,invitationRemainingMs:U53<=600000,recoveryRemainingMs:U53<=600000} |
+| presence.result | presence.request | {nonce:Id,ready:Boolean,roundId:Id\|null,prefix:Checkpoint\|null,connections:Connections\|null,validForMs:U53<=5000,recoveryRemainingMs:U53<=600000,code:Error\|null} |
+| room.state | null | {state:waiting-or-synchronizing-or-reconnecting-or-error,code:Error\|null,invitationRemainingMs:U53<=600000,recoveryRemainingMs:U53<=600000} |
 | room.ended | end or null notification | {outcome:deleted-or-already-ended} |
 | ack | sync.applied/presence.answer | {requestType:sync.applied-or-presence.answer} |
 | error | request or null fatal | {code:Error} |
@@ -158,15 +170,22 @@ never independently unlocks input. A notification cannot be treated as a correla
 ## Creation, cancellation and scoped idempotency
 
 1. Locally reserve one create intent and generate owner token/invitation secret before I/O.
-2. Prepare returns the same grant/locator for the same cached semantic request; changed
-   fields with the same retained requestId fail. No room is created by preparation.
+2. Prepare returns the same grant/locator/deadline for the same cached semantic request
+   only within its original process generation; changed fields with the same retained
+   requestId fail. A cache entry from an earlier generation returns ATTEMPT_SUPERSEDED,
+   retaining its original expiry without replacement or re-signing. No room is created
+   by preparation.
 3. Persist locator/grant, increment/persist attempt, then commit on a fresh socket within
    the ORIGINAL30s grant deadline. Room creation starts its fixed600s invitation lifetime.
 4. Lost commit response: resume saved locator/token to discover the authoritative outcome.
-   No room plus expired grant requires explicit fresh creation; no automatic prepare loop.
+   No room plus expired or old-generation grant requires explicit fresh creation with
+   a new requestId; no automatic prepare loop. A committed room still resumes with its
+   independent member token after service restart; no current grant is needed for resume.
 5. A pre-commit owner end validates its original grant/token and persists EndRecord before
    acknowledgement. Delayed commit sees terminal state. End markers survive remaining
-   valid grants; after marker GC the original expired grant still cannot initialize.
+   valid grants; after marker GC, same-process replay is barred by expiry/the latched
+   clock guard and cross-process replay by the signed generation, even if the database
+   is empty, the signing key unchanged and the new process clock rolled back.
 6. An unselected guest has no termination authority. Cancel locally fences its intent;
    a late server admission can only be provisional and cannot receive a fresh post-admission
    answer from that cancelled epoch. It expires under the30s initial pairing deadline.
@@ -238,8 +257,9 @@ material, and closes the main data socket. One reserved control socket may hold 
 credentials only for its <=5s termination attempt; erase that closure/buffer afterward.
 Only a selected member token, or a valid owner grant before commit, can terminate.
 Authenticate a live/ended room against its selected member ID/token hash FIRST; an optional
-old creation grant does not invalidate that authority merely because its30s expiry passed.
-Only the missing-room pre-commit branch requires a currently valid matching owner grant.
+old creation grant does not invalidate that authority merely because its expiry passed
+or its process generation changed. Only the missing-room pre-commit branch requires a
+currently valid, current-generation matching owner grant.
 Control shares the room reducer but never waits for drawing acknowledgements or gains
 presence. Delete live room state before acknowledging; notify the other member without
 waiting for agreement. Offline failure leaves remote cleanup to the existing deadline.

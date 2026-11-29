@@ -116,6 +116,17 @@ fixture, not public PKI. A real public-origin Chrome test remains required.
     preferences/sentinels survive; no old content/key is uploaded; stale writers cannot
     recreate v1 state. Repeated tests use only synthetic content.
 
+Automated grant-generation regression checks additionally end a room, collect all its
+prepare/end metadata, restart with the same signing key and roll wall time back into the
+old grant's original interval. Both old commit and missing-room pre-commit end must fail,
+without restoring that room or creating a new terminal record. A same-process rollback
+must latch CLOCK_UNSAFE even with no room rows; correcting its clock cannot unlatch it.
+Also restart with a cached prepare entry: repeating it must not re-sign/replace the old
+grant or renew its deadline. A still-live committed room must resume with saved member
+tokens and unchanged expiry despite the generation change; a stale optional grant must
+not prevent its authenticated Leave. Fresh creation requires explicit action/new requestId.
+These controlled-clock fault checks do not replace the actual elapsed retention run.
+
 Detailed fault cases/counts and FR/SC mapping: [migration-validation.md](contracts/migration-validation.md).
 Finite message/body definitions: [service](contracts/service-protocol.md),
 [local runtime](contracts/extension-runtime.md), [data model](data-model.md).
