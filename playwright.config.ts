@@ -12,7 +12,7 @@ export default defineConfig({
   projects: [
     { name: 'contract', testDir: './tests/contract', testMatch: '**/*.test.ts' },
     { name: 'release', testDir: './tests/release', testMatch: '**/*.spec.ts' },
-    { name: 'performance', testDir: './tests/e2e', testMatch: '**/performance.spec.ts' },
-    { name: 'e2e', testDir: './tests/e2e', testMatch: '**/*.spec.ts', testIgnore: '**/performance.spec.ts' },
+    { name: 'performance', testDir: './tests/e2e', testMatch: '**/*performance.spec.ts' },
+    { name: 'e2e', testDir: './tests/e2e', testMatch: '**/*.spec.ts', testIgnore: '**/*performance.spec.ts' },
   ],
 });

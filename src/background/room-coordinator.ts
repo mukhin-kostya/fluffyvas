@@ -10,6 +10,8 @@ import type { RoomStatus } from '../../shared/runtime-schemas.js';
 import { randomId } from '../protocol/validation.js';
 import { systemClock } from '../protocol/clock.js';
 import { capabilityHash } from './room-journal.js';
+import { reserveOperation,reconcileOperation,applyPatch,applyConfirmation } from './room-operations.js';
+import type { Cells } from '../../shared/primitives.js';
 import { validateRoomView } from '../../shared/view-validation.js';
 const same = (a: Checkpoint, b: Checkpoint) => a.revision === b.revision && a.hash === b.hash;
 const codeOf = (e: unknown): ErrorCode => e instanceof ServiceFault ? e.code : 'STORAGE_FAILED';
@@ -20,6 +22,8 @@ export class RoomCoordinator {
     member: MemberRecord | null = null;
     private pending: PendingAdmission | null = null;
     private data: WssClient | null = null;
+    private currentView:RoomView|null=null;private discarded=false;
+    private readonly answeredRounds=new Map<string,{prefix:Checkpoint;until:number}>();
     private epoch = 0;
     private intentBusy = false;
     private stopped = false;
@@ -239,8 +243,6 @@ export class RoomCoordinator {
             else
                 await client.request('room.resume', { memberId: record.memberId, memberToken: record.memberToken, connectionAttempt: record.lastAttempt, retryConsent }, this.remainingWork());
             this.current(epoch);
-            this.retryStarted = 0;
-            this.retryIndex = 0;
             this.nextRetry = 0;
             this.error = null;
             this.change();
@@ -268,9 +270,10 @@ export class RoomCoordinator {
                 if ('kind' in record)
                     this.member = await this.journal.promote(record.requestId, p.role, p.view, Math.floor(issuedWall));
                 else
-                    this.member = await this.journal.update(record.memberId, m => this.applyView(m, p.view, Math.floor(issuedWall)));
+                    this.member = await this.journal.update(record.memberId, m => this.applyView(m, p.view, Math.floor(issuedWall),true));
                 this.current(epoch);
                 this.pending = null;
+                this.currentView=p.view;this.answeredRounds.clear();
                 this.proofUntil = 0;
                 this.needsRetry = p.view.retryRequired;
                 this.phase = p.view.partnerId ? 'synchronizing' : 'waiting';
@@ -284,7 +287,7 @@ export class RoomCoordinator {
                 requireValue(this.member, 'STATE_MISMATCH');
                 this.validateView(frame.payload.view, this.member.roomId);
                 this.member = await this.journal.update(this.member.memberId, m => this.applyView(m, frame.payload.view, Date.now()));
-                this.current(epoch);
+                this.current(epoch);this.currentView=frame.payload.view;
                 this.applied(client);
                 this.change();
                 return;
@@ -292,8 +295,11 @@ export class RoomCoordinator {
             case 'presence.challenge': {
                 const m = this.member, p = frame.payload;
                 requireValue(m && p.connections[m.role] === client.connectionId, 'STATE_MISMATCH');
-                if ([m.confirmed, m.head].some(c => same(c, p.prefix)))
-                    void client.request('presence.answer', { roundId: p.roundId, nonce: p.nonce, prefix: p.prefix }, this.remainingWork()).catch(e => this.commandFailed(epoch, e));
+                if ([m.confirmed, m.head].some(c => same(c, p.prefix))){
+                    this.answeredRounds.set(p.roundId,{prefix:p.prefix,until:systemClock.now()+p.remainingMs});
+                    while(this.answeredRounds.size>2)this.answeredRounds.delete(this.answeredRounds.keys().next().value!);
+                    void client.request('presence.answer', { roundId: p.roundId, nonce: p.nonce, prefix: p.prefix },5000).catch(e => this.commandFailed(epoch, e));
+                }
                 return;
             }
             case 'presence.result': {
@@ -301,14 +307,14 @@ export class RoomCoordinator {
                 requireValue(m && request?.type === 'presence.request' && p.nonce === this.proofNonce, 'PROTOCOL_VIOLATION');
                 this.proofNonce = null;
                 if (p.ready) {
-                    requireValue(p.connections![m.role] === client.connectionId && [m.confirmed, m.head].some(c => same(c, p.prefix!)) && !m.retryRequired, 'STATE_MISMATCH');
+                    requireValue(p.connections![m.role] === client.connectionId && this.answeredRounds.has(p.roundId!)&&same(this.answeredRounds.get(p.roundId!)!.prefix,p.prefix!)&&this.answeredRounds.get(p.roundId!)!.until>systemClock.now() && !m.retryRequired, 'STATE_MISMATCH');
                     const now = systemClock.now(), remaining = Math.max(0, p.recoveryRemainingMs - (now - request.issuedAt));
                     this.member = await this.journal.update(m.memberId, d => { d.safeExpiryWall = Math.floor(Date.now() + remaining); });
                     this.current(epoch);
                     this.proofUntil = request.issuedAt + p.validForMs;
                     this.phase = this.proofUntil > systemClock.now() ? 'connected' : 'synchronizing';
                     this.error = null;
-                    this.needsRetry = false;
+                    this.needsRetry = false;this.retryStarted=0;this.retryIndex=0;this.nextRetry=0;
                 }
                 else {
                     this.proofUntil = 0;
@@ -319,6 +325,24 @@ export class RoomCoordinator {
                 this.change();
                 return;
             }
+            case 'canvas.patch':{
+                requireValue(this.member&&this.currentView,'STATE_MISMATCH');
+                const next=applyPatch(this.member.roomId,this.currentView,frame.payload);
+                if(!next){this.proofUntil=0;this.phase='synchronizing';void client.request('sync.request',{}).catch(e=>this.commandFailed(epoch,e));this.change();return;}
+                this.member=await this.journal.update(this.member.memberId,m=>{const result=reconcileOperation(m,next,false);this.discarded=this.discarded||result.discarded;});
+                this.current(epoch);this.currentView=next;this.applied(client);this.change();return;
+            }
+            case 'canvas.confirmed':{
+                requireValue(this.member&&this.currentView,'STATE_MISMATCH');
+                const next=applyConfirmation(this.member.roomId,this.currentView,frame.payload.checkpoint);
+                this.member=await this.journal.update(this.member.memberId,m=>{reconcileOperation(m,next,false);});
+                this.current(epoch);this.currentView=next;this.change();return;
+            }
+            case 'canvas.accepted':{
+                requireValue(this.member,'STATE_MISMATCH');const r=this.member.lastReceipt,p=frame.payload;
+                requireValue(r&&r.counter===p.counter&&r.operationId===p.operationId&&r.operationDigest===p.operationDigest&&r.revision===p.revision&&r.hash===p.hash,'STATE_MISMATCH');return;
+            }
+            case 'canvas.obsolete':throw new ServiceFault('STATE_MISMATCH');
             case 'room.state': {
                 this.proofUntil = 0;
                 this.phase = frame.payload.state;
@@ -328,7 +352,7 @@ export class RoomCoordinator {
                     this.member = await this.journal.update(this.member.memberId, m => { m.retryRequired = true; });
                 this.current(epoch);
                 if (!this.needsRetry)
-                    void client.request('sync.request', {}, this.remainingWork()).catch(e => this.commandFailed(epoch, e));
+                    void client.request('sync.request', {},30000).catch(e => this.commandFailed(epoch, e));
                 this.change();
                 return;
             }
@@ -359,13 +383,10 @@ export class RoomCoordinator {
     private validateView(view: RoomView, roomId: string): void {
         validateRoomView(roomId, view);
     }
-    private applyView(m: MemberRecord, view: RoomView, issuedWall: number): void {
+    private applyView(m: MemberRecord, view: RoomView, issuedWall: number,replace=false): void {
         requireValue((m.role === 'creator' ? view.creatorId : view.partnerId) === m.memberId, 'STATE_MISMATCH');
-        m.head = view.head;
-        m.confirmed = view.confirmed;
+        const result=reconcileOperation(m,view,replace);this.discarded=this.discarded||result.discarded;
         m.retryRequired = view.retryRequired;
-        m.lastReceipt = m.role === 'creator' ? view.creatorReceipt : view.partnerReceipt;
-        m.lastCounter = m.lastReceipt?.counter ?? 0;
         const remaining = view.recoveryRemainingMs || view.pairingRemainingMs || view.invitationRemainingMs;
         m.safeExpiryWall = Math.min(m.safeExpiryWall, issuedWall + remaining);
         if (view.partnerId !== null) {
@@ -408,6 +429,7 @@ export class RoomCoordinator {
         this.change();
     }
     private lost(code: ErrorCode): void {
+        if(['PROTOCOL_VIOLATION','STATE_MISMATCH','RATE_LIMITED','STORAGE_FAILED','CLOCK_UNSAFE','ATTEMPT_SUPERSEDED'].includes(code)){this.fault(code,true);return;}
         this.proofUntil = 0;
         this.proofNonce = null;
         if (this.needsRetry)
@@ -598,7 +620,17 @@ export class RoomCoordinator {
             this.proofUntil = 0;
         }
         const connected = this.phase === 'connected' && remaining > 0;
-        return { state: connected ? 'connected' : this.phase === 'connected' ? 'synchronizing' : this.phase, error: connected ? null : this.error, siteAccess: 'unknown', drawingEnabled: false, paletteEnabled: false, retryRequired: this.needsRetry, discardedUnsent: false, proofExpiresInMs: connected ? remaining : 0, invitationRemainingMs: this.invitation().expiresInMs, recoveryRemainingMs: this.member && !this.member.invitationSecret ? Math.max(0, Math.min(600000, this.member.safeExpiryWall - Date.now())) : 0, generationWaitMs: this.generationWaitMs, invalidJoinWaitMs: this.invalidJoinWaitMs, pendingCells: this.member?.outstanding?.cells.length ?? 0, deletion: this.deletion };
+        return { state: connected ? 'connected' : this.phase === 'connected' ? 'synchronizing' : this.phase, error: connected ? null : this.error, siteAccess: 'unknown', drawingEnabled: false, paletteEnabled: false, retryRequired: this.needsRetry, discardedUnsent: this.discarded, proofExpiresInMs: connected ? remaining : 0, invitationRemainingMs: this.invitation().expiresInMs, recoveryRemainingMs: this.member && !this.member.invitationSecret ? Math.max(0, Math.min(600000, this.member.safeExpiryWall - Date.now())) : 0, generationWaitMs: this.generationWaitMs, invalidJoinWaitMs: this.invalidJoinWaitMs, pendingCells: this.member?.outstanding?.cells.length ?? 0, deletion: this.deletion };
+    }
+    async draw(cells:Cells,current:()=>boolean):Promise<{accepted:true;actorCounter:number}>{
+        await this.initialized;const epoch=this.epoch,client=this.data,m=this.member;
+        requireValue(client&&!client.closed&&m&&this.status().state==='connected'&&current(),'STATE_MISMATCH');
+        let operation:ReturnType<typeof reserveOperation>|null=null;
+        this.member=await this.journal.update(m.memberId,d=>{this.current(epoch);requireValue(this.data===client,'ATTEMPT_SUPERSEDED');operation=reserveOperation(d,cells,()=>current()&&this.status().state==='connected'&&this.member?.lastAttempt===d.lastAttempt);});
+        this.current(epoch);requireValue(operation,'STATE_MISMATCH');
+        const submitted=operation as ReturnType<typeof reserveOperation>;this.change();
+        void client.request('draw.propose',submitted).catch(e=>this.commandFailed(epoch,e));
+        return {accepted:true,actorCounter:submitted.counter};
     }
     canvas() { const m = this.member; return m ? { roomId: m.roomId, roomEpoch: m.lastAttempt, revision: m.head.revision, hash: m.head.hash, pixels: m.head.pixels, confirmedRevision: m.confirmed.revision, confirmedHash: m.confirmed.hash, confirmedPixels: m.confirmed.pixels } : null; }
     close(): void { if (this.stopped)

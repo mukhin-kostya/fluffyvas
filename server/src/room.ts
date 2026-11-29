@@ -6,6 +6,7 @@ import type { Binding, Role } from './admission.js';
 import type { Store } from './store.js';
 import type { Grants } from './grants.js';
 import type { Peer, SocketHooks } from './socket.js';
+import { Drawing } from './drawing.js';
 import { Presence } from './presence.js';
 import type { Pair } from './presence.js';
 import { deadline } from './expiry.js';
@@ -13,6 +14,7 @@ const opening = new Set(['create.prepare', 'create.commit', 'room.join', 'room.r
 export class RoomService implements SocketHooks {
     readonly admission: Admission;
     readonly presence: Presence;
+    readonly drawing:Drawing;
     private readonly pairs = new Map<string, Pair>();
     private readonly timer: ReturnType<typeof setInterval>;
     private stopped = false;
@@ -20,7 +22,7 @@ export class RoomService implements SocketHooks {
     private cleanupAttempt = 0;
     private retryAt = 0;
     constructor(readonly store: Store, readonly grants: Grants) {
-        this.admission = new Admission(store, grants);
+        this.admission = new Admission(store, grants);this.drawing=new Drawing(store,grants);
         this.admission.purge();
         this.presence = new Presence(store, grants, id => this.pairs.get(id));
         this.timer = setInterval(() => this.tick(), 1000);
@@ -66,6 +68,7 @@ export class RoomService implements SocketHooks {
                 case 'sync.applied':
                     this.current(peer);
                     this.presence.applied(peer, frame.payload.checkpoint);
+                    this.confirm(peer.roomId!);
                     peer.send('ack', { requestType: 'sync.applied' }, frame.messageNo);
                     return;
                 case 'presence.request':
@@ -77,7 +80,13 @@ export class RoomService implements SocketHooks {
                     this.presence.answer(peer, frame.payload);
                     peer.send('ack', { requestType: 'presence.answer' }, frame.messageNo);
                     return;
-                case 'draw.propose': throw new ServiceFault('STATE_MISMATCH');
+                case 'draw.propose': {
+                    this.current(peer);
+                    const result=this.drawing.propose(peer.roomId!,peer.memberId!,frame.payload,()=>{this.current(peer);return this.presence.ready(peer.roomId!);});
+                    if(result.type==='canvas.obsolete'){peer.send(result.type,result.payload,frame.messageNo);return;}
+                    if(result.patch){const pair=this.pairs.get(peer.roomId!);for(const target of [pair?.creator,pair?.partner])if(target&&!target.closed)target.send('canvas.patch',result.patch);}
+                    peer.send('canvas.accepted',result.payload,frame.messageNo);return;
+                }
             }
         }
         catch (error) {
@@ -147,7 +156,13 @@ export class RoomService implements SocketHooks {
             if (peer && !peer.closed)
                 peer.send('room.state', { state, code, invitationRemainingMs: room.invitationHash === null ? 0 : Math.max(0, room.invitationExpiresAt - now), recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now) });
     }
+    private confirm(roomId:string):void{
+        const pair=this.pairs.get(roomId);if(!pair?.creator||!pair.partner)return;
+        const checkpoint=this.drawing.confirm(roomId,this.presence.appliedCheckpoint(pair.creator),this.presence.appliedCheckpoint(pair.partner));
+        if(checkpoint)for(const target of [pair.creator,pair.partner])if(!target.closed)target.send('canvas.confirmed',{checkpoint});
+    }
     private terminate(roomId: string): void {
+        this.drawing.forget(roomId);
         const pair = this.pairs.get(roomId);
         this.pairs.delete(roomId);
         if (pair)

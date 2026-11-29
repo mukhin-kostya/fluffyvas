@@ -22,6 +22,11 @@ export class PendingLayer {
     for (const [index, color] of this.cells) { context.fillStyle = COLORS[color]!; context.fillRect(index % 64, Math.floor(index / 64), 1, 1); }
     this.label.textContent = 'Pending — waiting for confirmation' + (this.notice ? '. ' + this.notice : '');
   }
+  acceptedPending(value:boolean):void {
+    if(this.cells.size)return;
+    if(value)this.label.textContent='Pending — waiting for confirmation';
+    else if(this.label.textContent==='Pending — waiting for confirmation')this.label.textContent='All visible changes confirmed';
+  }
   clear(message?: string): void { this.cells.clear(); this.notice = ''; this.canvas?.remove(); this.canvas = null; if (message !== undefined) this.label.textContent = message; }
   get size(): number { return this.cells.size; }
 }

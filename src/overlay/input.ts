@@ -115,9 +115,10 @@ export class CanvasInput {
     } else if (this.cells.size) this.schedule(16);
   }
   lock(): void {
-    const discarded = this.cells.size > 0 || this.inFlightCells > 0 || this.acceptedCells > 0 || this.pending.size > 0;
+    const submitted=this.inFlightCells>0||this.acceptedCells>0||this.admitted.size>0;
+    const discarded = this.cells.size > 0 || this.pending.size > 0;
     this.owner++; this.end(true); if (this.timer) clearTimeout(this.timer); this.timer = null;
     this.flushing = false; this.inFlightCells = 0; this.flight = []; this.admitted.clear(); this.acceptedCells = 0; this.baseRevision = -1; this.confirmationFence = -1;
-    this.pending.clear(discarded ? 'Unconfirmed input was cleared' : this.discardedUnsent ? 'Unsent input was cleared' : '');
+    this.pending.clear(submitted ? 'Unsent preview cleared; submitted changes will be reconciled' : discarded ? 'Unsent input was cleared' : this.discardedUnsent ? 'Unsent input was cleared' : '');
   }
 }

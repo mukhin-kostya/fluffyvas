@@ -78,7 +78,7 @@ async function handle(context: LocalContext, message: RoomRequest): Promise<unkn
             router.clear('session');
             return room.leave();
         case 'session.retry': return room.retry();
-        case 'draw.propose': throw new ServiceFault('STATE_MISMATCH');
+        case 'draw.propose': await site.refresh();return room.draw(message.payload.cells.map(c=>[c.index,c.color]),()=>leases.valid(context,message.payload.leaseId)&&room.canvas()?.roomId===message.payload.roomId&&room.canvas()?.roomEpoch===message.payload.roomEpoch);
         default: throw new ServiceFault('PROTOCOL_VIOLATION');
     }
 }

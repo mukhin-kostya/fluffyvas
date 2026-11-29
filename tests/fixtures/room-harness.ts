@@ -95,7 +95,7 @@ async function journalProbe(){
  const empty=await journal.snapshot();await db.close();
  return {oneIntent:attempts.filter(r=>r.status==='fulfilled').length===1,unchanged,lateRejected,cleared:!empty.pending&&!empty.member};
 }
-const roomApi={migrationProbe,journalProbe,startRoom,async create(){return coordinator!.create();},async join(invitation:string){return coordinator!.join(invitation);},status(){return coordinator!.status();},invitation(){return coordinator!.invitation();},async leave(){return coordinator!.leave();},async retry(){return coordinator!.retry();},stop(){coordinator?.close();coordinator=null;}};
+const roomApi={migrationProbe,journalProbe,startRoom,async draw(cells:import('../../shared/primitives.js').Cells){return coordinator!.draw(cells,()=>true);},canvas(){return coordinator!.canvas();},async create(){return coordinator!.create();},async join(invitation:string){return coordinator!.join(invitation);},status(){return coordinator!.status();},invitation(){return coordinator!.invitation();},async leave(){return coordinator!.leave();},async retry(){return coordinator!.retry();},stop(){coordinator?.close();coordinator=null;}};
 Object.defineProperty(globalThis, '__fvRoomTest', { value: Object.freeze(roomApi), writable: false });
 declare global {
     var __fvRoomTest: typeof roomApi;

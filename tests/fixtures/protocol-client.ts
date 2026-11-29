@@ -3,6 +3,8 @@ import { fixtureSocket, nextFrame } from './service-client.js';
 import { validateClientFrame, validateServerFrame } from '../../shared/service-schemas.js';
 import type { ClientFrame, ClientPayload, ServerFrame, RoomView } from '../../shared/service-schemas.js';
 import { requireValue, ServiceFault } from '../../shared/primitives.js';
+import { applyCells } from '../../shared/grid.js';
+import { operationHash } from '../../shared/canonical.js';
 import { gridHash, hashArray, sortedJson } from '../../shared/canonical.js';
 interface Pending {
     type: ClientFrame['type'];
@@ -24,6 +26,7 @@ export class ProtocolClient {
     private closed = false;
     private expectedMember: string | null = null;
     view: RoomView | null = null;
+    pauseApplied=false;
     ended = false;
     lastError: string | null = null;
     private constructor(readonly socket: WebSocket, readonly roomId: string | null) { void this.pump(); }
@@ -70,8 +73,20 @@ export class ProtocolClient {
                 }
                 if (frame.type === 'room.snapshot') {
                     this.apply(frame.payload.view);
-                    if (this.active)
+                    if (this.active&&!this.pauseApplied)
                         this.acknowledge();
+                }
+                if(frame.type==='canvas.patch'){
+                    const v=this.view,p=frame.payload;requireValue(v&&this.roomId&&v.head.revision===p.base.revision&&v.head.hash===p.base.hash);
+                    requireValue(p.operation.operationDigest===operationHash(this.roomId,p.memberId,p.operation.counter,p.operation.operationId,p.operation.cells));
+                    const head=applyCells(this.roomId,v.head,p.operation.cells);requireValue(head.revision===p.head.revision&&head.hash===p.head.hash);
+                    const receipt={...p.operation,revision:head.revision,hash:head.hash};this.view={...v,head,...(p.memberId===v.creatorId?{creatorReceipt:receipt}:{partnerReceipt:receipt})};if(this.active&&!this.pauseApplied)this.acknowledge();
+                }
+                if(frame.type==='canvas.confirmed'){
+                    const v=this.view;requireValue(v&&this.roomId);let grid=v.confirmed;
+                    for(const receipt of [v.creatorReceipt,v.partnerReceipt].filter((r):r is NonNullable<typeof r>=>r!==null&&r.cells!==null).sort((a,b)=>a.revision-b.revision)){
+                        if(receipt.revision>frame.payload.checkpoint.revision)break;grid=applyCells(this.roomId,grid,receipt.cells!);requireValue(grid.hash===receipt.hash);receipt.cells=null;
+                    }requireValue(grid.revision===frame.payload.checkpoint.revision&&grid.hash===frame.payload.checkpoint.hash);v.confirmed=grid;
                 }
                 if (frame.type === 'room.state' && frame.payload.state !== 'waiting') {
                     this.proofUntil = 0;
@@ -114,6 +129,7 @@ export class ProtocolClient {
         requireValue(this.roomId !== null && view.head.hash === gridHash(this.roomId, view.head.revision, view.head.pixels) && view.confirmed.hash === gridHash(this.roomId, view.confirmed.revision, view.confirmed.pixels));
         this.view = view;
     }
+    flushApplied():void{this.pauseApplied=false;this.acknowledge();}
     private acknowledge(): void { if (this.view)
         void this.request('sync.applied', { checkpoint: { revision: this.view.head.revision, hash: this.view.head.hash } }).catch(() => { }); }
     async activate(): Promise<void> {

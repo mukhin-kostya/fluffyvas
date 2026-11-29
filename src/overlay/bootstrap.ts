@@ -44,7 +44,7 @@ function lock() { drawing.hidden = true; input.lock(); palette.refresh(); render
 function paint() { if (!ready() || !lastState?.canvas) {
     lock();
     return;
-} drawing.hidden = false; renderer.apply(lastState.canvas); pending.paint(); palette.refresh(); }
+} drawing.hidden = false; renderer.apply(lastState.canvas); pending.paint(); pending.acceptedPending(lastState.canvas.revision>lastState.canvas.confirmedRevision);palette.refresh(); }
 function apply(state: RoomViewState, issuedAt?: number) {
     lastState = state;
     if (issuedAt !== undefined)

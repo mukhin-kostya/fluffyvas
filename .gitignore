@@ -26,3 +26,5 @@ Thumbs.db
 *.crt
 *.heapsnapshot
 report.*.json
+
+.test-observations/

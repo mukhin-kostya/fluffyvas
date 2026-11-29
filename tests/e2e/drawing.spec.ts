@@ -37,8 +37,7 @@ test('a canceled unsent native gesture has no preview or false confirmation afte
     await clickOverlay(pair.ownerHost, pair.owner.getByLabel('Shared pixel canvas', { exact: true }), { x: 2, y: 2 });
     await expect(pair.owner.locator('canvas.pending')).toHaveCount(0);
     await expect(pair.owner.locator('#delivery')).toHaveText('Unsent input was cleared');
-    const counts = await pair.ownerPopup.evaluate(() => chrome.runtime.sendMessage('fluffyvas-test-summary')) as Record<string, number>;
-    expect(counts.prepare ?? 0).toBe(0);
+    expect(pair.service.store.rooms()[0]?.head.revision).toBe(0);
     await clickOverlay(pair.guestHost, pair.guest.getByLabel('Shared pixel canvas', { exact: true }), { x: 10, y: 2 });
     await expect(pair.guest.locator('#delivery')).toHaveText('All changes confirmed');
     await expect(pair.owner.locator('#delivery')).not.toContainText('confirmed');
@@ -47,10 +46,10 @@ test('a canceled unsent native gesture has no preview or false confirmation afte
   } finally { await pair.close(); }
 });
 
-test('canceling newer unsent input preserves an admitted pending batch until its native ACK', async () => {
+test('canceling newer unsent input preserves an admitted pending batch until both applied acknowledgements', async () => {
   const pair = await pairedUi();
   try {
-    await pair.guestPopup.evaluate(() => chrome.runtime.sendMessage('fluffyvas-test-hold-final-ack'));
+    pair.service.holdApplied('partner');
     await clickOverlay(pair.ownerHost, pair.owner.getByLabel('Shared pixel canvas', { exact: true }), { x: 2, y: 2 });
     await expect(pair.owner.locator('#delivery')).toHaveText('Pending — waiting for confirmation');
     await pair.owner.getByLabel('Shared pixel canvas', { exact: true }).evaluate(canvas => canvas.parentElement!.addEventListener('pointerdown', event => {
@@ -59,7 +58,7 @@ test('canceling newer unsent input preserves an admitted pending batch until its
     await clickOverlay(pair.ownerHost, pair.owner.getByLabel('Shared pixel canvas', { exact: true }), { x: 6, y: 2 });
     await expect(pair.owner.locator('#delivery')).toContainText('Pending'); await expect(pair.owner.locator('#delivery')).toContainText('Unsent input was cleared');
     await expect(pair.owner.locator('canvas.pending')).toHaveCount(1);
-    await pair.guestPopup.evaluate(() => chrome.runtime.sendMessage('fluffyvas-test-release'));
+    pair.service.release();
     await expect(pair.owner.locator('#delivery')).toHaveText('All submitted changes confirmed; unsent input was cleared');
     await expect(pair.owner.locator('canvas.pending')).toHaveCount(0);
     expect(await pair.guest.getByLabel('Shared pixel canvas', { exact: true }).evaluate(canvas => Array.from((canvas as HTMLCanvasElement).getContext('2d')!.getImageData(1, 0, 1, 1).data))).toEqual([255, 255, 255, 255]);
@@ -112,17 +111,17 @@ test('real local palette writes and continuous strokes converge on both native c
   } finally { await pair.close(); }
 });
 
-test('pending overlay remains separate from confirmed pixels until the final native acknowledgment', async () => {
+test('pending overlay remains separate from confirmed pixels until both applied acknowledgements', async () => {
   const pair = await pairedUi();
   try {
-    await pair.guestPopup.evaluate(() => chrome.runtime.sendMessage('fluffyvas-test-hold-final-ack'));
+    pair.service.holdApplied('partner');
     const local = pair.owner.getByLabel('Shared pixel canvas', { exact: true });
     await clickOverlay(pair.ownerHost, local, { x: 2, y: 2 });
     await expect(pair.owner.locator('#delivery')).toHaveText('Pending — waiting for confirmation');
     await expect(pair.owner.locator('canvas.pending')).toHaveCount(1);
     expect(await local.evaluate(canvas => Array.from((canvas as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 1, 1).data))).toEqual([255, 255, 255, 255]);
-    await expect.poll(() => pair.guest.getByLabel('Shared pixel canvas', { exact: true }).evaluate(canvas => Array.from((canvas as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 1, 1).data))).toEqual([0, 0, 0, 255]);
-    await pair.guestPopup.evaluate(() => chrome.runtime.sendMessage('fluffyvas-test-release'));
+    await expect(pair.guest.locator('canvas.accepted-pending')).toHaveCount(1);
+    pair.service.release();
     await expect(pair.owner.locator('#delivery')).toHaveText('All changes confirmed');
     await expect(pair.owner.locator('canvas.pending')).toHaveCount(0);
   } finally { await pair.close(); }
