@@ -69,6 +69,7 @@ export const runtimeRegistry = {
     'site.requestAccess': object({}), 'view.read': object({}),
 } as const;
 export type RoomRequest = Frame<typeof runtimeRegistry>;
+export type RoomPayload<K extends keyof typeof runtimeRegistry> = Infer<(typeof runtimeRegistry)[K]>;
 const invitationResult = (v: unknown) => {
     const result = object({ invitation: nullable(text(70)), expiresInMs: maximum(600000) })(v);
     if (result.invitation === null)

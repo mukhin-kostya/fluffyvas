@@ -161,3 +161,5 @@ export class RuntimeRouter {
   close(context: LocalContext): void { [...this.channels].find(c => c.context === context)?.close(); }
   get contexts(): readonly LocalContext[] { return [...this.channels].map(c => c.context); }
 }
+
+export { RoomRuntimeRouter } from './room-runtime-router.js';

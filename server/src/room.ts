@@ -153,7 +153,7 @@ export class RoomService implements SocketHooks {
         if (pair)
             for (const peer of [pair.creator, pair.partner])
                 peer?.clearSession();
-        this.presence.forget(roomId);
+        this.presence.forget(roomId,false);
         if (!pair)
             return;
         for (const peer of [pair.creator, pair.partner])

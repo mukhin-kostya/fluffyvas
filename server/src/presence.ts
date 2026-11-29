@@ -72,7 +72,7 @@ export class Presence {
         state.round = null;
         state.lease = null;
     }
-    forget(roomId: string): void { this.invalidate(roomId, 'ROOM_UNAVAILABLE'); this.states.delete(roomId); }
+    forget(roomId: string,notify=true): void { if(notify)this.invalidate(roomId, 'ROOM_UNAVAILABLE'); this.states.delete(roomId); }
     ready(roomId: string): boolean {
         const now = this.grants.checkClock(), state = this.states.get(roomId), pair = this.pair(roomId), lease = state?.lease;
         if (!pair || !lease || now >= lease.expiresAt || pair.creator.pressured || pair.partner.pressured || lease.connections.creator !== pair.creator.id || lease.connections.partner !== pair.partner.id)

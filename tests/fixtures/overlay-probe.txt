@@ -1,12 +1,13 @@
 // Appended only to the private build: use the bound frame's actual local runtime path.
 Object.defineProperty(globalThis, '__fluffyvasTestOverlay', { value: Object.assign(
-  () => ({ retainedCanvas: canvas !== null, retainedStateCanvas: lastState?.canvas != null,
+  () => ({ retainedCanvas: lastState?.canvas != null, retainedStateCanvas: lastState?.canvas != null,
     pendingCells: pending.size, renderedCanvases: document.querySelectorAll('canvas').length }), {
-  revision: () => canvas?.value.revision ?? -1,
+  revision: () => lastState?.canvas?.revision ?? -1,
   async draw(cells: { index: number; color: number }[]) {
+    const canvas=lastState?.canvas;
     if (!client || !lease || !canvas || !ready()) return { accepted: false, code: 'UNAUTHORIZED', admittedAt: Date.now() };
     try {
-      const result = await client.request('draw.propose', { leaseId: lease.leaseId, sessionId: canvas.value.sessionId, generation: canvas.value.generation, cells });
+      const result = await client.request('draw.propose', { leaseId: lease.leaseId, roomId: canvas.roomId, roomEpoch: canvas.roomEpoch, cells });
       return { accepted: result.outcome.ok, code: result.outcome.ok ? 'ACCEPTED' : result.outcome.code, admittedAt: Date.now() };
     } catch { return { accepted: false, code: 'OUTCOME_UNKNOWN', admittedAt: Date.now() }; }
   },

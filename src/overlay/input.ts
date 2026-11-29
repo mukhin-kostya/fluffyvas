@@ -95,12 +95,13 @@ export class CanvasInput {
       if (owner === this.owner) { this.flushing = false; this.inFlightCells = 0; this.flight = []; this.updatePending(); if (this.cells.size) this.schedule(16); }
     }
   }
-  observe(state: ViewState, issuedAt?: number): void {
-    if (state.canvas && this.baseRevision < 0) this.baseRevision = state.canvas.value.revision;
+  observe(state: ViewState | import('../../shared/runtime-schemas.js').RoomViewState, issuedAt?: number): void {
+    const revision=state.canvas?('value'in state.canvas?state.canvas.value.revision:state.canvas.revision):-1;
+    if (state.canvas && this.baseRevision < 0) this.baseRevision = revision;
     if (!this.hooks.ready()) { this.lock(); return; }
     if (this.acceptedCells > 0 && issuedAt !== undefined && issuedAt >= this.confirmationFence && !this.flushing && !this.cells.size && state.status.pendingCells === 0 &&
-      state.canvas && state.canvas.value.revision > this.baseRevision) {
-      this.acceptedCells = 0; this.admitted.clear(); this.baseRevision = state.canvas.value.revision;
+      state.canvas && revision > this.baseRevision) {
+      this.acceptedCells = 0; this.admitted.clear(); this.baseRevision = revision;
       this.pending.clear(this.discardedUnsent ? 'All submitted changes confirmed; unsent input was cleared' : 'All changes confirmed');
     }
   }

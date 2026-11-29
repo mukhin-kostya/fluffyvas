@@ -1,5 +1,7 @@
-import type { RuntimeClient } from '../protocol/runtime-client.js';
+import type { RoomRuntimeClient } from '../protocol/runtime-client.js';
 import type { Position } from '../protocol/model.js';
+import { position as validatePosition } from '../../shared/runtime-schemas.js';
+import { object } from '../../shared/primitives.js';
 import { bootstrapShell } from './bootstrap.js';
 import { placement, dragPosition } from './placement.js';
 import styles from './shell.css' with { type: 'text' };
@@ -12,7 +14,7 @@ export async function mountShell(onDispose: () => void = () => {}): Promise<() =
   sheet.textContent = styles; shadow.append(sheet, frame);
   frame.src = chrome.runtime.getURL('overlay/index.html'); frame.title = 'FluffyVas shared canvas'; frame.referrerPolicy = 'no-referrer';
   const announcement = document.createElement('span'); announcement.className = 'announcement'; announcement.setAttribute('role', 'status'); shadow.append(announcement);
-  let position: Position = { x: 1, y: 1 }, disposed = false, client: RuntimeClient | null = null, drag: Drag | null = null, writing = false;
+  let position: Position = { x: 1, y: 1 }, disposed = false, client: RoomRuntimeClient | null = null, drag: Drag | null = null, writing = false;
   const viewport = () => ({ width: innerWidth, height: innerHeight });
   const place = () => {
     const value = placement(position, viewport()); root.style.left = `${value.x}px`; root.style.top = `${value.y}px`;
@@ -35,8 +37,9 @@ export async function mountShell(onDispose: () => void = () => {}): Promise<() =
     if (!client || disposed || writing) return; writing = true; root.setAttribute('aria-busy', 'true');
     try {
       const result = await client.request('preferences.commit', { target: 'position', position: next });
-      if (!result.outcome.ok || !('position' in result.outcome.result)) throw new Error('Position unavailable');
-      if (!disposed) { position = result.outcome.result.position; place(); announcement.textContent = 'Canvas position saved'; }
+      if (!result.outcome.ok) throw new Error('Position unavailable');
+      const saved=object({position:validatePosition})(result.outcome.result);
+      if (!disposed) { position = saved.position; place(); announcement.textContent = 'Canvas position saved'; }
     } catch { if (!disposed) { position = previous; place(); announcement.textContent = 'Canvas position could not be saved'; } }
     finally { writing = false; if (!disposed) root.setAttribute('aria-busy', 'false'); }
   }
@@ -76,7 +79,7 @@ export async function mountShell(onDispose: () => void = () => {}): Promise<() =
     client = result.client; if (disposed) { client.close(); return dispose; }
     position = result.position; place();
     frame.addEventListener('load', () => {
-      if (!disposed) frame.contentWindow?.postMessage({ v: 1, type: 'view.bootstrap', messageNo: 1, mountCapability: result.mountCapability }, chrome.runtime.getURL('').replace(/\/$/, ''));
+      if (!disposed) frame.contentWindow?.postMessage({ v: 2, type: 'view.bootstrap', messageNo: 1, mountCapability: result.mountCapability }, chrome.runtime.getURL('').replace(/\/$/, ''));
     }, { once: true });
     document.documentElement.append(root); root.showPopover(); window.addEventListener('resize', resize);
     window.visualViewport?.addEventListener('resize', resize); window.addEventListener('blur', blur);

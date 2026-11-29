@@ -1,5 +1,9 @@
 import { RoomDatabase } from '../../src/identity/database.js';
-const NAME = 'fluffyvas-v1';
+import { RoomJournal } from '../../src/background/room-journal.js';
+import { RoomCoordinator } from '../../src/background/room-coordinator.js';
+const NAME = 'fluffyvas-native-upgrade-fixture';
+// Isolate schema/rollback probes from the concurrently running production worker.
+const migrationFactory=new Proxy(indexedDB,{get(target,key){if(key==='open')return (_name:string,version?:number)=>target.open(NAME,version);const value=Reflect.get(target,key,target) as unknown;return typeof value==='function'?value.bind(target):value;}});
 const localPreferences = { position: { x: 0.3, y: 0.7 }, color: 5 };
 async function migrationProbe(mode: 'active' | 'pending' | 'unsafe-admission' | 'corrupt-identity' | 'write-failure' = 'active') {
     await chrome.storage.local.set({ preferences: localPreferences, roomFixtureSentinel: true });
@@ -20,7 +24,7 @@ async function migrationProbe(mode: 'active' | 'pending' | 'unsafe-admission' | 
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(new Error('FIXTURE_SEED_FAILED'));
     });
-    const db = new RoomDatabase();
+    const db = new RoomDatabase(migrationFactory);
     if (mode === 'corrupt-identity' || mode === 'write-failure') {
         const original=IDBObjectStore.prototype.put;
         if(mode==='write-failure')IDBObjectStore.prototype.put=function(value:unknown,key?:IDBValidKey){
@@ -67,7 +71,7 @@ async function migrationProbe(mode: 'active' | 'pending' | 'unsafe-admission' | 
             generationStarts: number[];
             invalidJoins: number[];
         };
-        const reopened = new RoomDatabase();
+        const reopened = new RoomDatabase(migrationFactory);
         const again = (await reopened.snapshot()).admissionLimits;
         await reopened.close();
         return { generationCount: limits.generationStarts.length, invalidCount: limits.invalidJoins.length, unchanged: JSON.stringify(again) === JSON.stringify(snapshot.admissionLimits) };
@@ -79,9 +83,20 @@ async function migrationProbe(mode: 'active' | 'pending' | 'unsafe-admission' | 
             sentinel: boolean;
         }).sentinel, oldWriterBlocked };
 }
-Object.defineProperty(globalThis, '__fvRoomTest', { value: Object.freeze({ migrationProbe }), writable: false });
+let coordinator:RoomCoordinator|null=null;
+async function startRoom(){coordinator?.close();coordinator=new RoomCoordinator('ws://127.0.0.1:8787/v2/socket',()=>{});await coordinator.initialized;}
+async function journalProbe(){
+ const db=new RoomDatabase(),journal=new RoomJournal(db);
+ const attempts=await Promise.allSettled([journal.begin('create',null),journal.begin('create',null)]);
+ const current=await journal.snapshot(),requestId=current.pending!.requestId;
+ const before=current.pending!.safeExpiryWall;await journal.pending(requestId,p=>{p.attemptStartedAtWall=Date.now();p.workDeadlineWall=Math.min(p.attemptStartedAtWall+30000,p.safeExpiryWall);});
+ const unchanged=(await journal.snapshot()).pending!.safeExpiryWall===before;
+ await journal.end();let lateRejected=false;try{await journal.nextAttempt(requestId);}catch{lateRejected=true;}
+ const empty=await journal.snapshot();await db.close();
+ return {oneIntent:attempts.filter(r=>r.status==='fulfilled').length===1,unchanged,lateRejected,cleared:!empty.pending&&!empty.member};
+}
+const roomApi={migrationProbe,journalProbe,startRoom,async create(){return coordinator!.create();},async join(invitation:string){return coordinator!.join(invitation);},status(){return coordinator!.status();},invitation(){return coordinator!.invitation();},async leave(){return coordinator!.leave();},async retry(){return coordinator!.retry();},stop(){coordinator?.close();coordinator=null;}};
+Object.defineProperty(globalThis, '__fvRoomTest', { value: Object.freeze(roomApi), writable: false });
 declare global {
-    var __fvRoomTest: {
-        migrationProbe: typeof migrationProbe;
-    };
+    var __fvRoomTest: typeof roomApi;
 }

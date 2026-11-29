@@ -94,7 +94,7 @@ import { MessageWindow } from '../../shared/window.js';
 import { hashArray, sortedJson } from '../../shared/canonical.js';
 import { object, identifier, requireValue } from '../../shared/primitives.js';
 import { validateRoomRuntimeMessage, outputRegistry } from '../../shared/runtime-schemas.js';
-import type { RoomRequest, RoomOutput, RoomOutcome } from '../../shared/runtime-schemas.js';
+import type { RoomRequest, RoomOutput, RoomOutcome, RoomPayload } from '../../shared/runtime-schemas.js';
 type RoomPending = {
     type: RoomRequest['type'];
     issuedAt: number;
@@ -151,9 +151,7 @@ export class RoomRuntimeClient {
         outcome: RoomOutcome;
         issuedAt: number;
     }> { return this.request('runtime.open', payload); }
-    request<K extends RoomRequest['type']>(type: K, payload: Extract<RoomRequest, {
-        type: K;
-    }>['payload']): Promise<{
+    request<K extends RoomRequest['type']>(type: K, payload: RoomPayload<K>): Promise<{
         outcome: RoomOutcome;
         issuedAt: number;
     }> {

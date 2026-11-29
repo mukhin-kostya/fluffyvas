@@ -39,3 +39,16 @@ export class CanvasRenderer {
   get element(): HTMLCanvasElement | null { return this.canvas; }
   clear(): void { this.canvas?.remove(); this.canvas = null; this.revision = -1; this.generation = -1; this.sessionId = ''; this.pixels.fill(0); }
 }
+
+export class RoomCanvasRenderer {
+ private canvas:HTMLCanvasElement|null=null;
+ constructor(private readonly parent:HTMLElement){}
+ apply(value:NonNullable<import('../../shared/runtime-schemas.js').RoomViewState['canvas']>):boolean{
+  if(!this.canvas){this.canvas=document.createElement('canvas');this.canvas.width=this.canvas.height=64;this.canvas.style.width=this.canvas.style.height='256px';this.canvas.setAttribute('aria-label','Shared pixel canvas');this.parent.replaceChildren(this.canvas);}
+  const ctx=this.canvas.getContext('2d',{alpha:false});if(!ctx)return false;const image=ctx.createImageData(64,64);
+  for(let i=0;i<4096;i++){const color=rgb[Number(value.pixels[i])]!;image.data[i*4]=color[0]!;image.data[i*4+1]=color[1]!;image.data[i*4+2]=color[2]!;image.data[i*4+3]=255;}
+  ctx.putImageData(image,0,0);return true;
+ }
+ get element(){return this.canvas;}
+ clear(){this.canvas?.remove();this.canvas=null;}
+}

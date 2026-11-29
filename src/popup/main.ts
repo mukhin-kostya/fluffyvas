@@ -1,162 +1,177 @@
 import './styles.css';
-import { RuntimeClient } from '../protocol/runtime-client.js';
-import type { CodeResult, RequestType, RuntimeRequests, ViewState } from '../protocol/model.js';
-import { systemClock, StatusDeadline } from '../protocol/clock.js';
-import { validatePastedCodeSize } from '../protocol/runtime-validation.js';
-import { labels, errors } from './copy.js';
-import { recoveryControls } from './recovery.js';
+import { RoomRuntimeClient } from '../protocol/runtime-client.js';
+import type { RoomRequest, RoomPayload, RoomViewState, LocalError } from '../../shared/runtime-schemas.js';
+import { roomLabels, roomErrors } from './copy.js';
+import { StatusDeadline, systemClock } from '../protocol/clock.js';
 import { siteStatus } from './site-access.js';
-const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
-const consent = element<HTMLInputElement>('consent'), incoming = element<HTMLTextAreaElement>('incoming'), outgoing = element<HTMLTextAreaElement>('outgoing');
+const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const incoming = el<HTMLTextAreaElement>('incoming'), outgoing = el<HTMLTextAreaElement>('outgoing'), consent = el<HTMLInputElement>('consent');
 const proof = new StatusDeadline();
-let busy = false, polling = false, opened = false, restorePending = true, state: ViewState | null = null, codeDeadline = 0, intent = 0;
-let actionError: keyof typeof errors | null = null;
-const client = new RuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v1' }), message => {
-  if (message.type === 'view.state') apply(message.payload.state);
-}, () => { opened = false; invalidateExchange(); showError('CHANNEL_CLOSED'); });
-function renderError(): void {
-  const code = actionError ?? state?.status.error;
-  const box = element('error'); box.textContent = code ? errors[code] : ''; box.hidden = !code;
+let state: RoomViewState | null = null, opened = false, busy = false, polling = false, intent = 0, restoring = false, deadline = 0, actionError: LocalError | null = null;
+const client = new RoomRuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v2' }), message => { if (message.type === 'view.state')
+    apply(message.payload.state); }, () => { opened = false; clearFields(); actionError = 'CHANNEL_CLOSED'; render(); });
+function clearFields() { outgoing.value = ''; incoming.value = ''; deadline = 0; }
+function render() {
+    const s = state?.status, phase = s?.state ?? 'not-connected', retained = phase !== 'not-connected' && (phase !== 'error' || s?.retryRequired);
+    el('status').textContent = phase === 'connected' && !proof.valid() ? 'Checking the connection…' : roomLabels[phase];
+    el('dot').classList.toggle('connected', phase === 'connected' && proof.valid());
+    const error = actionError ?? s?.error;
+    el('error').hidden = !error;
+    el('error').textContent = error ? roomErrors[error] : '';
+    el<HTMLButtonElement>('create').disabled = !opened || busy || retained || !consent.checked || (s?.generationWaitMs ?? 0) > 0;
+    el<HTMLButtonElement>('accept').disabled = !opened || busy || retained || !consent.checked || !incoming.value || (s?.invalidJoinWaitMs ?? 0) > 0;
+    el('sharing').hidden = phase === 'connected';
+    el('cancel').hidden = !['creating', 'waiting', 'joining', 'synchronizing'].includes(phase);
+    el('leave').hidden = phase === 'not-connected';
+    el('retry').hidden = !s?.retryRequired;
+    el('code-section').hidden = !outgoing.value || systemClock.now() >= deadline;
+    el<HTMLButtonElement>('copy').disabled = !outgoing.value || systemClock.now() >= deadline;
+    el('countdown').textContent = outgoing.value ? `${Math.max(0, Math.ceil((deadline - systemClock.now()) / 1000))}s remaining` : '';
+    el('site-status').textContent = siteStatus(s?.siteAccess ?? 'unknown');
+    el<HTMLButtonElement>('site').textContent = s?.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
+    el('leave-help').textContent = s?.deletion === 'acknowledged' ? 'The service acknowledged deletion of this room. Copies already made outside FluffyVas remain outside its control.' : s?.deletion === 'failed' ? 'Local clearing was not confirmed. Retry Leave.' : s?.deletion === 'local-only' ? 'This device was cleared. Service deletion is unconfirmed; retained service data expires within 10 minutes of last mutual contact, or sooner before connection.' : 'Leave clears this device. When the service is unreachable, remote deletion cannot be confirmed; retained room data expires within its original deadline.';
+    el('leave-help').hidden = phase === 'not-connected' && s?.deletion === 'none';
 }
-function showError(code: keyof typeof errors): void { actionError = code; renderError(); }
-function clearCode(): void { outgoing.value = ''; codeDeadline = 0; element('code-section').hidden = true; }
-function clearMaterial(): void { incoming.value = ''; clearCode(); }
-function invalidateExchange(): void { ++intent; busy = false; restorePending = false; actionError = null; clearMaterial(); }
-function showCode(code: CodeResult, issuedAt: number): void {
-  codeDeadline = issuedAt + code.expiresInMs; outgoing.value = code.code;
-  element('code-help').textContent = code.kind.endsWith('offer') ? 'Send this complete offer. Your partner will send a reply to import here.' : 'Send this complete reply back. Your partner must import it before you can draw.';
-  element('code-section').hidden = systemClock.now() >= codeDeadline;
-}
-function exchangeEnded(next: ViewState): boolean {
-  if (!state) return false;
-  const old = state.status, value = next.status;
-  const negotiating = ['gathering-offer', 'gathering-reply', 'waiting-for-reply', 'waiting-for-owner', 'connecting', 'synchronizing'].includes(old.state);
-  return old.codeRemainingMs > 0 && value.codeRemainingMs === 0 ||
-    old.recoveryRole !== null && value.recoveryRole === null ||
-    old.state !== 'not-connected' && value.state === 'not-connected' ||
-    negotiating && (value.state === 'error' || value.state === 'reconnecting');
-}
-function controls(): void {
-  const phase = state?.status.state ?? 'not-connected';
-  const retained = !!state?.status.recoveryRole, storageProblem = state?.status.error === 'STORAGE_FAILED';
-  element('leave-help').textContent = storageProblem ? 'The storage operation did not finish. Choose Leave to clear local data; retry Leave if clearing could not be confirmed.' : 'Leaving clears this device now. Your partner is notified when reachable; otherwise their session locks when its proof expires and clears on its own deadline.';
-  const generationWait = state?.status.generationWaitMs ?? 0, importWait = state?.status.invalidImportWaitMs ?? 0;
-  element<HTMLButtonElement>('create').disabled = !opened || busy || retained || storageProblem || generationWait > 0 || !consent.checked || !['not-connected', 'error'].includes(phase);
-  element<HTMLButtonElement>('accept').disabled = !opened || busy || retained || storageProblem || importWait > 0 || !consent.checked || !incoming.value || !['not-connected', 'error'].includes(phase);
-  element('create').hidden = retained; element('accept').hidden = retained;
-  const recovery = state ? recoveryControls(state.status) : { owner: false, guest: false, text: '' };
-  element('recovery-create').hidden = !recovery.owner; element('recovery-accept').hidden = !recovery.guest;
-  element<HTMLButtonElement>('recovery-create').disabled = busy || generationWait > 0;
-  element<HTMLButtonElement>('recovery-accept').disabled = busy || importWait > 0 || !incoming.value;
-  element('recovery-help').textContent = recovery.text; element('recovery-help').hidden = !recovery.text;
-  element('cancel').hidden = !['gathering-offer', 'gathering-reply', 'waiting-for-reply', 'waiting-for-owner', 'connecting', 'synchronizing'].includes(phase);
-  element('import').hidden = phase !== 'waiting-for-reply';
-  element<HTMLButtonElement>('import').disabled = busy || importWait > 0 || !incoming.value;
-  const waits = [generationWait > 0 ? `Create another message in ${Math.ceil(generationWait / 1000)}s.` : '',
-    importWait > 0 ? `Import another message in ${Math.ceil(importWait / 1000)}s.` : ''].filter(Boolean);
-  element('admission').textContent = waits.join(' '); element('admission').hidden = waits.length === 0;
-  element('sharing').hidden = phase === 'connected';
-  element('leave').hidden = phase === 'not-connected'; element('leave-help').hidden = phase === 'not-connected';
-  element('retry').hidden = state?.status.retryMode === 'none' || !state;
-  element<HTMLButtonElement>('copy').disabled = systemClock.now() >= codeDeadline;
-}
-function apply(value: ViewState, issuedAt?: number): void {
-  if (exchangeEnded(value)) invalidateExchange();
-  if (issuedAt !== undefined) proof.acceptCorrelated(issuedAt, value.status.proofExpiresInMs);
-  if (value.status.state !== 'connected' || value.status.proofExpiresInMs === 0) proof.invalidate();
-  state = value; element('status').textContent = value.status.state === 'connected' && !proof.valid() ? 'Checking the connection…' : labels[value.status.state];
-  element('dot').classList.toggle('connected', value.status.state === 'connected' && proof.valid());
-  element('site-status').textContent = siteStatus(value.status.siteAccess);
-  element<HTMLButtonElement>('site').textContent = value.status.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
-  element('site-help').textContent = value.status.siteAccess === 'granted' ? 'Canvas access is allowed here. Show it again if its frame was closed.' :
-    'Click Allow, then accept Chrome’s site-access request in the address bar. Declining keeps your peer session intact.';
-  // Once authoritative state owns the same error, its lifetime follows that state.
-  // Other local input failures remain readable until the next explicit intent.
-  if (actionError === value.status.error) actionError = null;
-  renderError();
-  if (['connected', 'error', 'not-connected'].includes(value.status.state)) clearCode(); controls();
-}
-async function action<K extends RequestType>(type: K, payload: RuntimeRequests[K]): Promise<void> {
-  if (!opened || (busy && type !== 'session.leave' && type !== 'pair.cancel')) return;
-  const owner = ++intent; busy = true; actionError = null; element('error').hidden = true;
-  if (type !== 'site.requestAccess') restorePending = false;
-  controls();
-  if (type === 'session.leave' || type === 'pair.cancel') clearMaterial();
-  try {
-    const result = await client.request(type, payload);
-    if (owner !== intent) return;
-    if (!result.outcome.ok) { showError(result.outcome.code); return; }
-    if ('code' in result.outcome.result) {
-      showCode(result.outcome.result as CodeResult, result.issuedAt);
+function apply(next: RoomViewState, issuedAt?: number) {
+    if (issuedAt !== undefined)
+        proof.acceptCorrelated(issuedAt, next.status.proofExpiresInMs);
+    if (next.status.state !== 'connected' || next.status.proofExpiresInMs === 0)
+        proof.invalidate();
+    if (actionError === next.status.error)
+        actionError = null;
+    const terminal = state && state.status.state !== 'not-connected' && next.status.state === 'not-connected';
+    if (terminal) {
+        ++intent;
+        busy = false;
+        clearFields();
     }
-    if (['pair.acceptOffer', 'pair.acceptReply', 'pair.resumeReply'].includes(type)) incoming.value = '';
-    if (type === 'session.leave' || type === 'pair.cancel') clearMaterial();
-  } catch { if (owner === intent) showError('CHANNEL_CLOSED'); }
-  finally { if (owner === intent) { busy = false; controls(); void refresh(); } }
+    state = next;
+    if (next.status.invitationRemainingMs === 0) {
+        outgoing.value = '';
+        deadline = 0;
+    }
+    render();
 }
-async function refresh(): Promise<void> {
-  if (!opened || polling) return; polling = true;
-  const owner = intent;
-  try { const response = await client.request('view.read', {});
-    if (owner !== intent) return;
-    if (response.outcome.ok && 'preferences' in response.outcome.result) {
-      const value = response.outcome.result as ViewState; apply(value, response.issuedAt);
-      if (owner === intent && restorePending && value.status.codeRemainingMs > 0 &&
-        ['waiting-for-reply', 'waiting-for-owner'].includes(value.status.state)) {
-        const code = await client.request('pair.readCode', {});
-        if (owner === intent) {
-          restorePending = false;
-          if (code.outcome.ok && 'code' in code.outcome.result && state?.status.codeRemainingMs) {
-            showCode(code.outcome.result as CodeResult, code.issuedAt); controls();
-          }
+function showInvitation(value: {
+    invitation: string | null;
+    expiresInMs: number;
+}, issuedAt: number) {
+    if (value.invitation && value.expiresInMs > 0) {
+        outgoing.value = value.invitation;
+        deadline = issuedAt + value.expiresInMs;
+        el('code-help').textContent = 'Send this private invitation to your partner. No reply code is needed.';
+    }
+    else {
+        outgoing.value = '';
+        deadline = 0;
+    }
+    render();
+}
+async function action<T extends RoomRequest['type']>(type: T, payload: RoomPayload<T>) {
+    if (!opened || (busy && !['session.leave', 'room.cancel'].includes(type)))
+        return;
+    const owner = ++intent, input = incoming.value;
+    busy = true;
+    actionError = null;
+    if (type === 'session.leave' || type === 'room.cancel')
+        clearFields();
+    render();
+    try {
+        const r = await client.request<T>(type, payload);
+        if (owner !== intent)
+            return;
+        if (!r.outcome.ok) {
+            actionError = r.outcome.code;
+            return;
         }
-      }
+        if (type === 'room.create')
+            showInvitation(r.outcome.result as {
+                invitation: string | null;
+                expiresInMs: number;
+            }, r.issuedAt);
+        if (type === 'room.join' && incoming.value === input)
+            incoming.value = '';
     }
-    else if (!response.outcome.ok) showError(response.outcome.code);
-  } catch { if (owner === intent) showError('CHANNEL_CLOSED'); } finally { polling = false; }
+    catch {
+        if (owner === intent)
+            actionError = 'CHANNEL_CLOSED';
+    }
+    finally {
+        if (owner === intent) {
+            busy = false;
+            render();
+            void refresh();
+        }
+    }
 }
-function click(id: string, work: () => void): void { element(id).addEventListener('click', event => { if (event.isTrusted) work(); }); }
-click('create', () => { void action('pair.create', { consent: true }); });
-click('accept', () => { void action('pair.acceptOffer', { consent: true, code: incoming.value }); });
-click('recovery-create', () => { void action('pair.resumeOffer', {}); });
-click('recovery-accept', () => { void action('pair.resumeReply', { code: incoming.value }); });
-click('cancel', () => { void action('pair.cancel', {}); });
-click('import', () => { void action('pair.acceptReply', { code: incoming.value }); });
+async function refresh() {
+    if (!opened || polling)
+        return;
+    polling = true;
+    const owner = intent;
+    try {
+        const r = await client.request('view.read', {});
+        if (owner !== intent)
+            return;
+        if (r.outcome.ok) {
+            apply(r.outcome.result as RoomViewState, r.issuedAt);
+            if (owner === intent && !restoring && !outgoing.value && (state?.status.invitationRemainingMs ?? 0) > 0) {
+                restoring = true;
+                try {
+                    const invitation = await client.request('room.readInvitation', {});
+                    if (owner === intent && invitation.outcome.ok && (state?.status.invitationRemainingMs ?? 0) > 0)
+                        showInvitation(invitation.outcome.result as {
+                            invitation: string | null;
+                            expiresInMs: number;
+                        }, invitation.issuedAt);
+                }
+                finally {
+                    restoring = false;
+                }
+            }
+        }
+        else
+            actionError = r.outcome.code;
+    }
+    catch {
+        if (owner === intent)
+            actionError = 'CHANNEL_CLOSED';
+    }
+    finally {
+        polling = false;
+        render();
+    }
+}
+function click(id: string, callback: () => void) { el(id).addEventListener('click', e => { if (e.isTrusted)
+    callback(); }); }
+click('create', () => { void action('room.create', { consent: true }); });
+click('accept', () => { void action('room.join', { consent: true, invitation: incoming.value }); });
 click('leave', () => { void action('session.leave', {}); });
+click('cancel', () => { void action('room.cancel', {}); });
 click('retry', () => { void action('session.retry', {}); });
 click('site', () => { void action('site.requestAccess', {}); });
-click('copy', () => {
-  if (!outgoing.value || systemClock.now() >= codeDeadline) { invalidateExchange(); return; }
-  void navigator.clipboard.writeText(outgoing.value).then(() => { element('code-help').textContent = 'Copied. Send the complete message to your partner.'; }, () => {
-    outgoing.focus(); outgoing.select(); element('code-help').textContent = 'Copy is unavailable here. Copy the selected message using your keyboard.';
-  });
-});
-function rejectOversizedInput(): void {
-  incoming.value = ''; if (!opened) return;
-  const owner = intent;
-  // Accounting is independent of a pending exchange and never takes its intent owner.
-  try {
-    void client.request('pair.rejectOversized', {}).then(result => {
-      if (owner === intent && !result.outcome.ok) showError(result.outcome.code);
-    }, () => { if (owner === intent) showError('CHANNEL_CLOSED'); }).finally(() => { void refresh(); });
-  } catch { if (owner === intent) showError('BUSY'); }
-}
-consent.addEventListener('change', controls); incoming.addEventListener('input', () => {
-  try { validatePastedCodeSize(incoming.value); } catch { rejectOversizedInput(); } controls();
-});
-incoming.addEventListener('paste', event => {
-  if (!event.isTrusted) return;
-  try { validatePastedCodeSize(event.clipboardData?.getData('text') ?? ''); }
-  catch { event.preventDefault(); rejectOversizedInput(); }
-});
-void client.open({ kind: 'popup' }).then(result => { opened = result.outcome.ok; controls(); if (opened) void refresh(); });
-const timer = setInterval(() => {
-  if (state?.status.state === 'connected' && !proof.valid()) { element('status').textContent = 'Checking the connection…'; element('dot').classList.remove('connected'); }
-  if (codeDeadline) { const remaining = Math.max(0, Math.ceil((codeDeadline - systemClock.now()) / 1000)); element('countdown').textContent = `${remaining}s remaining`; if (!remaining) invalidateExchange(); }
-  void refresh();
-}, 500);
-document.addEventListener('visibilitychange', () => {
-  if (state?.status.state === 'connected' && !proof.valid()) { element('status').textContent = 'Checking the connection…'; element('dot').classList.remove('connected'); }
-  if (!document.hidden) void refresh();
-});
-window.addEventListener('pagehide', () => { clearInterval(timer); invalidateExchange(); client.close(); });
+click('copy', () => { if (!outgoing.value || systemClock.now() >= deadline)
+    return; void navigator.clipboard.writeText(outgoing.value).then(() => { el('code-help').textContent = 'Copied. Send the private invitation to your partner.'; }, () => { outgoing.focus(); outgoing.select(); el('code-help').textContent = 'Copy the selected invitation using your keyboard.'; }); });
+consent.addEventListener('change', render);
+incoming.addEventListener('input', () => { if (new TextEncoder().encode(incoming.value).length > 256) {
+    incoming.value = '';
+    if (opened)
+        void client.request('room.rejectOversized', {}).then(r => { if (!r.outcome.ok)
+            actionError = r.outcome.code; render(); });
+} render(); });
+incoming.addEventListener('paste', e => { if (e.isTrusted && new TextEncoder().encode(e.clipboardData?.getData('text') ?? '').length > 256) {
+    e.preventDefault();
+    incoming.value = '';
+    actionError = 'INVALID_INVITATION';
+    render();
+} });
+void client.open({ kind: 'popup' }).then(r => { opened = r.outcome.ok; render(); if (opened)
+    void refresh(); });
+const timer = setInterval(() => { if (deadline && systemClock.now() >= deadline) {
+    outgoing.value = '';
+    deadline = 0;
+} void refresh(); render(); }, 500);
+window.addEventListener('pagehide', () => { clearInterval(timer); ++intent; clearFields(); client.close(); });
+document.addEventListener('visibilitychange', () => { render(); if (!document.hidden)
+    void refresh(); });
+render();

@@ -62,3 +62,18 @@ test('pending duplicates remain bound even when ordinary recent digests are evic
     assert.equal(window.admit(1, first), 'duplicate');
     assert.throws(() => window.admit(1, 'b'.repeat(64)));
 });
+import { RoomRuntimeRouter } from '../../src/background/room-runtime-router.js';
+const settle=()=>new Promise(r=>setTimeout(r,5));
+test('v2 router trusts actual sender, rejects forged/offscreen routes and limits authorized channels',async()=>{
+ const extension='a'.repeat(32);let effects=0;
+ const router=new RoomRuntimeRouter(extension,{authorize:()=>true,current:c=>c.active,handle:async()=>{effects++;return {accepted:true};},closed:()=>{}});
+ const source=(url=`chrome-extension://${extension}/popup/index.html`,id=extension)=>new TestPort({id,url},'fluffyvas-v2');
+ const opening={v:2,type:'runtime.open',channelId:null,messageNo:1,replyTo:null,payload:{kind:'popup'}};
+ const wrong=source(`chrome-extension://${extension}/offscreen/index.html`);router.attach(wrong);assert.equal(wrong.disconnected,true);
+ const forged=source(`chrome-extension://${extension}/popup/index.html`,'b'.repeat(32));router.attach(forged);assert.equal(forged.disconnected,true);
+ const ports=[];for(let i=0;i<8;i++){const p=source();ports.push(p);router.attach(p);p.receive(opening);await settle();}
+ assert.equal(router.contexts.length,8);
+ const extra=source();router.attach(extra);extra.receive(opening);await settle();assert.equal(extra.disconnected,true);assert.equal(router.contexts.length,8);
+ const p=ports[0]!,context=router.contexts[0]!;p.receive({v:2,type:'preferences.commit',channelId:context.channelId,messageNo:2,replyTo:null,payload:{target:'color',color:1,hostCommand:'navigate'}});await settle();assert.equal(p.disconnected,true);assert.equal(effects,0);
+ for(const c of router.contexts)router.close(c);
+});
