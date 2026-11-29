@@ -17,6 +17,7 @@ participant, connecting, disconnecting, recovery, and server unavailability."
 
 - Q: How should the second participant join the room? → A: The creator shares a single-use invitation code through a method of their choice. The first eligible other installation submitting it joins automatically, without creator approval.
 - Q: How long should an unused invitation code remain valid? → A: Ten minutes from creation. Reading, copying or reopening it does not extend expiry; consumption, cancellation or room termination can invalidate it earlier.
+- Q: How long should the room and drawing remain recoverable after either participant loses contact? → A: Ten minutes after the last confirmed mutual contact. Fresh synchronized contact with both participants keeps an active room alive without a fixed total duration; lone activity or retries do not extend recovery retention.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -101,7 +102,8 @@ state. Repeat with expired access and unrecoverable room data.
    **Then** Waiting for partner or Reconnecting appears and drawing remains locked.
 2. **Given** a ready session, **When** known loss occurs or readiness expires, **Then**
    drawing locks, the active stroke ends and text explains the next action.
-3. **Given** a brief interruption with valid access, **When** service and partner return,
+3. **Given** an interruption with valid access, **When** service and partner return and
+   complete recovery within ten minutes of last confirmed mutual contact,
    **Then** bounded automatic recovery restores the same members and confirmed drawing
    before editing, without a new invitation.
 4. **Given** an unavailable service during create, join or recovery, **When** the attempt
@@ -344,7 +346,9 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
   time, fixed expiry ten minutes after creation, remaining lifetime and
   consumed/cancelled/expired state; admits one partner only.
 - **Shared Room**: Two fixed membership slots, admission state, confirmed drawing,
-  presence/readiness and recovery deadline; ends when either member leaves.
+  presence/readiness and recovery deadline ten minutes after last confirmed mutual
+  contact; continued synchronized contact keeps it active without a fixed total duration.
+  It ends when either member leaves.
 - **Member Access**: Authority to resume as the same member until revocation/expiry,
   conferring no additional member slot, page access or browser control.
 - **Shared Canvas and Change**: The grid, consistently ordered accepted changes and
@@ -377,7 +381,8 @@ members; hostile-member containment does not.
   usable within one second after page availability and renewed readiness; no extra member
   is created, scroll drift is at most one displayed pixel, and movement/color selection/
   resize causes zero unintended painted cells.
-- **SC-006**: Across 20 recoverable interruptions including service restarts, the same
+- **SC-006**: Across 20 recoverable interruptions including service restarts, with recovery
+  completed within ten minutes of last confirmed mutual contact, the same
   members and confirmed drawing return before editing, with no new invitation or lost
   confirmed work. Each automatic attempt ends within 30 seconds; expired/missing state
   remains locked, and discarded unsent work is explained.
@@ -407,9 +412,10 @@ members; hostile-member containment does not.
   other installation. No public directory, account, contact lookup, creator approval round
   trip or verified-person claim is required. Copy is explicit; no access material is placed
   in page-readable controls or URLs.
-- Ten-minute invitation/recovery windows, five-second readiness and 30-second automatic
-  work bounds preserve existing product expectations. Fresh synchronized two-member
-  contact can maintain a room; activity by a lone member cannot.
+- Invitations expire ten minutes after creation; interrupted rooms expire ten minutes
+  after last confirmed mutual contact. Five-second readiness and 30-second automatic
+  work bounds remain. Fresh synchronized two-member contact can maintain an active room
+  without a fixed total duration; activity by a lone member or retries cannot.
 - The service is trusted to process content and enforce room membership. Service messages
   remain untrusted at clients and cannot escape the canvas/session boundary. Hiding
   content from the service is outside this feature and must not be claimed.
