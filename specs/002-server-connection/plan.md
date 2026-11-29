@@ -1,95 +1,238 @@
 # Implementation Plan: Server Connection for Shared Drawing
 
-**Feature context**: `002-server-connection`; Git branch: `main`.
+**Feature context**: `002-server-connection`; Git branch: `main` (no branch hook configured).
 **Date**: 2026-11-29. **Spec**: [spec.md](spec.md).
-**Status**: Phase 0 research complete except the hosting retention decision; Phase 1 pending.
+**Status**: Phase0 research and Phase1 design complete; ready for task extraction.
 
 ## Summary
 
-Replace direct WebRTC/manual offer-reply exchange with one service-authoritative room
-for two members over WSS. Preserve native TypeScript/Canvas, active-tab behavior, local
-preferences and isolation. Use independent invitation/member credentials, a serialized
-room revision order, bounded durable operation receipts, partner-applied confirmation,
-fresh two-member readiness and the accepted ten-minute invitation/recovery lifetimes.
+Replace WebRTC/manual offer-reply with a self-hosted WSS service that authoritatively
+orders one canvas for two fixed members. The owner selected an existing self-managed
+host rather than provider-managed recovery history. Preserve strict TypeScript/native
+Canvas, browsing continuity, local preferences, isolation and truthful confirmation.
 
-The technically preferred zero-cost candidate is Workers Free with SQLite Durable
-Objects and hibernating sockets. Its provider-managed 30-day point-in-time recovery
-requires a retention decision before final storage contracts can be approved. The owner
-has been asked; no change to deletion promises is assumed. See [research.md](research.md).
+Use Node HTTPS + ws + native SQLite in one process; retain current transaction state
+and bounded receipts, not an event archive. The MV3 worker owns the single member data
+socket independently of tabs/popups. A private single-use invitation admits the first
+eligible partner. Only fresh synchronized two-member contact unlocks drawing and renews
+the accepted ten-minute recovery deadline. Leave ends the room for both.
 
 ## Technical Context
 
-**Language/Version**: Existing TypeScript 6.0.3 and Node 26.13.1; native DOM/Canvas, no React.
+**Language/Version**: TypeScript6.0.3, Node26.13.1, Chrome133+; no React. Server/common
+code is separately typechecked from extension DOM/Chrome code.
 
-**Primary Dependencies**: Existing esbuild and Playwright retained. Candidate server tools:
-wrangler 4.169.1, @cloudflare/vitest-plugin 1.10.1 and vitest 5.1.2; not installed.
+**Primary Dependencies**: Existing esbuild0.28.2 / Playwright1.65.1 retained. Server-only
+ws8.23.1 and @types/ws8.18.2. Native node:https/crypto/sqlite, using the typed compatibility
+import DatabaseSync as Database with existing @types/node26.6.11. Node SQLite is a
+release-candidate API: pin runtime, verify actual persistence/crash behavior. No ORM,
+cloud SDK, Redis, container requirement or second authority.
 
-**Storage**: Versioned local room/member state in extension-private storage; current server
-room snapshot plus two bounded operation receipts. NEEDS CLARIFICATION: accept disclosed
-Cloudflare provider recovery history, choose a self-managed host, or add protection so
-provider history does not expose a recoverable canvas. No drawing-version history or
-application-managed content backups are planned.
+**Storage**: Versioned local IndexedDB2 room journal; trusted chrome.storage.local
+preferences unchanged. One server SQLite file, ordinary tables, atomic current room
+record plus bounded prepare/end metadata. DELETE journal, EXTRA synchronization,
+secure_delete=ON, no backup/PITR/archive. Full definitions: [data-model.md](data-model.md).
 
-**Testing**: Pure shared-schema/reducer tests, provider-runtime storage/socket tests,
-native Chrome runtime/overlay tests, isolated performance and physical-network release
-observations; only synthetic data and aggregate reports.
+**Testing**: node:test pure/schema/reducer/real SQLite, service subprocess/TLS sockets,
+Playwright native runtime/UI/upgrade/browser-restart, isolated timing and actual elapsed
+expiry/physical-network observations. Synthetic content and aggregate reports only.
 
-**Target Platform**: Desktop Chrome 133+ MV3. Service placement pending the retention choice.
+**Target Platform**: Existing operator-controlled Linux host (Ubuntu24.04 baseline),
+maintained clock, local disk, public TLS endpoint; unprivileged systemd Node service and
+operator-managed Certbot renewal. Hardware/DNS/ports/certificates are deployment inputs,
+not resources bought or configured by this command. Details: [deployment](contracts/deployment.md).
 
-**Project Type**: Browser extension plus a separately built TypeScript room service.
+**Project Type**: Browser extension + shared protocol module + separately built room service.
 
-**Performance Goals**: Existing spec SC-001–SC-010, including p95 partner visibility500ms,
-all accepted changes2s under the stated network/workload envelope, and five-second
-readiness expiry. These are targets, not measurements from the old WebRTC implementation.
+**Performance Goals**: Spec SC001–010; p95 partner visibility500ms/all2s at100 changed
+cells/s per member and <=100ms RTT/member-to-service; fresh readiness<=5s; attempts<=30s.
+These are design targets, not old WebRTC results or measurements made by planning.
 
-**Constraints**: Two fixed members; no solo/offline drawing, unknown/extra message fields,
-unbounded queues, page access outside the overlay, plaintext production transport or
-paid resources. Five-second readiness, 30-second attempts and ten-minute lifetimes.
+**Constraints**: Two fixed members, one room per ordinary installation, no solo/offline
+queue, no remote page/browser/preference commands. Single-use10min invitation,10min
+mutual-contact recovery, no session history, exact finite messages, bounded resources.
+No paid provisioning or implicit fallback. Endpoint cannot come from an invitation/peer.
 
-**Scale/Scope**: Hobby/free-quota pilot, not unlimited daily sustained throughput. Provider
-caps must fail safely without automatic billing; capacity and admission budgets must be
-calculated from actual operations and measured before a release capacity claim.
+**Scale/Scope**: Default8 room/reservation slots,32 ordinary +8 control sockets,16MiB
+SQLite page cap and512MiB process cap. Safety bounds are not an8-room throughput claim.
+Measure the normal workload on the actual existing host before claiming capacity.
 
 ## Constitution Check
 
-*Pre-research gate against constitution v4.0.0: the proposed WSS migration is permitted.*
+*Pre-research and post-design gates use constitution4.0.0. PASS evaluates the design,
+not an implemented/released service or physical-erasure guarantee.*
 
-| Principle | Preliminary design | Gate |
+| Principle | Pre-research | Post-design evidence / result |
 | --- | --- | --- |
-| I. Reviewable networking | Separate shared schemas, room authority, transport and local UI; explicit effects and bounded retries. | PASS for direction |
-| II. Truthful status | Partner-applied confirmation and fresh two-member proof; server/socket availability alone cannot unlock. | PASS for direction |
-| III. Containment | Capability-bound rooms; exact validation; no room-to-browser commands; preserve native sender/view authority. | PASS for direction |
-| IV. Privacy | No application history/logged content; finite active retention. Provider recovery-history treatment is unresolved. | PENDING |
-| V. Failure verification | New server restart, duplicate, expiry, quota, adversarial and native-upgrade evidence required. | PASS for test scope |
+| I. Reviewable networking | PASS: separate validation/transport/authority | PASS: finite single WSS route, serial reducer, explicit transactions, bounded retry/control path |
+| II. Truthful status | PASS: two-member readiness | PASS: service acceptance != partner delivery; correlated5s paired proof, immutable confirmed prefix, locked recovery |
+| III. Contain Every Connected Peer | PASS: preserve canvas boundary | PASS: independent member tokens, strict room/epoch/schema validation, separate local registry and existing native sender/view leases |
+| IV. Privacy | Research required for hosting retention | PASS: owner chose self-host B; no provider history/backups, fixed expiry/deletion/ack scopes, precise media-remanence limitation |
+| V. Failure verification | PASS: new failure evidence required | PASS: replay/crash/expiry/adversarial/upgrade/TLS/control matrix; release observations remain pending until actually performed |
+| English/review workflow | PASS | PASS: English artifacts; AI review permitted with recorded scope/evidence; no fabricated implementation checks |
 
-**Post-design gate**: not evaluated. Final plan/contracts must not claim compliance or
-readiness for task extraction while the provider-retention question remains unresolved.
+No constitutional exception or unresolved product/architecture clarification remains.
+Actual host backup/TLS configuration, credentials and published origin must be supplied
+and verified before deployment; absent inputs do not authorize paid resources or reduced
+security. All technical research decisions and alternatives are in [research.md](research.md).
 
 ## Project Structure
 
 ### Documentation (this feature)
 
-The final output will include this plan, research.md, data-model.md, contracts/ and
-quickstart.md. Only plan.md and research.md are drafted so far; Phase 1 awaits the
-retention decision. tasks.md belongs to a later speckit-tasks invocation.
+```text
+specs/002-server-connection/
+  spec.md
+  plan.md
+  research.md
+  data-model.md
+  contracts/
+    service-protocol.md
+    extension-runtime.md
+    deployment.md
+    migration-validation.md
+  quickstart.md
+  checklists/requirements.md
+```
+
+`tasks.md` is deliberately not generated here; it belongs to speckit-tasks.
 
 ### Source Code (repository root)
 
-Planned responsibilities, not code created by this planning run:
+Planned layout, not implementation created by this command:
 
-- `shared/`: bounded service schemas, canonical operations and grid/digest primitives.
-- `server/`: admission, authenticated room sockets, serial ordering, current state and expiry.
-- `src/background/`: singleton WSS owner, local journal, runtime router and active-view authority.
-- Existing `src/content/`, `src/overlay/`, `src/popup/`: preserve behavior and replace connection controls.
-- `tests/`: separate shared/server, local-service integration, native contracts, UI and release evidence.
+```text
+shared/
+  primitives.ts service-schemas.ts canonical.ts grid.ts
+server/
+  package.json tsconfig.json
+  bin/start.sh
+  src/main.ts config.ts tls.ts socket.ts admission.ts room.ts store.ts expiry.ts limits.ts
+  deploy/fluffyvas.service cert-renew-hook.sh
+src/
+  background/room-coordinator.ts wss-client.ts room-journal.ts
+  background/ (existing main/router/view/site/preferences modules adapted)
+  identity/migration.ts room-record.ts
+  protocol/ (local runtime validation/clock/window/types retained and adapted)
+  content/ overlay/ popup/ (existing UI layers preserved/adapted)
+tests/
+  server/ unit/ integration/ contract/ e2e/ release/ fixtures/
+```
 
-**Structure Decision**: Move connection ownership from offscreen to the MV3 service worker;
-remove the offscreen permission/context/bridge and all RTC/SDP/certificate/peer-authority
-paths. Keep local preferences and overlay isolation. Final file-level migration and test
-contracts follow the storage selection.
+**Structure Decision**: A private root npm workspace adds server/. Shared modules are
+side-effect-free and platform-neutral; server types cannot contaminate Chrome/DOM builds.
+The extension never imports server filesystem/network capabilities or ships service code.
+Preserve the extension identity during upgrade, instead of adding a new manifest key.
+
+## Phase 0 — Resolved Research
+
+- Placement: self-managed existing host, selected by owner; no Cloudflare storage/history.
+- Stack: direct Node TLS + ws + SQLite, eliminating a plaintext proxy hop and extra logs.
+- Ownership: MV3 worker rather than a WEB_RTC offscreen page.
+- Authority: one service revision stream; <=2 accepted/unconfirmed operations and bounded
+  receipts; both applied acknowledgements define shared delivery.
+- Identity: private invitation plus independent member capabilities; no accounts or
+  real-world-person claim. A public installation ID is not authentication.
+- Creation: cached prepare -> persist signed30s grant -> commit on a new socket. End/grant
+  expiry prevents resurrection after metadata GC; unknown outcomes reconcile, not recreate.
+- Proof: paired issuance-bound5s rounds at2s cadence, with stable confirmed-prefix binding.
+- Lifecycle: exact10min invite/recovery, separate30s initial synchronization, no restart
+  renewal, terminal Leave and offline deletion limits. User input/model constraints remain intact.
+
+## Phase 1 — Design and Contracts
+
+### Admission and data flow
+
+1. Trusted popup consents; worker reserves one durable intent, member token and invitation
+   secret. A preparation-only WSS socket requests a cached signed creation grant, then closes.
+2. Persist grant/locator before a new authenticated commit socket. Creation becomes Waiting;
+   the creator copies FV2 invitation through an explicit local action. Popup reopening only reads it.
+3. Guest saves its own candidate member authority before submitting the single invitation.
+   Service atomically selects the first eligible partner and consumes admission. No reply handoff.
+4. Both validate/apply current state, acknowledge it and answer a fresh paired round. Only
+   then show Connected. The server seeing two sockets is insufficient.
+5. Overlay input crosses the exact local native-Port route. Worker reserves one durable
+   operation identity; service orders/commits cells and receipts before acceptance/broadcast.
+   Both application acknowledgements advance shared confirmation; unsent previews stay separate.
+6. On interruption/restart, use saved access and increasing socket attempts, full state,
+   receipts and a new proof. No old connection or page can write through a replaced epoch.
+7. Leave first fences local input/intent, purges local authority and uses one bounded reserved
+   control socket. Service termination and pending owner cancellation use the same reducer.
+   Offline cleanup expires remotely; no unacknowledged global-deletion claim.
+
+### Boundary and resource decisions
+
+[Exact service schemas](contracts/service-protocol.md) define all opening and bound
+messages, primitives, number scopes, operation hashes and error handling. [Local runtime
+schemas](contracts/extension-runtime.md) define the disjoint popup/shell/overlay authority,
+private invitation restoration and terminal cache fencing. Neither path is a generic dispatcher.
+
+The server serializes bounded work per room and rechecks authority/expiry inside synchronous
+SQLite transactions. Stop-and-wait until shared confirmation allows continued bounded local
+preview without a history log. A proven confirmed prefix remains valid while new revisions
+arrive, avoiding false locking under continuous drawing. Hostile participant/service/page
+input can affect valid canvas/session state only; no remote HTML, URLs, preferences or APIs.
+
+[Deployment limits](contracts/deployment.md) govern global sockets, source buckets,
+room reservations, metadata/end capacity and disk/memory caps. Reserve terminal slots at
+admission, so full ordinary queues cannot prevent deletion. A fixed finite error replaces
+unbounded processing, background retry or silent room eviction.
+
+### Storage and lifecycle
+
+Before create/join, explain that the service sees connection addresses and canvas/session
+content at TLS termination, how long it retains them, and that anyone with the unused
+invitation can join. WSS provides transport encryption, not participant-to-participant
+end-to-end secrecy or verified human identity. External clipboard/conversation copies
+and a participant's own copies are outside application deletion guarantees.
+
+Persist only current grids/receipts/member hashes and bounded admission/end records.
+No drawing-version API, cloud PITR, logging/backups or secret persistence in the page.
+The approved host excludes snapshots and content-bearing dumps. Healthy cleanup is1s
+sweep/<=5s deletion; an unavailable/unsafe process purges before serving again and never
+renews a deadline on restart. The data model distinguishes active records from non-secret
+short replay metadata and long-lived local preferences/configuration.
+
+Local source/storage migration uses IndexedDB version2 as an old-writer fence. Delete
+legacy session/certificate keys without hydrating/uploading them, preserve preferences
+and unrelated state, and mark completion only after successful purge. Full native upgrade
+with active old contexts must prove teardown; no offscreen API call is assumed after
+removing that permission.
+
+### Removal and validation sequence
+
+1. Implement shared contracts and service admission/store/reducer/socket behavior with
+   real transactional/TLS/fault tests before binding UI to it.
+2. Introduce worker-owned room journal and runtime2, guarded legacy purge, preserved local
+   view authority and explicit invitation UI/status/confirmation.
+3. Rebind existing Canvas/movement/site/accessibility tests and add new server/upgrade
+   evidence. Keep recent cancellation, boundary clipping and stale-error fixes.
+4. Delete old RTC/manual-code/certificate/P2P transaction modules, offscreen bridge/assets/
+   permission, test substitutions and audit assumptions. No production dual-mode fallback.
+5. Enforce exact WSS CSP/endpoint and unchanged overlay-only resource exposure; audit server
+   and extension independently. Run functional checks before isolated timing.
+6. Record actual host configuration, elapsed expiry, physical-network and usability
+   observations. Review changed security paths with evidence; no old test pass is relabelled.
+
+File-level mapping, every major failure class and FR/SC coverage are in
+[migration-validation.md](contracts/migration-validation.md). Planned runnable validation,
+configuration prerequisites and expected outcomes are in [quickstart.md](quickstart.md).
+No task IDs, application code, dependencies or deployment are generated in Phase1.
+
+### Design verification
+
+Reviewed the eight design artifacts against constitution 4.0.0, all 28 functional
+requirements, all 10 success criteria and the five accepted product clarifications.
+Checked 25 relative document links, closed schema bounds, invitation/recovery deadlines,
+replay/Leave races and the legacy migration boundary. Synthetic high-size service and
+local envelopes serialize to 11787 and 9223 bytes respectively, within 16 KiB and the planned
+depth/key/array/value limits. These are document/size checks, not runtime test results.
+The implementation and release matrix remains required; no server was deployed here.
 
 ## Complexity Tracking
 
-No constitutional exception is assumed. Provider-managed recovery history cannot be
-silently treated as application deletion. The unresolved choice is a real data-handling
-decision, not permission to install dependencies, provision infrastructure or deploy.
+No constitutional deviations. The separate service and current accepted/confirmed grids
+are required by server authority and truthful partner confirmation, not a general history
+system. Signed short creation grants close a replay/resurrection gap that a deleted room
+and bounded tombstone alone cannot close. Removing offscreen/P2P authority reduces the
+number of persistent contexts and network failure paths rather than layering two protocols.

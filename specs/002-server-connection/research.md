@@ -1,157 +1,163 @@
 # Research: Server Connection for Shared Drawing
 
-**Date**: 2026-11-29. **Scope**: design research only; no dependencies installed, server
-created, deployment performed or implementation tests claimed. Three read-only research
-agents examined hosting, protocol failure cases and the existing extension migration.
+**Date**: 2026-11-29. **Status**: decisions resolved. Design research only: nothing
+installed, provisioned or deployed; no migration acceptance tests claimed. Read-only
+agents researched hosting, protocol failure cases and the current extension inventory.
 
-## R1. Hosting and budget
+## R1. Self-managed placement and deletion
 
-**Candidate**: TypeScript on Cloudflare Workers Free with SQLite Durable Objects and
-hibernating WebSockets; one room authority per object. A small admission authority
-issues expiring creation grants and bounds new rooms. Production uses the account's
-free workers.dev endpoint, avoiding a domain purchase.
+**Decision**: The owner selected option B: an existing operator-controlled Linux host,
+without provider recovery history. Run one Node HTTPS/WSS process and local SQLite.
+Use no managed database, hosted relay, application backup or drawing-version archive.
 
-**Rationale**: A single room owner can serialize two members and save the current grid,
-access hashes and operation receipts together. Free-plan hard failures protect against
-automatic overage charges; a paid account's included allowance is not equivalent.
+**Rationale**: The operator can exclude the state directory from backups/snapshots.
+Software has no hosting subscription; existing hardware, public reachability, hostname,
+electricity, bandwidth and administration are prerequisites, not free resources supplied
+by this plan. If no suitable existing host is available, deployment waits; do not buy a
+VPS/domain or relax retention automatically.
 
-**Alternatives considered**: Render Free has ephemeral storage/no free persistent disk
-and a time-limited free database. Koyeb Free lacks persistent volumes. Adding a second
-managed database introduces another lifecycle and deletion boundary. An existing
-self-managed host can avoid provider PITR but requires an available maintained host.
+**Alternatives considered**: Workers Free with Durable Objects was technically suitable
+but its SQLite recovery history covers 30 days and no disable/erase-history control was
+verified. The owner rejected that retention boundary. Render/Koyeb free instance storage
+would add restart/persistence limitations or another database provider. Additional
+client-key encryption would complicate recovery and was not selected.
 
-**Open decision**: Cloudflare's SQLite storage supports provider point-in-time recovery
-for 30 days. No documented switch disabling that history or proof that deleteAll erases
-it was found. The owner has been asked whether to accept disclosed provider history,
-use an existing self-managed host, or require additional protection. Final hosting and
-privacy gates depend on that answer; application deletion must not be presented as
-physical erasure of provider recovery copies. No answer is inferred from elapsed time.
+[Cloudflare storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/),
+[Render Free](https://render.com/docs/free),
+[Koyeb instances](https://www.koyeb.com/docs/reference/instances).
 
-**Sources**, checked 2026-11-29:
-- [DO pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
-- [SQLite storage/PITR](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/).
-- [Storage access](https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/).
-- [Data security](https://developers.cloudflare.com/durable-objects/reference/data-security/).
-- [Render Free](https://render.com/docs/free).
-- [Koyeb instances](https://www.koyeb.com/docs/reference/instances).
+## R2. Server stack and TLS
 
-## R2. Free capacity is a bounded hobby deployment
+**Decision**: Retain Node 26.13.1 / TypeScript 6.0.3. Add server-only ws 8.23.1 and
+@types/ws 8.18.2, pinned at implementation with a lockfile. Use native node:https,
+node:crypto and node:sqlite. Runtime26 exports canonical Database, but pinned @types/node
+26.6.11 declares only DatabaseSync: use its documented compatibility export as
+`DatabaseSync as Database` until a separately verified type upgrade. It is a deprecated
+runtime alias, not a custom declaration. SQLite remains release-candidate; pin and test
+real crash/restart storage behavior. No framework, ORM,
+Redis, Docker or cloud SDK is necessary.
 
-The current technical pricing document gives 100,000 DO requests/day, 13,000 GB-s/day,
-5 million SQLite rows read/day, 100,000 rows written/day and 5 GB stored. Free exhaustion
-fails operations; daily counters reset at 00:00 UTC. WebSocket incoming messages have a
-20:1 compute-request ratio; alarm scheduling and deletes count as writes. These values
-are provider limits, not a throughput promise. The Worker HTTP request/CPU limits apply
-separately. Prefer the technical pricing page over inconsistent marketing tables.
+One public TLS endpoint accepts application operations over WSS. No application HTTP
+create/join/terminate API, bearer query parameter, cookie or subprotocol is needed.
+A separate reserved control socket carries termination around blocked drawing output.
+This keeps browser host permissions and HTTP command handling small.
 
-**Design consequence**: No paid plan/bindings or automatic upgrade; exhaustion is a
-visible capacity error with local Leave and fail-closed expiry. Public no-account
-admission cannot guarantee availability against quota-exhaustion abuse. Gateway bounds
-limit application work but do not establish provider-level DoS immunity.
+An existing DNS name points to the host; public TCP443 serves WSS. Certbot standalone
+uses TCP80 for ACME issuance/renewal. A privileged deploy hook installs a restricted
+cert/key pair atomically and signals an unprivileged Node process to reload its TLS
+context. A failed reload keeps the old working context. No TLS bypass, self-signed
+production shortcut or paid hostname is introduced. A public-IP ACME deployment is a
+possible later alternative, not a second untested primary setup.
 
-**Arithmetic, not measurement**: One fresh paired contact every two seconds costs about
-43,200 contact-state writes/day for a continuously active room. Rearming its expiry alarm
-every round would nearly double that; retain the existing alarm and reschedule only when
-it fires before the advanced deadline. At 20 accepted batches/s, drawing alone can add
-72,000 state writes/hour. The normal short acceptance workload does not promise that
-rate indefinitely on Free. Count actual storage statements and all admission/connection
-writes during implementation; reserve headroom and expose capacity exhaustion.
+**Verified sources**:
+- [Node26 SQLite](https://nodejs.org/download/release/v26.13.1/docs/api/sqlite.html).
+- [ws API](https://github.com/websockets/ws/blob/master/doc/ws.md).
+- [Official ws metadata](https://registry.npmjs.org/ws/latest).
+- [Official ws type metadata](https://registry.npmjs.org/@types%2fws/latest).
+- [Certbot standalone](https://eff-certbot.readthedocs.io/en/stable/using.html#standalone).
+- [Certbot hooks](https://eff-certbot.readthedocs.io/en/stable/man/certbot.html).
+- [TLS context reload](https://nodejs.org/download/release/v26.13.1/docs/api/tls.html#serversetsecurecontextoptions).
 
-[Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and
-[DO limits](https://developers.cloudflare.com/durable-objects/platform/limits/).
+## R3. SQLite current state, atomicity and deletion
 
-## R3. Extension ownership
+**Decision**: One process owns one bounded SQLite file and serial room reducers. Use
+ordinary tables and prepared values with app-fixed SQL. Explicit synchronous transactions
+contain no await. Verify journal_mode=DELETE, synchronous=EXTRA, secure_delete=ON and
+temp_store=MEMORY on startup; never disable journaling to avoid crash artifacts.
 
-**Decision**: Own WSS and room state in the MV3 service worker; retain Chrome 133 minimum.
-Chrome 116+ supports WebSocket traffic resetting the worker idle window. Presence traffic
-is still necessary for application readiness; transport activity does not guarantee
-survival through suspension, process exit or an extension update.
+Save only the current confirmed base, current accepted head, at most two pending
+operations, member access hashes and bounded deduplication/expiry metadata. The two grid
+copies are live transaction state, not an accessible history. Delete the room record on
+Leave/expiry; retain only short non-secret end markers. Recover a hot journal and purge
+expired rows before listening after restart. Do not enable SQLite backup/change-history
+APIs, filesystem snapshots or diagnostic dumps.
 
-Remove the offscreen document, permission and coordinator bridge. Its current creation
-reason is WEB_RTC, which is not a valid justification after removing WebRTC. Preserve
-native sender validation, active-document leases, isolated overlay and local preferences.
+**Limit**: SQLite page scrubbing and deleting live records do not establish forensic
+secure erasure from SSD wear levelling or old host images. The selected policy prohibits
+retained app/provider recovery copies; host backup/snapshot/swap/core-dump configuration
+must be checked. Make application deletion claims precise rather than promise physical
+immunity against a malicious administrator or a participant's external copies.
 
-**Alternatives rejected**: Moving ownership to popup/content loses it on ordinary browsing;
-keeping an offscreen page under an invented reason misstates its purpose.
+[SQLite pragmas](https://sqlite.org/pragma.html),
+[temporary files and crash recovery](https://sqlite.org/tempfiles.html),
+[systemd execution](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec),
+[resource controls](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html),
+[core-dump handling](https://www.freedesktop.org/software/systemd/man/262/systemd-coredump.html).
+
+## R4. Extension ownership
+
+**Decision**: Move the singleton connection owner to the MV3 service worker; keep Chrome
+133 minimum, strict TypeScript and native Canvas. Chrome116+ WebSocket traffic can reset
+the worker idle window. It does not guarantee survival through sleep, process exit or
+updates; persisted access and fail-closed recovery remain necessary.
+
+Remove the offscreen document/permission/bridge. Its current WEB_RTC reason does not
+justify a WSS-only page. Keep native sender validation, isolated shell/iframe, current-tab
+leases and local preferences. The application uses numbered presence traffic every two
+seconds; generic transport ping is not proof of a present synchronized partner.
 
 [Chrome WebSockets](https://developer.chrome.com/docs/extensions/how-to/web-platform/websockets),
 [worker lifecycle](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle),
-[offscreen API](https://developer.chrome.com/docs/extensions/reference/api/offscreen).
+[offscreen reasons](https://developer.chrome.com/docs/extensions/reference/api/offscreen).
 
-## R4. Room authority and bounded outcomes
+## R5. Admission, replay and authority
 
-**Decision**: Service-authoritative current snapshot and total revision order. Replace
-owner/guest prepare/commit rather than running two authorities. Each member has one
-submitted operation outstanding until partner confirmation; at most two accepted but
-unconfirmed revisions exist. Retain one last operation receipt per member, current
-snapshot and common confirmation checkpoint, not drawing-version history.
+**Decision**: Separate the single-use invitation from each member's private access.
+Clients generate/save secrets before admission; the server stores hashes. A preparation
+socket returns a short server-signed creation grant and closes. Persist its locator/grant
+before committing on a new data socket. Preparation never creates a room. A grant's
+absolute 30-second not-after prevents replay after the ten-minute end-marker cache is
+removed; join/resume cannot initialize missing room state. Repeated preparation within
+its cache returns the same grant/deadline; later cache-GC preparation can only receive a
+new locator, never revive the old room.
 
-Persist acceptance before returning it. Exact retained operation repeats return their
-outcome; altered repeats fail. Older counters never apply again. Resume/gap recovery
-uses the current full snapshot and durable watermarks, not an unbounded patch log.
-Accepted-but-not-confirmed pixels survive restart and are reconciled rather than rolled
-back. Only both members' applied acknowledgements can advance shared confirmation.
+Origin checks are supplementary browser isolation, not authentication against arbitrary
+clients. Room/member capabilities provide authority. A local singleton and journal enforce
+one room per normal installation across tabs; no account-free protocol proves that a
+custom client inventing identities is one physical person/device.
 
-Readiness pins an immutable confirmed prefix and current member connections. Subsequent
-accepted revisions must not invalidate that prefix immediately, or continuous drawing
-would constantly lock itself. Join/resume synchronizes first; a new socket alone is not
-proof of the partner or a recovered drawing.
+## R6. Ordered edits and delivery
 
-## R5. Admission and resurrection protection
+**Decision**: One server revision order replaces owner-led prepare/commit. Each member
+has at most one submitted operation until shared confirmation; both together have at
+most two accepted but unconfirmed revisions. Atomically save the head and receipt before
+acceptance. Exact retained repeats return the original outcome; obsolete counters never
+apply again; altered retained repeats fail.
 
-**Decision**: Separate invitation, member access and creation authorization. An invitation
-contains a public locator plus a random secret; each member generates/saves its own
-independent secret before submission. Room state stores credential hashes, never treats
-an installation identifier as authentication, and admits exactly one selected guest.
+Both members acknowledge applying validated state. Their common applied watermark
+advances the confirmed base. Full snapshots resolve gaps/restarts without a history log;
+accepted but unconfirmed edits survive and are reconciled. A readiness round pins an
+immutable confirmed prefix; newer edits cannot constantly invalidate that proof and
+starve drawing. Local input remains bounded while its one submitted slot is occupied.
 
-Use a server-signed creation grant with an absolute short not-after, and persist its
-room locator before transmitting create. Missing state may be initialized only by a
-valid creation grant, never by join or resume. End markers outlive any still-valid grant
-for that room. Replaying old material after marker cleanup cannot recreate the old room.
-Opening retries and drawing retries have different identities and bounds.
+## R7. Presence, expiry and control
 
-No account-free design proves physical-device or human uniqueness against a custom
-client inventing new installation identities. The installation singleton prevents
-ordinary tabs/popups from opening concurrent sessions; room membership remains enforced
-by separate access credentials and service admission.
+**Decision**: Two-second paired challenge cadence, five-second issuance deadlines and
+current socket binding. Only both fresh answers renew mutual contact, using round issuance
+rather than late reply arrival. UI proof is correlated to local request issuance. Server
+or worker restart restores no fresh presence. Invitation expiry is ten minutes; a selected
+guest admitted just before expiry has a separate30-second initial-sync deadline. This does
+not extend an unjoined invitation. Recovery expires ten minutes after mutual contact.
 
-## R6. Presence, recovery and deletion
+Leave fences local intent before network work, clears local authority and uses one
+bounded reserved control socket. Existing members can end the whole room; a valid owner
+grant can tombstone an unknown/pending creation. An unselected guest cannot terminate the
+creator's room. If its cancelled admission arrives late, it cannot obtain fresh local
+answers; provisional synchronization expires within30s without reviving local access.
 
-**Decision**: Application-level paired challenge rounds at two-second cadence, five-second
-issuance deadlines, immutable confirmed-prefix binding and current socket fences. Both
-selected members must freshly answer. Persist mutual contact using challenge issuance,
-not late response arrival. Only a completed two-member synchronized round renews the
-ten-minute recovery deadline. Client UI proof is correlated to local request issuance;
-restart/hibernation never restores a fresh lease from persisted status.
+A one-second cleanup sweep plus expiry checks before every effect handles deletion.
+Storage/runtime failures are explicit; an unavailable process purges before serving after
+restart. No silent deadline reset, endless retry loop or unknown-outcome resubmission.
 
-One bounded automatic recovery attempt lasts at most 30 seconds, then explicit Retry.
-Protocol/admission failures require explicit Retry immediately. A join just before
-invitation expiry consumes the invitation and receives its own at-most-30-second initial
-synchronization period; it does not renew an unjoined invitation.
+## R8. Bounds, budgets and verification
 
-Leave retires local intent before I/O, clears local authority, and requests authenticated
-whole-room termination through a separate bounded control path. Offline Leave cannot
-promise acknowledged remote erasure or retain reusable credentials under a cleared claim.
-Every admission/hydration/message checks absolute expiry before effects. Provider alarms
-are cleanup scheduling, not an exact five-second delivery guarantee; an unavailable
-runtime purges before serving again under the specification's inactivity exception.
+**Decision**: An eight-room hobby process with finite socket/admission/state budgets,
+512MiB service memory cap and16MiB SQLite page cap. These are safety bounds, not measured
+capacity or guaranteed availability under public-service abuse. Admission/flood/backpressure
+and disk-full errors cannot claim success or evict another live room. No paid provisioning.
 
-[Alarms](https://developers.cloudflare.com/durable-objects/api/alarms/),
-[hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/).
-
-## R7. Tooling and verification
-
-Retain existing strict TypeScript 6.0.3, Node 26.13.1, esbuild 0.28.2 and Playwright 1.65.1.
-Current official npm metadata checked without installation: wrangler 4.169.1,
-@cloudflare/vitest-plugin 1.10.1, vitest 5.1.2. The old vitest-pool-workers package is
-deprecated; use the current plugin. Separate server types from DOM/Chrome types.
-
-Workers-runtime tests verify storage/alarms; a separately started local runtime verifies
-real sockets with Chrome. Per-file isolated storage does not support all DO WebSocket
-tests; use dedicated socket integration fixtures. Exercise actual eviction/reconstruction,
-not only reducer mocks. Synthetic inputs and aggregate reports only; no profiles,
-connection codes, content, credentials or trace artifacts in CI.
-
-[Workers testing](https://developers.cloudflare.com/workers/testing/),
-[test APIs](https://developers.cloudflare.com/workers/testing/vitest-integration/test-apis/),
-[known issues](https://developers.cloudflare.com/workers/testing/vitest-integration/known-issues/).
+Keep existing Node tests, esbuild and Playwright. Add real WSS/service process tests and
+SQLite fault/restart tests; no Workers tooling or providers remain selected. Split DOM/
+Chrome and server type contexts. Local loopback WS fixtures are private only and cannot
+stand in for production TLS or two physical networks. Record new evidence; old WebRTC
+passes do not prove this migration. See [validation matrix](contracts/migration-validation.md).

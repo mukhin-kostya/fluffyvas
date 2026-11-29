@@ -1,0 +1,138 @@
+# Quickstart: Validation Guide for the Planned WSS Migration
+
+**Status**: Phase1 design guide. Commands/new scripts below are implementation targets,
+not commands executed or currently all available. Do not report their outcomes until
+speckit-tasks/implement creates and runs them. The existing npm test exercises WebRTC
+and cannot establish these migration outcomes.
+
+## Prerequisites and configuration
+
+- Node26.13.1/npm, existing pinned TypeScript/esbuild/Playwright; install from the resulting
+  lockfile after implementation. No cloud account or paid provisioning is required.
+- For public validation: an existing managed Linux host, suitable DNS hostname and public
+  ports80/443, valid public TLS certificate, maintained clocks, and backup/snapshot/dump
+  exclusions from [deployment.md](contracts/deployment.md). An absent host is a deployment
+  prerequisite, not a reason to rent a server or bypass TLS automatically.
+- Obtain actual existing extension IDs from chrome://extensions; preserve identity during
+  upgrade. Configure ALLOWED_EXTENSION_IDS as exact IDs, no wildcard or login requirement.
+- SERVICE_ORIGIN is one real HTTPS origin, e.g. your existing service hostname. It contains
+  no room identifier, invitation or credential. Both computers' production builds must use
+  the same service. A placeholder/absent origin fails release packaging; CI receives this
+  non-secret origin as a repository variable, not as an invitation-supplied URL.
+- Server-only TLS_CERT_FILE, TLS_KEY_FILE, STATE_DIRECTORY and GRANT_KEY_FILE point to
+  operator-prepared protected paths. init-key writes a new32-byte key to0600 file and
+  never prints it; rerunning must not overwrite a live key silently.
+
+## Planned local validation sequence
+
+From the repository root after implementation:
+
+```sh
+npm ci
+npm run typecheck
+npm run test:unit
+npm run test:server
+npm run test:integration
+npm run test:contract
+npm run test:e2e
+npm run test:upgrade
+npm run test:performance
+```
+
+`typecheck` checks shared, extension and server contexts. `test:server` uses real temporary
+SQLite and service subprocess/TLS clients, including crash points. Browser suites start
+an owned loopback private service fixture and compile only the private extension against
+it. Test-only WS must never enter dist/extension or the public server entry. Stop fixtures
+and remove disposable profiles/databases after each suite, including preconnected sockets.
+
+The complete root npm test pipeline includes functional server/native/upgrade checks and
+both package-policy audits. Run timing separately afterward. CI retains sanitized console
+counts/timing/error enums only; no codes, frame bodies, traces, screenshots, HTML contexts,
+profiles or storage dumps are uploaded.
+
+Build/package checks with the actual configured origin:
+
+```sh
+npm run build
+npm run check:build
+npm run audit:extension
+npm run build --workspace server
+npm run audit:server
+```
+
+Expected: one exact production WSS origin; no application fetch, RTC/SDP/STUN/TURN/FV1,
+offscreen assets/permission, remote code or probes. Existing optional page access remains
+user-directed; no new service host permission is assumed. Server artifact contains only
+its production entry/dependencies and no local plain-WS startup or raw diagnostics.
+
+## Planned service start and certificate validation
+
+The implementation supplies the workspace scripts below; operator prepares directories
+and initial valid certificates separately under the deployment contract:
+
+```sh
+npm run init-key --workspace server -- --file /etc/fluffyvas/grant.key
+npm run check-config --workspace server
+npm run start --workspace server
+```
+
+Production runs through the supplied systemd service, not a root-owned interactive Node
+process. check-config verifies paths, origin, extension IDs, SQLite settings/caps and
+available TLS files without printing secrets or modifying room content. It cannot certify
+an external provider's backup policy; record the operator's actual configuration check.
+TLS renewals use the successful Certbot deploy hook and safe context reload.
+
+Expected TLS tests: a trusted certificate succeeds; expired/untrusted/wrong-host endpoints
+fail with locked UI. No ignore-certificate flag or WS downgrade. Local Node TLS tests may
+trust a disposable test CA explicitly with normal hostname verification; this proves that
+fixture, not public PKI. A real public-origin Chrome test remains required.
+
+## End-to-end behavior
+
+1. Install the production dist/extension on two computers, grant overlay access only to
+   intended supported sites, and read the new service visibility/retention disclosure.
+2. Creator chooses Create invitation and copies once through a chosen external method.
+   The second installation pastes/joins; no reply handoff or creator approval. Wait for
+   both to synchronize and show Connected. A server socket alone stays locked.
+3. Close/reopen the creator popup before join: identical unexpired code/countdown must
+   return. Test invalid/expired/used codes, self/third-member attempts and concurrent joins.
+4. Draw from both, compare simultaneous conflicts and pending/shared confirmation. Pause
+   partner application: acceptance stays pending. Repeated delivery cannot repaint twice.
+5. Switch/reload tabs, scroll, drag every edge, resize/zoom and revoke site access. Room,
+   drawing and local settings survive ordinary navigation; unauthorized pages stay unchanged.
+6. Interrupt either connection while the service stays reachable; both leave ready state
+   within proof expiry. Restore within the unchanged ten-minute window and recover the
+   same room, members and confirmed drawing, with no unknown-effect replay or new invite.
+7. Restart the full service and each full browser. Current state survives ordinary restart;
+   fresh membership/state/proof precede editing. Lost/corrupt/expired state remains locked,
+   without silent blank-room substitution. Initial join near invitation expiry has bounded
+   separate synchronization, not an extended unjoined invitation.
+8. Fill ordinary requests/output/admission work; explicit Leave still uses its reserved
+   control route. Local authority clears even offline. Reachable service and partner clear
+   under their acknowledgement deadlines; unacknowledged remote deletion stays unclaimed.
+9. Observe storage failure and actual elapsed expiry, including restart after the deadline:
+   no expired data is served/rendered; no old grant/invitation/result restores access.
+10. Upgrade an actual active/pending legacy extension at the same identity/path: local
+    preferences/sentinels survive; no old content/key is uploaded; stale writers cannot
+    recreate v1 state. Repeated tests use only synthetic content.
+
+Detailed fault cases/counts and FR/SC mapping: [migration-validation.md](contracts/migration-validation.md).
+Finite message/body definitions: [service](contracts/service-protocol.md),
+[local runtime](contracts/extension-runtime.md), [data model](data-model.md).
+
+## Actual evidence and publication boundary
+
+```sh
+npm run test:release
+```
+
+This includes a separately invoked real ten-minute elapsed retention observation; do
+not shorten/advance the product clock and call it actual-time evidence. Record source
+revision, browser/OS, host configuration, aggregate timings/counts, success/failure and
+limits in new docs/evidence/server-connection.md (created by implementation). No real
+support drawings, connection codes, addresses, certificates or secrets belong in reports.
+
+Public acceptance includes two physical networks without a usable direct path and the
+first-time pairing/status-comprehension trials from the spec. A localhost fixture is not
+that observation. Record the changed-path AI security review and any remaining gaps.
+Planning has not deployed a server, installed an extension or completed release gates.
