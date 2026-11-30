@@ -1,6 +1,6 @@
 # Server connection: changed-path AI security review
 
-**Current convergence follow-up (2026-11-30)**: Phase9 corrects findings that supersede the earlier broad completion claims below. Local functional and isolated performance checks passed; Linux renewal/launcher verification and its exact source record are pending. Public-host/network/participant gates remain unperformed. Earlier revision-specific results are retained as history.
+**Current convergence follow-up (2026-11-30)**: Phase9 corrects findings that supersede the earlier broad completion claims below. Local functional and isolated performance checks and all46 Linux service checks passed. The full Linux pipeline passed at `73b1e23`; see the final source/results section below. The earlier failed runs and corrections remain recorded. Public-host/network/participant gates remain unperformed. Earlier revision-specific results are retained as history.
 
 Reviewed source: **`4ca457ffbc160c2e688158748855ced1743e24df`**, 2026-11-30 local date. This review covers the WSS migration from the feature001 transport, including shared schemas, service, worker/journal, native routing, canvas/UI, packaging and operational scripts. Review was performed by AI through source tracing, reproduced failures and affected tests. Human sign-off is not required. Public host safeguards and real-person usability are separate unperformed acceptance observations.
 
@@ -137,3 +137,36 @@ with a manual-retry barrier, and negative presence results preserve that barrier
 in the worker. A native assertion checks that the original invalid-message explanation
 remains readable until Retry; the ordinary absent-partner versus service-down cases
 remain separate. This is within T075, not a new capability or product behavior.
+
+
+## Final Phase9 source and verification
+
+Reviewed and verified source: **`73b1e23f0f6bd6efa85d8fb6f28c85daaad2e949`**.
+[Linux CI run46367047847](https://github.com/mukhin-kostya/fluffyvas/actions/runs/46367047847)
+completed successfully on Ubuntu24.04 with Node26.13.1 and native Chromium159.0.8154.6.
+The full functional pipeline and isolated timing passed at this exact source:
+36 unit +46 service +1 authority integration +24 native contract +33 browser functional
++2 scripted upgrade +2 isolated performance cases = **144 passed**, zero failures/skips
+within those groups. Both package-policy audits and all four TypeScript contexts passed.
+
+The Linux service results include7 root-protected renewal-hook checks,3 real-process
+TLS replacement checks and10 launcher stages. Both-role delayed-IDB/closed-socket
+termination regressions and the primary-protocol-error retention assertion passed in
+the full native run. Final interruption recovery maximum3523ms;30 tab/reload trials
+maximum95ms;100 drawing trials at100ms RTT/member had p95 accepted-visibility upper
+bound196ms, maximum224ms, maximum convergence316ms and zero duplicate revisions.
+These are fixture observations, not a throughput or usability claim for a public host.
+
+T072–T077 are complete. The follow-up AI review traced the final terminal queue guard
+and primary-error preservation through the existing current-client/epoch/schema gates;
+actual socket usability still controls all new sending/readiness/drawing. No additional
+release-blocking code finding was identified in this bounded review. The previous two
+failed runs and superseded/cancelled `802ce66` run are not represented as successes.
+
+Optional actual-origin packaging, public WSS acceptance and the separate elapsed-retention
+step were skipped in this push run. No configured production endpoint, public certificate,
+actual host, physical two-computer test or participant observation is claimed. The earlier
+elapsed-retention observation remains tied to its original source. T062/T065/T066 and
+T068/T069/T070 remain unchecked; there is no supplied host and no deployment/purchase.
+Subsequent evidence/task-status commits change documentation only; the reviewed source
+above identifies the implementation verified by this run.
