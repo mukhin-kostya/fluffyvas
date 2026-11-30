@@ -386,8 +386,8 @@ export class RoomCoordinator {
                 }
                 else {
                     this.proofUntil = 0;
-                    this.phase = m.invitationSecret ? 'waiting' : p.code === 'PARTNER_UNAVAILABLE' ? 'reconnecting' : 'synchronizing';
-                    this.error = p.code;
+                    this.phase = this.needsRetry ? 'error' : m.invitationSecret ? 'waiting' : p.code === 'PARTNER_UNAVAILABLE' ? 'reconnecting' : 'synchronizing';
+                    this.error = p.code ?? (this.needsRetry ? this.error : null);
                 }
                 this.change();
                 return;

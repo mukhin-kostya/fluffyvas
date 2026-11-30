@@ -149,7 +149,7 @@ export class Presence {
     }
     private respond(roomId: string): void {
         const room = this.room(roomId), state = this.state(roomId), now = this.grants.checkClock(), ready = this.ready(roomId), lease = state.lease;
-        const code = !ready && room.partner && !this.pair(roomId) ? 'PARTNER_UNAVAILABLE' : null;
+        const code = !ready && room.partner && !room.creator.retryRequired && !room.partner.retryRequired && !this.pair(roomId) ? 'PARTNER_UNAVAILABLE' : null;
         for (const pending of state.pending.values()) {
             if (pending.peer.closed || !pending.peer.window.isPending(pending.messageNo))
                 continue;

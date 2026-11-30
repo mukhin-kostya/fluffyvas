@@ -165,7 +165,7 @@ export class RoomService implements SocketHooks {
         for (const peer of [pair.creator, pair.partner])
             if (peer && !peer.closed) {
                 const retry = peer.memberId === room.creator.memberId ? room.creator.retryRequired : room.partner?.retryRequired === true;
-                peer.send('room.state', { state: retry ? 'error' : state, code, invitationRemainingMs: room.invitationHash === null ? 0 : Math.max(0, room.invitationExpiresAt - now), recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now) });
+                peer.send('room.state', { state: retry ? 'error' : state, code: retry && code === 'PARTNER_UNAVAILABLE' ? null : code, invitationRemainingMs: room.invitationHash === null ? 0 : Math.max(0, room.invitationExpiresAt - now), recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now) });
             }
     }
     private confirm(roomId: string): void {

@@ -293,3 +293,12 @@ reopen the socket, bypass frame validation or accept frames from a retired epoch
 The deterministic cases now pass, including drawing rejection before releasing the
 held update, visible failed purge and successful repeated Leave. Focused drawing and
 native worker/UI regressions are rerun; a final full Linux run remains required.
+
+
+Status follow-up after `802ce66`: a focused native test reproduced an ordinary
+partner-absence notification replacing the primary protocol error while explicit Retry
+was still required. The service now emits no replacement absence cause for a member
+with a manual-retry barrier, and negative presence results preserve that barrier/cause
+in the worker. A native assertion checks that the original invalid-message explanation
+remains readable until Retry; the ordinary absent-partner versus service-down cases
+remain separate. This is within T075, not a new capability or product behavior.

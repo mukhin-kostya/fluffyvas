@@ -13,6 +13,7 @@ test('native peer Leave clears all managed popup material through the state noti
 test('manual Retry from another trusted popup clears state errors after both members act',async()=>{
  const pair=await pairedUi();try{
   pair.service.protocolFailure('partner');await expect(pair.ownerPopup.getByRole('status')).toHaveText('Connection needs attention');
+  await expect(pair.ownerPopup.getByRole('alert')).toContainText('invalid message stopped this connection');
   const controls=await pair.first.context.newPage();await controls.goto(pair.ownerPopup.url());await controls.getByRole('button',{name:'Retry',exact:true}).click();
   await pair.guestPopup.getByRole('button',{name:'Retry',exact:true}).click();await expect(pair.ownerPopup.getByRole('status')).toHaveText('Connected');await expect(pair.ownerPopup.getByRole('alert')).toBeHidden();
   await controls.getByRole('button',{name:'Leave session',exact:true}).click();await expect(pair.ownerPopup.getByRole('status')).toHaveText('Not connected');

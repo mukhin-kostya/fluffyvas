@@ -128,3 +128,12 @@ unchanged. Deterministic tests verify drawing stays locked while the received qu
 held across close; both roles then expose purge failure and clear on repeated Leave.
 These changes require the new final CI run; earlier failed runs remain evidence of
 findings and are not represented as passes.
+
+
+Status follow-up after `802ce66`: a focused native test reproduced an ordinary
+partner-absence notification replacing the primary protocol error while explicit Retry
+was still required. The service now emits no replacement absence cause for a member
+with a manual-retry barrier, and negative presence results preserve that barrier/cause
+in the worker. A native assertion checks that the original invalid-message explanation
+remains readable until Retry; the ordinary absent-partner versus service-down cases
+remain separate. This is within T075, not a new capability or product behavior.
