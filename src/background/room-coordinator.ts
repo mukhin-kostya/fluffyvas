@@ -491,7 +491,14 @@ export class RoomCoordinator {
             this.change();
         }
     }
-    private connection(epoch: number, client: WssClient): void { this.current(epoch); requireValue(this.data === client, 'ATTEMPT_SUPERSEDED'); requireValue(client.usable, 'SERVICE_UNAVAILABLE'); }
+    private connection(epoch: number, client: WssClient): void {
+        this.current(epoch);
+        requireValue(this.data === client, 'ATTEMPT_SUPERSEDED');
+        // Native close fences new sends/readiness immediately, but frames already
+        // received must finish in order (including a queued room.ended). The client
+        // retires itself after draining that bounded queue. Retired clients fail here.
+        requireValue(!client.closed, 'SERVICE_UNAVAILABLE');
+    }
     private async mutateMember(client: WssClient, epoch: number, change: (m: MemberRecord) => void): Promise<void> {
         requireValue(this.member, 'STATE_MISMATCH');
         const saved = await this.journal.update(this.member.memberId, m => { this.connection(epoch, client); change(m); });
@@ -515,14 +522,14 @@ export class RoomCoordinator {
     }
     private applied(client: WssClient): void {
         const m = this.member;
-        if (!m)
+        if (!m || !client.usable)
             return;
         const epoch = this.epoch;
         void client.request('sync.applied', { checkpoint: { revision: m.head.revision, hash: m.head.hash } }, 30000).catch(e => this.commandFailed(epoch, e, client));
     }
     private askProof(): void {
         const client = this.data;
-        if (!client || client.closed || !this.member || this.proofNonce || this.needsRetry)
+        if (!client || !client.usable || !this.member || this.proofNonce || this.needsRetry)
             return;
         const nonce = randomId(), epoch = this.epoch;
         this.proofNonce = nonce;

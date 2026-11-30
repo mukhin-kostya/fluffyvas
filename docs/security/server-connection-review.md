@@ -114,3 +114,17 @@ with the local candidate as an explicit partial-chain trust anchor for this prep
 check only. This is not a browser trust override. Normal Chrome PKI and Node hostname/date
 validation stay enabled. The failed run remains recorded; repeat Linux verification is
 required before T076 closes.
+
+
+Second CI follow-up at `ad32b14`: all46 Linux service checks passed, including the
+7 root-protected hook,3 SIGHUP and10 launcher checks. Its browser contract failure
+exposed a separate terminal-queue race, rather than a TLS failure. Both-role native
+IDB gates now reproduce that race. The coordinator's current-connection check permits
+already received validated frames to complete until WssClient retires after its queue;
+this prevents losing a queued room.ended when an earlier IDB update awaits completion.
+Actual socket usability remains mandatory for readiness, new proof requests, outgoing
+applied acknowledgements and drawing admission. The epoch/client identity checks remain
+unchanged. Deterministic tests verify drawing stays locked while the received queue is
+held across close; both roles then expose purge failure and clear on repeated Leave.
+These changes require the new final CI run; earlier failed runs remain evidence of
+findings and are not represented as passes.

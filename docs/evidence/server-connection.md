@@ -274,3 +274,22 @@ with the local candidate as an explicit partial-chain trust anchor for this prep
 check only. This is not a browser trust override. Normal Chrome PKI and Node hostname/date
 validation stay enabled. The failed run remains recorded; repeat Linux verification is
 required before T076 closes.
+
+
+Second Linux run: [run46365867798](https://github.com/mukhin-kostya/fluffyvas/actions/runs/46365867798)
+at `ad32b141d2c7aa9ac5ef3b37b5b1338507a0760b` passed36 unit, all46 service checks,
+the authority integration and23/24 native contracts. New Linux evidence includes
+7 renewal-hook checks,3 real-process TLS rotation checks and10 launcher stages.
+One role's remote-termination/storage-failure case failed, so later UI/audit/timing
+stages did not execute in that run. It is not recorded as a green pipeline.
+
+The remote-termination failure was then reproduced deterministically for BOTH roles
+locally by holding a completed native-IDB member update while the socket closed with
+room.ended queued behind it. The old post-await usability guard rejected the earlier
+received frame and retired the client before it could process termination. The current
+coordinator lets the same current, non-retired client drain validated received frames;
+new sends, drawing and Connected still require actual socket usability. It does not
+reopen the socket, bypass frame validation or accept frames from a retired epoch.
+The deterministic cases now pass, including drawing rejection before releasing the
+held update, visible failed purge and successful repeated Leave. Focused drawing and
+native worker/UI regressions are rerun; a final full Linux run remains required.

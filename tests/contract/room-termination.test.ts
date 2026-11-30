@@ -15,8 +15,15 @@ for (const role of [0, 1] as const) test(`remote termination exposes failed Inde
   await pages[1]!.evaluate(code => globalThis.__fvRoomTest.join(code), invitation.invitation);
   for (const page of pages) await expect.poll(() => page.evaluate(() => globalThis.__fvRoomTest.status().state)).toBe('connected');
   const notified = pages[role]!, leaving = pages[1 - role]!;
-  await notified.evaluate(() => globalThis.__fvRoomTest.failPurge(true));
+  await notified.evaluate(() => { globalThis.__fvRoomTest.failPurge(true); globalThis.__fvRoomTest.holdUpdate(); });
+  await expect.poll(() => notified.evaluate(() => globalThis.__fvRoomTest.updateIsHeld())).toBe(true);
   await leaving.evaluate(() => globalThis.__fvRoomTest.leave());
+  await notified.waitForTimeout(50);
+  expect(await notified.evaluate(async () => {
+   const locked = globalThis.__fvRoomTest.status().state !== 'connected';
+   try { await globalThis.__fvRoomTest.draw([[0, 1]]); return false; } catch { return locked; }
+  })).toBe(true);
+  await notified.evaluate(() => globalThis.__fvRoomTest.releaseUpdate());
   await expect.poll(() => notified.evaluate(() => { const s = globalThis.__fvRoomTest.status(); return [s.state, s.error, s.deletion, s.retryRequired, globalThis.__fvRoomTest.canvas(), globalThis.__fvRoomTest.invitation().invitation]; })).toEqual(['error', 'STORAGE_FAILED', 'failed', false, null, null]);
   expect(service.store.rooms().length).toBe(0);
   expect(await notified.evaluate(async () => { try { await globalThis.__fvRoomTest.leave(); return false; } catch { return !globalThis.__fvRoomTest.status().retryRequired; } })).toBe(true);
