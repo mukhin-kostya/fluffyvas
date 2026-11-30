@@ -8,13 +8,14 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 const incoming = el<HTMLTextAreaElement>('incoming'), outgoing = el<HTMLTextAreaElement>('outgoing'), consent = el<HTMLInputElement>('consent');
 const proof = new StatusDeadline();
 let state: RoomViewState | null = null, opened = false, busy = false, polling = false, intent = 0, restoring = false, deadline = 0, actionError: LocalError | null = null;
+let inputError = false;
 const client = new RoomRuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v2' }), message => {
     if (message.type === 'view.state')
         apply(message.payload.state);
-}, () => { opened = false; clearFields(); actionError = 'CHANNEL_CLOSED'; render(); });
+}, () => { opened = false; clearFields(); actionError = 'CHANNEL_CLOSED'; inputError = false; render(); });
 function clearFields() { outgoing.value = ''; incoming.value = ''; deadline = 0; }
 function render() {
-    const s = state?.status, phase = s?.state ?? 'not-connected', retained = phase !== 'not-connected' && (phase !== 'error' || s?.retryRequired);
+    const s = state?.status, phase = s?.state ?? 'not-connected', retained = s?.deletion === 'failed' || phase !== 'not-connected' && (phase !== 'error' || s?.retryRequired);
     el('status').textContent = phase === 'connected' && !proof.valid() ? 'Checking the connection…' : roomLabels[phase];
     el('dot').classList.toggle('connected', phase === 'connected' && proof.valid());
     const error = actionError ?? s?.error;
@@ -42,13 +43,15 @@ function apply(next: RoomViewState, issuedAt?: number) {
         proof.acceptCorrelated(issuedAt, next.status.proofExpiresInMs);
     if (next.status.state !== 'connected' || next.status.proofExpiresInMs === 0)
         proof.invalidate();
-    if (actionError === next.status.error)
+    if (actionError === next.status.error || (!inputError && next.status.error === null))
         actionError = null;
     const terminal = state && state.status.state !== 'not-connected' && next.status.state === 'not-connected';
     if (terminal) {
         ++intent;
         busy = false;
         clearFields();
+        actionError = null;
+        inputError = false;
     }
     state = next;
     if (next.status.invitationRemainingMs === 0) {
@@ -78,6 +81,7 @@ async function action<T extends RoomRequest['type']>(type: T, payload: RoomPaylo
     const owner = ++intent, input = incoming.value;
     busy = true;
     actionError = null;
+    inputError = false;
     if (type === 'session.leave' || type === 'room.cancel')
         clearFields();
     render();
@@ -87,6 +91,7 @@ async function action<T extends RoomRequest['type']>(type: T, payload: RoomPaylo
             return;
         if (!r.outcome.ok) {
             actionError = r.outcome.code;
+            inputError = (type === 'room.join' || type === 'room.create') && ['INVALID_INPUT', 'INVALID_INVITATION', 'INVITATION_UNAVAILABLE', 'SELF_JOIN', 'RATE_LIMITED'].includes(actionError);
             return;
         }
         if (type === 'room.create')
@@ -135,8 +140,10 @@ async function refresh() {
                 }
             }
         }
-        else
+        else {
             actionError = r.outcome.code;
+            inputError = false;
+        }
     }
     catch {
         if (owner === intent)
@@ -168,6 +175,7 @@ consent.addEventListener('change', render);
 function rejectOversized() {
     incoming.value = '';
     actionError = 'INVALID_INPUT';
+    inputError = true;
     const owner = intent;
     if (opened)
         void client.request('room.rejectOversized', {}).then(r => {

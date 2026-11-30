@@ -206,7 +206,7 @@ export class RoomService implements SocketHooks {
         pair[role] = null;
         try {
             this.presence.invalidate(peer.roomId);
-            this.notify(peer.roomId, 'reconnecting', null);
+            this.notify(peer.roomId, 'reconnecting', 'PARTNER_UNAVAILABLE');
         }
         catch {
             this.block('STORAGE_FAILED');

@@ -7,7 +7,7 @@ const root=path.resolve(process.env.FV_AUDIT_DIRECTORY ?? 'dist/extension'),endp
 let assets=0,bytes=0,sockets=0;
 async function inspect(dir){for(const e of await readdir(dir,{withFileTypes:true})){const file=path.join(dir,e.name);if(e.isDirectory()){await inspect(file);continue;}const text=await readFile(file,'utf8');assets++;
  if(/\.(js|css|html)$/.test(file)){
- assert.doesNotMatch(text,/__fluffyvasTest|fluffyvas-test-|\.test-build|\bconsole\s*\.|\bdebugger\b|RTCPeerConnection|RTCCertificate|RTCDataChannel|FV1:|\b(?:stun|stuns|turn|turns):|\bws:\/\//i);
+ assert.doesNotMatch(text,/__fluffyvasTest|__fvPopupTest|__fvRoomTest|fluffyvas-test-|\.test-build|\bconsole\s*\.|\bdebugger\b|RTCPeerConnection|RTCCertificate|RTCDataChannel|FV1:|\b(?:stun|stuns|turn|turns):|\bws:\/\//i);
  assert.doesNotMatch(text,/\b(?:fetch|eval)\s*\(|\bnew\s+(?:XMLHttpRequest|Function|Worker)\s*\(|\bimportScripts\s*\(|react-dom|react\/jsx-runtime|\bgetUserMedia\s*\(|\bnode:/);
  assert.doesNotMatch(text,/(?:src|href)\s*=\s*["'](?:https?:|\/\/)|@import\s|url\(\s*["']?https?:/i);
  }

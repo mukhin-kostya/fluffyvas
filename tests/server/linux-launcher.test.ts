@@ -37,6 +37,26 @@ test('supported Linux launcher checks protected TLS, holds the real writer lock 
   await stop();await start();stage=6;const resume=await connect(grant.roomId);await resume.request('room.resume',{memberId,memberToken,connectionAttempt:2,retryConsent:true});assert.equal(resume.ready,false);assert.ok(resume.view!.invitationRemainingMs<=originalRemaining);assert.equal(resume.view!.head.revision,0);stage=7;
   const fresh=await (await connect(null)).request('create.prepare',{requestId:randomId(),installationId:randomId(),memberId:randomId(),ownerTokenHash:tokenHash(randomToken()),invitationHash:tokenHash(randomToken())});assert.equal(fresh.type,'create.prepared');if(fresh.type==='create.prepared')assert.notEqual(fresh.payload.grant.generation,grant.generation);stage=8;
   const stale=await connect(grant.roomId);await assert.rejects(stale.request('create.commit',{grant,memberToken,connectionAttempt:3}),{code:'ATTEMPT_SUPERSEDED'});stage=9;
-  child!.kill('SIGHUP');const control=await connect(grant.roomId,true);assert.equal((await control.request('room.end',{requestId:randomId(),memberId,memberToken,creationGrant:grant})).type,'room.ended');await stop();stage=10;process.stdout.write(JSON.stringify({linuxLauncherStages:stage})+'\n');
+  // Replace protected fixture files with a matching pair for another hostname.
+  // SIGHUP must reject it while new clients still trust the original context.
+  async function publishCertificate(host:string) {
+   await exec('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',files.key,'-out',files.cert,'-days','1','-subj',`/CN=${host}`,'-addext',`subjectAltName=DNS:${host},IP:127.0.0.1`]);
+   for(const [source,name]of [[files.cert,'cert.pem'],[files.key,'key.pem']])await exec('sudo',['-n','install','-o','root','-g',group,'-m','0640',source!,path.join(tlsDirectory!,name!)]);
+  }
+  await publishCertificate('wrong.invalid');
+  await new Promise<void>((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(new Error('FIXTURE_RELOAD_TIMEOUT')),2000);
+   const listener=(chunk:Buffer)=>{if(chunk.toString().includes('TLS_RELOAD_FAILED')){clearTimeout(timer);child!.stderr!.off('data',listener);resolve();}};
+   child!.stderr!.on('data',listener);child!.kill('SIGHUP');
+  });
+  const retained=await connect(null);retained.close();
+  await publishCertificate('support.fluffyvas.dev');
+  options.ca=await (await import('node:fs/promises')).readFile(files.cert);
+  child!.kill('SIGHUP');
+  const until=performance.now()+3000;let rotated=false;
+  while(!rotated&&performance.now()<until){try{const probe=await connect(null);probe.close();rotated=true;}catch{await new Promise(r=>setTimeout(r,25));}}
+  assert.equal(rotated,true);
+  process.stdout.write(JSON.stringify({linuxTlsRenewalChecks:3})+'\n');
+  const control=await connect(grant.roomId,true);assert.equal((await control.request('room.end',{requestId:randomId(),memberId,memberToken,creationGrant:grant})).type,'room.ended');await stop();stage=10;process.stdout.write(JSON.stringify({linuxLauncherStages:stage})+'\n');
  }catch{process.stdout.write(JSON.stringify({linuxLauncherFailedStage:stage})+'\n');throw new Error('LINUX_LAUNCHER_CHECK_FAILED');}finally{for(const client of clients)client.close();await stop();if(tlsDirectory&&/^\/run\/fluffyvas-fixture-[A-Za-z0-9]+$/.test(tlsDirectory))await exec('sudo',['-n','rm','-rf','--',tlsDirectory]);await files.cleanup();}
 });

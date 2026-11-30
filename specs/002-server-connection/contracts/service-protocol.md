@@ -286,3 +286,5 @@ terminal frames ahead of graceful close, within the existing absolute output cap
 change a previously transmitted numbered frame's digest or leave an invisible gap.
 Control first-frame dispatch uses its separate global budget, independent of ordinary
 message exhaustion. Deletion acknowledgement still follows the SQLite commit.
+
+Implementation clarification (T075): `PARTNER_UNAVAILABLE` is a finite error/status code. On a live authenticated service connection it means the other selected member currently has no usable connection; it does not assert why that participant disconnected. Negative presence results preserve this known absence until a new synchronization/readiness result supersedes it. Service reachability failures use their own code; unknown causes remain unknown. Superseded transport feedback clears on authoritative recovery/termination; current rejected-input feedback remains until the next intent or terminal clearing.

@@ -149,3 +149,35 @@ Public acceptance includes two physical networks without a usable direct path an
 first-time pairing/status-comprehension trials from the spec. A localhost fixture is not
 that observation. Record the changed-path AI security review and any remaining gaps.
 No public server has been deployed. Scripted fixture upgrades do not replace the ten real upgrade/usability observations.
+
+
+## Opt-in production WSS browser probe (T077)
+
+After an existing authorized public host and normal trusted certificate are supplied,
+configure its exact `SERVICE_ORIGIN` and server `ALLOWED_EXTENSION_IDS`. Preserve the
+production package/path identity. Determine its actual ID from chrome://extensions;
+`FV_PUBLIC_EXTENSION_IDS` is the comma-separated allowlist of those existing identities.
+The probe verifies the launched production identities belong to it; a mismatched checkout
+path/ID fails instead of generating a manifest key or changing server permissions.
+
+```sh
+FV_PUBLIC_WSS=1 npm run test:public
+```
+
+Supply `SERVICE_ORIGIN` and `FV_PUBLIC_EXTENSION_IDS` in the environment beforehand.
+`test:public` builds and audits `dist/extension`, then launches two disposable native
+Chromium profiles using that production package, normal certificate verification and the
+exact packaged endpoint. It exercises invitation, fresh two-member readiness, drawing
+from both roles, confirmation and Leave. A local page fixture is used only to mount the
+canvas; no local room service, endpoint replacement or production test hook is started.
+Optional overlay permission on that fixture page does not add service host permission.
+Missing/invalid inputs emit `PUBLIC_WSS_UNPERFORMED_MISSING_AUTHORIZED_INPUTS` and exit2
+before building or contacting anything. The public project is excluded from local test
+commands; direct discovery without opt-in reports a skip. No fallback is attempted.
+
+CI can run it only through explicit workflow_dispatch input `validate_public_wss`, with
+repository variables `SERVICE_ORIGIN` and `FV_PUBLIC_EXTENSION_IDS`. Missing inputs fail
+that requested gate rather than skipping a requested run. Output remains sanitized;
+profiles and browser artifacts are removed. This two-profile probe does not replace
+T068 host/ACME verification, T069 two physical computers/networks or T070 real people.
+The owner's missing-host answer still leaves the public execution unperformed.

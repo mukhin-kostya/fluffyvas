@@ -12,7 +12,7 @@ import type { SocketHooks } from '../../server/src/socket.js';
 const id = 'A'.repeat(22), extensionId = 'a'.repeat(32);
 async function fixture(hooks: SocketHooks) {
     const files = await serviceFiles();
-    const config = { origin: 'https://support.fluffyvas.dev', certificateFile: files.cert, privateKeyFile: files.key, stateDirectory: files.state, grantKeyFile: files.grant, allowedExtensionIds: new Set([extensionId]) };
+    const config = { origin: 'https://localhost', certificateFile: files.cert, privateKeyFile: files.key, stateDirectory: files.state, grantKeyFile: files.grant, allowedExtensionIds: new Set([extensionId]) };
     const { server, endpoint } = createServiceListener(config, hooks);
     try {
         await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', () => resolve()); });

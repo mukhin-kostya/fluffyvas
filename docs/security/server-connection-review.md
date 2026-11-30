@@ -1,5 +1,7 @@
 # Server connection: changed-path AI security review
 
+**Current convergence follow-up (2026-11-30)**: Phase9 corrects findings that supersede the earlier broad completion claims below. Local functional and isolated performance checks passed; Linux renewal/launcher verification and its exact source record are pending. Public-host/network/participant gates remain unperformed. Earlier revision-specific results are retained as history.
+
 Reviewed source: **`4ca457ffbc160c2e688158748855ced1743e24df`**, 2026-11-30 local date. This review covers the WSS migration from the feature001 transport, including shared schemas, service, worker/journal, native routing, canvas/UI, packaging and operational scripts. Review was performed by AI through source tracing, reproduced failures and affected tests. Human sign-off is not required. Public host safeguards and real-person usability are separate unperformed acceptance observations.
 
 CI-only follow-up reviewed: `4537228129037b0b85b9bb7ec2fa9ed119b703e0`. Full checkout history makes the already-pinned legacy source available; the fixture and reporter expose only fixed missing-source/build codes. Production source is unchanged from the reviewed revision. Local type checking/two upgrades pass; the first Linux run's missing-history failure is explicitly retained in evidence.

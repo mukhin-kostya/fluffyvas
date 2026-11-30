@@ -19,7 +19,7 @@ export interface GridState extends Checkpoint {
 }
 export const ERROR_CODES = ['INVALID_INPUT', 'INVITATION_UNAVAILABLE', 'SELF_JOIN', 'ALREADY_ACTIVE',
     'ATTEMPT_SUPERSEDED', 'ROOM_UNAVAILABLE', 'PROTOCOL_VIOLATION', 'STATE_MISMATCH', 'RATE_LIMITED',
-    'CAPACITY_REACHED', 'STORAGE_FAILED', 'SERVICE_UNAVAILABLE', 'TIMEOUT', 'OUTCOME_UNKNOWN', 'CLOCK_UNSAFE'] as const;
+    'CAPACITY_REACHED', 'STORAGE_FAILED', 'SERVICE_UNAVAILABLE', 'PARTNER_UNAVAILABLE', 'TIMEOUT', 'OUTCOME_UNKNOWN', 'CLOCK_UNSAFE'] as const;
 export type ErrorCode = typeof ERROR_CODES[number];
 export class ServiceFault extends Error {
     constructor(readonly code: ErrorCode) { super(code); this.name = 'ServiceFault'; }

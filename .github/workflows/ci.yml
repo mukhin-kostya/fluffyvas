@@ -13,6 +13,10 @@ on:
         description: Also observe the real ten-minute retention deadline
         type: boolean
         default: false
+      validate_public_wss:
+        description: Connect production build to the existing authorized public service
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +49,13 @@ jobs:
         run: npm run build && npm run check:build && npm run audit:extension
       - name: Isolated timing and convergence acceptance
         run: npm run test:performance
+      - name: Explicit public WSS acceptance with normal browser TLS
+        if: github.event_name == 'workflow_dispatch' && inputs.validate_public_wss
+        env:
+          SERVICE_ORIGIN: ${{ vars.SERVICE_ORIGIN }}
+          FV_PUBLIC_EXTENSION_IDS: ${{ vars.FV_PUBLIC_EXTENSION_IDS }}
+          FV_PUBLIC_WSS: '1'
+        run: npm run test:public
       - name: Real elapsed retention observation
         if: github.event_name == 'workflow_dispatch' && inputs.observe_retention
         run: npm run test:release

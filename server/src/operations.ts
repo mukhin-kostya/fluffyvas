@@ -1,6 +1,5 @@
 import { lstatSync, realpathSync, openSync, readFileSync, closeSync, constants, mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { X509Certificate } from 'node:crypto';
 import { validateConfig } from './config.js';
 import { readTls } from './tls.js';
 import { Store } from './store.js';
@@ -34,8 +33,7 @@ export function inspectConfig(env: Record<string, string | undefined>) {
         requireValue(s.isFile() && !s.isSymbolicLink() && s.uid === 0 && (s.mode & 0o777) === 0o640);
         requireValue(parent.isDirectory() && !parent.isSymbolicLink() && parent.uid === 0 && (parent.mode & 0o022) === 0);
     }
-    const cert = new X509Certificate(readTls(config).cert), now = Date.now();
-    requireValue(!!cert.checkHost(new URL(config.origin).hostname) && Date.parse(cert.validFrom) <= now && now < Date.parse(cert.validTo));
+    readTls(config);
     // Verify effective SQLite support without opening or changing the live room file.
     const scratch = mkdtempSync(path.join(config.stateDirectory, '.config-'));
     try {

@@ -147,3 +147,5 @@ change invalidates established independent member tokens or resets room retentio
 Public deployment, firewall/DNS changes and certificate installation are later explicit
 operations. Their required hostname/cert paths are configuration inputs, not authorization
 for this planning run to edit a machine or spend money.
+
+Renewal implementation clarification (T076): startup and SIGHUP share hostname and not-before/not-after validation before replacing the active TLS context. The root-owned0600 `tls/renewal.env` fixes `TLS_RENEW_LINEAGE` and `TLS_RENEW_HOST`; other lineages are ignored. Invalid candidates leave publication/context unchanged. Keep one previous validated pair for operator rollback; signal delivery alone does not prove reload success. Verify normal-TLS handshake after rotation.

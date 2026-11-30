@@ -1,0 +1,5 @@
+// Appended only to the private fixture; inject delayed local feedback while native
+// view.state and view.read still come from the actual worker/runtime channel.
+Object.defineProperty(globalThis, '__fvPopupTest', { value: Object.freeze({
+  feedback(code: LocalError, rejectedInput = false) { actionError = code; inputError = rejectedInput; render(); },
+}) });

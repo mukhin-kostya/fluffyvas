@@ -138,3 +138,5 @@ saved member/pending intent with the service before displaying readiness. Do not
 resend unknown create/join/draw effects. Expired or unsafe storage purges before rendering.
 Fresh overlay permission requests remain explicit, separate from room connection state;
 permission loss removes the view without ending room/retention.
+
+Implementation clarification (T075): `PARTNER_UNAVAILABLE` is a finite error/status code. On a live authenticated service connection it means the other selected member currently has no usable connection; it does not assert why that participant disconnected. Negative presence results preserve this known absence until a new synchronization/readiness result supersedes it. Service reachability failures use their own code; unknown causes remain unknown. Superseded transport feedback clears on authoritative recovery/termination; current rejected-input feedback remains until the next intent or terminal clearing.

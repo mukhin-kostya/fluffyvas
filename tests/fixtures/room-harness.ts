@@ -109,7 +109,38 @@ async function leaveFailureProbe(){
  const retainedAfterFailure=(await db.snapshot()).pendingAdmission!=null,locked=coordinator.status().state==='error'&&coordinator.status().error==='STORAGE_FAILED'&&coordinator.status().deletion==='failed';
  await coordinator.leave();const after=await db.snapshot();coordinator.close();coordinator=null;await db.close();return {firstFailed,retainedAfterFailure,locked,purgedAfterRetry:after.pendingAdmission==null&&after.member==null,identityKept:JSON.stringify(before)===JSON.stringify(after.installation)};
 }
-const roomApi={leaveFailureProbe,expireRoom,migrationProbe,journalProbe,corruptPurgeProbe,startRoom,async draw(cells:import('../../shared/primitives.js').Cells){return coordinator!.draw(cells,()=>true);},canvas(){return coordinator!.canvas();},async create(){return coordinator!.create();},async join(invitation:string){return coordinator!.join(invitation);},status(){return coordinator!.status();},invitation(){return coordinator!.invitation();},async leave(){return coordinator!.leave();},async retry(){return coordinator!.retry();},stop(){coordinator?.close();coordinator=null;}};
+async function pendingRoom() {
+    coordinator?.close();
+    const db = new RoomDatabase(), journal = new RoomJournal(db);
+    await journal.begin('create', null);
+    coordinator = new RoomCoordinator('ws://127.0.0.1:8787/v2/socket', () => {}, db);
+    await coordinator.initialized;
+}
+async function retryLeaveProbe() {
+    await pendingRoom();
+    const current = coordinator!, original = current.journal.end.bind(current.journal);
+    let release!: () => void, entered!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    current.journal.end = async (...args) => { entered(); await gate; return original(...args); };
+    const leaving = current.leave();
+    await started;
+    const sameLeave = current.leave() === leaving;
+    let retryRejected = false;
+    try { await current.retry(); } catch (error) { retryRejected = (error as {code?: string}).code === 'ROOM_UNAVAILABLE'; }
+    release(); await leaving;
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const status = current.status();
+    return { retryRejected, sameLeave, state: status.state, retryRequired: status.retryRequired, canvas: current.canvas() };
+}
+const originalPut = IDBObjectStore.prototype.put;
+function failPurge(enabled: boolean) {
+    IDBObjectStore.prototype.put = enabled ? function(this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+        if (key === 'member' && value === null) throw new DOMException('Synthetic purge failure', 'QuotaExceededError');
+        return originalPut.call(this, value, key);
+    } : originalPut;
+}
+const roomApi={pendingRoom,retryLeaveProbe,failPurge,leaveFailureProbe,expireRoom,migrationProbe,journalProbe,corruptPurgeProbe,startRoom,async draw(cells:import('../../shared/primitives.js').Cells){return coordinator!.draw(cells,()=>true);},canvas(){return coordinator!.canvas();},async create(){return coordinator!.create();},async join(invitation:string){return coordinator!.join(invitation);},status(){return coordinator!.status();},invitation(){return coordinator!.invitation();},async leave(){return coordinator!.leave();},async retry(){return coordinator!.retry();},stop(){coordinator?.close();coordinator=null;}};
 Object.defineProperty(globalThis, '__fvRoomTest', { value: Object.freeze(roomApi), writable: false });
 declare global {
     var __fvRoomTest: typeof roomApi;

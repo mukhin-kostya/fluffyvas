@@ -23,7 +23,8 @@
     "test:server": "node scripts/test-server.mjs",
     "test:upgrade": "npm run build:test && playwright test --project=upgrade",
     "audit:server": "node scripts/audit-server.mjs",
-    "test:packaging": "node scripts/test-packaging.mjs"
+    "test:packaging": "node scripts/test-packaging.mjs",
+    "test:public": "node scripts/test-public.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

@@ -27,6 +27,7 @@ export class Peer {
     attempt: number | null = null;
     authenticated = false;
     closed = false;
+    private failing = false;
     pressured = false;
     private terminal = false;
     private highestSent = 0;
@@ -63,7 +64,7 @@ export class Peer {
         this.attempt = attempt;
     }
     private receive(bytes: RawData, isBinary: boolean): void {
-        if (this.closed || this.socket.readyState !== WebSocket.OPEN)
+        if (this.closed || this.failing || this.socket.readyState !== WebSocket.OPEN)
             return;
         try {
             requireValue(!isBinary, 'PROTOCOL_VIOLATION');
@@ -95,7 +96,7 @@ export class Peer {
     send<T extends ServerFrame['type']>(type: T, payload: Extract<ServerFrame, {
         type: T;
     }>['payload'], replyTo: number | null = null): void {
-        if (this.closed || this.socket.readyState !== WebSocket.OPEN || (this.terminal && type !== 'room.ended'))
+        if (this.closed || this.failing || this.socket.readyState !== WebSocket.OPEN || (this.terminal && type !== 'room.ended'))
             return;
         let frame = validateServerFrame({ v: 2, type, roomId: this.roomId, connectionId: this.id, messageNo: this.window.nextSend(), replyTo, payload });
         if (replyTo !== null) {
@@ -110,7 +111,7 @@ export class Peer {
             this.send('error', { code }, request.messageNo);
     }
     private enqueue(frame: ServerFrame): void {
-        if (this.closed)
+        if (this.closed || this.failing)
             return;
         const text = JSON.stringify(frame), bytes = Buffer.byteLength(text);
         if (this.output.length >= LIMITS.queueCount || this.outputBytes + bytes > LIMITS.queueBytes) {
@@ -159,8 +160,11 @@ export class Peer {
             this.flushTimer = setTimeout(() => { this.flushTimer = null; this.flush(); }, 25);
     }
     fail(code: ErrorCode): void {
-        if (this.closed)
+        if (this.closed || this.failing)
             return;
+        // Hooks invalidate presence and notify this room synchronously. Fence output
+        // first so the failing peer cannot recursively overflow its own full queue.
+        this.failing = true;
         try {
             this.hooks.failed(this, code);
         }

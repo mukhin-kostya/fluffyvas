@@ -12,6 +12,7 @@ Object.assign(roomErrors, {
     PROTOCOL_VIOLATION: 'An invalid message stopped this connection. Both participants must choose Retry.', STATE_MISMATCH: 'The canvas could not be verified. Drawing is locked. Choose Retry.',
     RATE_LIMITED: 'Too many requests. Wait a moment and try again.', CAPACITY_REACHED: 'The service is at capacity. Try again later.',
     TIMEOUT: 'The connection timed out. Check your network and choose Retry.', SERVICE_UNAVAILABLE: 'The service is unreachable. Check your network and choose Retry.',
+    PARTNER_UNAVAILABLE: 'The service is reachable, but your partner is disconnected. Wait for them to reconnect. Drawing stays locked.',
     OUTCOME_UNKNOWN: 'The connection ended before the result was confirmed. Retry to reconcile this room, or Leave to clear this device.',
     STORAGE_FAILED: 'Storage could not be updated. Drawing is locked. Retry Leave if local clearing was not confirmed.', CLOCK_UNSAFE: 'The clock changed unexpectedly. Check the device clock and start a new room.',
     CHANNEL_CLOSED: 'The extension connection ended. Reopen FluffyVas.', UNAUTHORIZED: 'This control is no longer active. Reopen FluffyVas on the current page.',

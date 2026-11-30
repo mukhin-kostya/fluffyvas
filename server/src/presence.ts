@@ -149,10 +149,11 @@ export class Presence {
     }
     private respond(roomId: string): void {
         const room = this.room(roomId), state = this.state(roomId), now = this.grants.checkClock(), ready = this.ready(roomId), lease = state.lease;
+        const code = !ready && room.partner && !this.pair(roomId) ? 'PARTNER_UNAVAILABLE' : null;
         for (const pending of state.pending.values()) {
             if (pending.peer.closed || !pending.peer.window.isPending(pending.messageNo))
                 continue;
-            pending.peer.send('presence.result', { nonce: pending.nonce, ready, roundId: ready ? lease!.roundId : null, prefix: ready ? lease!.prefix : null, connections: ready ? lease!.connections : null, validForMs: ready ? Math.max(0, lease!.expiresAt - now) : 0, recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now), code: null }, pending.messageNo);
+            pending.peer.send('presence.result', { nonce: pending.nonce, ready, roundId: ready ? lease!.roundId : null, prefix: ready ? lease!.prefix : null, connections: ready ? lease!.connections : null, validForMs: ready ? Math.max(0, lease!.expiresAt - now) : 0, recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now), code }, pending.messageNo);
         }
         state.pending.clear();
     }

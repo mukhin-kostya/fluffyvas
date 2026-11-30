@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { readFileSync, lstatSync, realpathSync } from 'node:fs';
 import { createSecureContext } from 'node:tls';
+import { X509Certificate } from 'node:crypto';
 import type { Server } from 'node:https';
 import type { ServerConfig } from './config.js';
 import { requireValue, ServiceFault } from '../../shared/primitives.js';
@@ -14,7 +15,7 @@ export function protectedTlsPath(file: string): void {
         const parent = path.dirname(directory); if (parent === directory) break; directory = parent;
     }
 }
-export function readTls(config: ServerConfig): {
+export function readTls(config: ServerConfig, now = Date.now()): {
     key: Buffer;
     cert: Buffer;
 } {
@@ -30,6 +31,9 @@ export function readTls(config: ServerConfig): {
             requireValue(stat.isFile() && !stat.isSymbolicLink() && (stat.mode & 0o027) === 0, 'SERVICE_UNAVAILABLE');
         }
         const value = { key: readFileSync(privateKeyFile), cert: readFileSync(certificateFile) };
+        const certificate = new X509Certificate(value.cert);
+        const host = new URL(config.origin).hostname;
+        requireValue(!!certificate.checkHost(host) && Date.parse(certificate.validFrom) <= now && now < Date.parse(certificate.validTo), 'SERVICE_UNAVAILABLE');
         createSecureContext({ ...value, minVersion: 'TLSv1.2' });
         return value;
     }
@@ -37,9 +41,9 @@ export function readTls(config: ServerConfig): {
         throw new ServiceFault('SERVICE_UNAVAILABLE');
     }
 }
-export function reloadTls(server: Server, config: ServerConfig): boolean {
+export function reloadTls(server: Server, config: ServerConfig, now = Date.now()): boolean {
     try {
-        server.setSecureContext({ ...readTls(config), minVersion: 'TLSv1.2' });
+        server.setSecureContext({ ...readTls(config, now), minVersion: 'TLSv1.2' });
         return true;
     }
     catch {

@@ -11,7 +11,7 @@ import { validateServerFrame } from '../../shared/service-schemas.js';
 import path from 'node:path';
 test('ordinary global message exhaustion cannot consume the reserved termination dispatch budget', async () => {
     const files = await serviceFiles(), store = new Store(path.join(files.state, 'rooms.sqlite')), grants = new Grants(new Uint8Array(32).fill(5)), service = new RoomService(store, grants), id = 'a'.repeat(32), sockets: WebSocket[] = [];
-    const config = { origin: 'https://support.fluffyvas.dev', certificateFile: files.cert, privateKeyFile: files.key, stateDirectory: files.state, grantKeyFile: files.grant, allowedExtensionIds: new Set([id]) };
+    const config = { origin: 'https://localhost', certificateFile: files.cert, privateKeyFile: files.key, stateDirectory: files.state, grantKeyFile: files.grant, allowedExtensionIds: new Set([id]) };
     const server = createTlsServer(config);
     let rateFailures = 0;
     const endpoint = new Endpoint(server, config.allowedExtensionIds, { frame: (p, f) => service.frame(p, f), closed: p => service.closed(p), failed: (p, c) => { if (c === 'RATE_LIMITED')

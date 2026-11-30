@@ -1,5 +1,7 @@
 # Server Connection Implementation Evidence
 
+**Current convergence follow-up (2026-11-30)**: Phase9 corrects findings that supersede the earlier broad completion claims below. Local functional and isolated performance checks passed; Linux renewal/launcher verification and its exact source record are pending. Public-host/network/participant gates remain unperformed. Earlier revision-specific results are retained as history.
+
 ## Scope and current status
 
 The local WSS implementation and changed-path AI review are complete at source

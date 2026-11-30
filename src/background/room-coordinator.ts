@@ -51,7 +51,8 @@ export class RoomCoordinator {
     private workUntil = 0;
     private readonly recovery = new RoomRecovery(() => this.now());
     private retryConsent = false;
-    private connecting = false;
+    private connecting: number | null = null;
+    private receivedEnd = false;
     private roomEpoch = 1;
     private leaving: Promise<{
         localCleared: true;
@@ -102,7 +103,7 @@ export class RoomCoordinator {
             this.expiry.clear();
             this.phase = 'error';
             this.error = cleared ? (error instanceof ServiceFault && error.code === 'CLOCK_UNSAFE' ? 'CLOCK_UNSAFE' : 'ROOM_UNAVAILABLE') : 'STORAGE_FAILED';
-            this.needsRetry = !cleared;
+            this.needsRetry = false;
             this.deletion = cleared ? 'local-only' : 'failed';
         }
         finally {
@@ -127,7 +128,9 @@ export class RoomCoordinator {
         expiresInMs: number;
     }> {
         await this.initialized;
-        requireValue(!this.leaving && !this.intentBusy && !this.member && !this.pending, 'ALREADY_ACTIVE');
+        requireValue(!this.leaving && this.deletion !== 'failed' && !this.intentBusy && !this.member && !this.pending, 'ALREADY_ACTIVE');
+        this.receivedEnd = false;
+        this.deletion = 'none';
         this.intentBusy = true;
         const epoch = ++this.epoch;
         this.phase = 'creating';
@@ -138,8 +141,9 @@ export class RoomCoordinator {
             this.limits(limit);
             this.current(epoch);
             requireValue(limit.generationWaitMs === 0, 'RATE_LIMITED');
-            this.pending = await this.journal.begin('create', null);
+            const pending = await this.journal.begin('create', null);
             this.current(epoch);
+            this.pending = pending;
             this.workUntil = this.now() + 30000;
             await this.prepare(epoch);
             await this.connect(epoch, false);
@@ -167,8 +171,9 @@ export class RoomCoordinator {
             const response = await client.request('create.prepare', { requestId: p.requestId, installationId: p.installationId, memberId: p.memberId, ownerTokenHash: capabilityHash(p.memberToken), invitationHash: p.invitationHash }, this.remainingWork());
             this.current(epoch);
             requireValue(response.frame.type === 'create.prepared', 'PROTOCOL_VIOLATION');
-            this.pending = await this.journal.saveGrant(p.requestId, response.frame.payload.grant);
+            const pending = await this.journal.saveGrant(p.requestId, response.frame.payload.grant);
             this.current(epoch);
+            this.pending = pending;
         }
         finally {
             if (this.preparing === client)
@@ -180,9 +185,12 @@ export class RoomCoordinator {
         accepted: true;
     }> {
         await this.initialized;
-        requireValue(!this.leaving && !this.intentBusy && !this.member && !this.pending, 'ALREADY_ACTIVE');
+        requireValue(!this.leaving && this.deletion !== 'failed' && !this.intentBusy && !this.member && !this.pending, 'ALREADY_ACTIVE');
+        const beforeAdmission = this.epoch;
         const limit = await this.admission.update('read');
+        this.current(beforeAdmission);
         this.limits(limit);
+        requireValue(!this.leaving && !this.intentBusy && !this.member && !this.pending, 'ALREADY_ACTIVE');
         requireValue(limit.invalidJoinWaitMs === 0, 'RATE_LIMITED');
         let parsed: ReturnType<typeof parseInvitation>;
         try {
@@ -193,13 +201,16 @@ export class RoomCoordinator {
             throw new ServiceFault('INVALID_INPUT');
         }
         const epoch = ++this.epoch;
+        this.receivedEnd = false;
+        this.deletion = 'none';
         this.intentBusy = true;
         this.phase = 'joining';
         this.error = null;
         this.change();
         try {
-            this.pending = await this.journal.begin('join', parsed);
+            const pending = await this.journal.begin('join', parsed);
             this.current(epoch);
+            this.pending = pending;
             this.workUntil = this.now() + 30000;
             await this.connect(epoch, false, parsed.secret);
             this.current(epoch);
@@ -241,8 +252,8 @@ export class RoomCoordinator {
     private remainingWork(): number { return Math.max(1, Math.min(30000, this.workUntil - this.now())); }
     private async connect(epoch: number, retryConsent: boolean, joinSecret?: string): Promise<void> {
         this.current(epoch);
-        requireValue(!this.connecting, 'STATE_MISMATCH');
-        this.connecting = true;
+        requireValue(this.connecting === null, 'STATE_MISMATCH');
+        this.connecting = epoch;
         const wasMember = this.member !== null;
         try {
             const before = this.member ?? this.pending;
@@ -292,7 +303,8 @@ export class RoomCoordinator {
             this.change();
         }
         finally {
-            this.connecting = false;
+            if (this.connecting === epoch)
+                this.connecting = null;
         }
     }
     private async frame(client: WssClient, epoch: number, frame: ServerFrame, request: {
@@ -374,9 +386,8 @@ export class RoomCoordinator {
                 }
                 else {
                     this.proofUntil = 0;
-                    this.phase = m.invitationSecret ? 'waiting' : 'synchronizing';
-                    if (p.code)
-                        this.error = p.code;
+                    this.phase = m.invitationSecret ? 'waiting' : p.code === 'PARTNER_UNAVAILABLE' ? 'reconnecting' : 'synchronizing';
+                    this.error = p.code;
                 }
                 this.change();
                 return;
@@ -432,24 +443,9 @@ export class RoomCoordinator {
                 return;
             }
             case 'room.ended': {
-                ++this.epoch;
-                this.data = null;
-                client.close();
-                this.proofUntil = 0;
-                this.proofNonce = null;
-                await this.journal.end('acknowledged');
-                this.member = null;
-                this.pending = null;
-                this.currentView = null;
-                this.answeredRounds.clear();
-                this.expiry.clear();
-                this.recovery.reset();
-                this.phase = 'not-connected';
-                this.needsRetry = false;
-                this.error = null;
-                this.deletion = 'acknowledged';
-                this.roomEpoch++;
-                this.change();
+                if (!this.leaving)
+                    this.leaving = this.clearReceivedEnd(client).finally(() => { this.leaving = null; });
+                await this.leaving;
                 return;
             }
             case 'error':
@@ -457,6 +453,42 @@ export class RoomCoordinator {
                 return;
             case 'ack': return;
             default: throw new ServiceFault('PROTOCOL_VIOLATION');
+        }
+    }
+    private async clearReceivedEnd(client: WssClient): Promise<{ localCleared: true; remoteDeletion: 'acknowledged' }> {
+        ++this.epoch;
+        this.receivedEnd = true;
+        this.data = null;
+        client.close();
+        this.preparing?.close();
+        this.preparing = null;
+        this.connecting = null;
+        this.intentBusy = false;
+        this.proofUntil = 0;
+        this.proofNonce = null;
+        this.member = null;
+        this.pending = null;
+        this.currentView = null;
+        this.answeredRounds.clear();
+        this.expiry.clear();
+        this.recovery.reset();
+        this.needsRetry = false;
+        this.roomEpoch++;
+        this.change();
+        try {
+            const ended = await this.journal.end('acknowledged');
+            ended.authority = null;
+            this.phase = 'not-connected';
+            this.error = null;
+            this.deletion = 'acknowledged';
+            return { localCleared: true, remoteDeletion: 'acknowledged' };
+        } catch {
+            this.phase = 'error';
+            this.error = 'STORAGE_FAILED';
+            this.deletion = 'failed';
+            throw new ServiceFault('STORAGE_FAILED');
+        } finally {
+            this.change();
         }
     }
     private connection(epoch: number, client: WssClient): void { this.current(epoch); requireValue(this.data === client, 'ATTEMPT_SUPERSEDED'); requireValue(client.usable, 'SERVICE_UNAVAILABLE'); }
@@ -512,7 +544,7 @@ export class RoomCoordinator {
         this.proofUntil = 0;
         this.error = code;
         this.phase = 'error';
-        this.needsRetry = retry;
+        this.needsRetry = retry && !!(this.member || this.pending);
         if (retry) {
             this.recovery.reset();
             const epoch = this.epoch, member = this.member;
@@ -559,27 +591,39 @@ export class RoomCoordinator {
         accepted: true;
     }> {
         await this.initialized;
-        requireValue(!this.connecting && !this.intentBusy && (this.member || this.pending), 'ROOM_UNAVAILABLE');
+        requireValue(!this.leaving && this.connecting === null && !this.intentBusy && (this.member || this.pending), 'ROOM_UNAVAILABLE');
+        this.intentBusy = true;
         const epoch = ++this.epoch;
-        this.data?.close();
-        this.data = null;
-        this.proofUntil = 0;
-        this.proofNonce = null;
-        this.needsRetry = false;
-        this.workUntil = this.now() + 30000;
-        if (this.pending)
-            this.pending = await this.journal.pending(this.pending.requestId, p => { p.attemptStartedAtWall = Date.now(); p.workDeadlineWall = Math.min(p.attemptStartedAtWall + 30000, p.safeExpiryWall); });
-        this.current(epoch);
-        if (this.pending?.kind === 'create' && !this.pending.grant)
-            await this.prepare(epoch);
-        this.recovery.reset();
-        this.recovery.start();
-        this.retryConsent = true;
-        this.phase = 'reconnecting';
-        this.error = null;
-        this.launchRecovery(epoch);
-        this.change();
-        return { accepted: true };
+        try {
+            this.data?.close();
+            this.data = null;
+            this.proofUntil = 0;
+            this.proofNonce = null;
+            this.needsRetry = false;
+            this.workUntil = this.now() + 30000;
+            if (this.pending) {
+                const pending = await this.journal.pending(this.pending.requestId, p => { p.attemptStartedAtWall = Date.now(); p.workDeadlineWall = Math.min(p.attemptStartedAtWall + 30000, p.safeExpiryWall); });
+                this.current(epoch);
+                this.pending = pending;
+            }
+            this.current(epoch);
+            if (this.pending?.kind === 'create' && !this.pending.grant)
+                await this.prepare(epoch);
+            this.current(epoch);
+            this.recovery.reset();
+            this.recovery.start();
+            this.retryConsent = true;
+            this.phase = 'reconnecting';
+            this.error = null;
+            this.launchRecovery(epoch);
+            this.change();
+            return { accepted: true };
+        } catch (error) {
+            if (epoch === this.epoch) this.fault(codeOf(error), !!(this.member || this.pending));
+            throw error;
+        } finally {
+            if (epoch === this.epoch) this.intentBusy = false;
+        }
     }
     private launchRecovery(epoch: number): void {
         const attempt = this.recovery.begin();
@@ -632,6 +676,7 @@ export class RoomCoordinator {
         remoteDeletion: 'acknowledged' | 'unconfirmed';
     }> {
         ++this.epoch;
+        this.connecting = null;
         this.preparing?.close();
         this.preparing = null;
         this.proofUntil = 0;
@@ -645,7 +690,7 @@ export class RoomCoordinator {
         await this.initialized;
         let ended: Awaited<ReturnType<RoomJournal['end']>>;
         try {
-            ended = await this.journal.end();
+            ended = await this.journal.end(this.receivedEnd ? 'acknowledged' : 'local-only');
         }
         catch {
             this.fault('STORAGE_FAILED', true);
@@ -660,9 +705,13 @@ export class RoomCoordinator {
         this.expiry.clear();
         this.phase = 'not-connected';
         this.error = null;
-        this.deletion = 'local-only';
+        this.deletion = this.receivedEnd ? 'acknowledged' : 'local-only';
         this.roomEpoch++;
         this.change();
+        if (this.receivedEnd) {
+            ended.authority = null;
+            return { localCleared: true, remoteDeletion: 'acknowledged' };
+        }
         let authority = ended.authority;
         if (!authority || !ended.roomId)
             return { localCleared: true, remoteDeletion: 'unconfirmed' };
@@ -699,9 +748,10 @@ export class RoomCoordinator {
         if (this.stopped || this.ticking || this.leaving)
             return;
         this.ticking = true;
+        const epoch = this.epoch;
         try {
             await this.initialized;
-            if (this.stopped)
+            if (this.stopped || epoch !== this.epoch)
                 return;
             const now = Date.now(), record = this.member ?? this.pending;
             if (now < this.lastWall) {
@@ -729,11 +779,11 @@ export class RoomCoordinator {
                 this.fault('TIMEOUT', true);
                 return;
             }
-            if ((this.member || this.pending) && !this.data && !this.needsRetry && !this.connecting && this.recovery.due())
+            if ((this.member || this.pending) && !this.data && !this.needsRetry && !this.intentBusy && this.connecting === null && this.recovery.due())
                 this.launchRecovery(this.epoch);
         }
         catch (e) {
-            this.fault(codeOf(e), true);
+            if (epoch === this.epoch) this.fault(codeOf(e), !!(this.member || this.pending));
         }
         finally {
             this.ticking = false;

@@ -7,7 +7,7 @@ import { fixtureSocket } from '../fixtures/service-client.js';
 import type { WebSocket } from 'ws';
 const id='A'.repeat(22),extensionId='a'.repeat(32);
 for(const authenticated of [false,true])test(`transport caps ${authenticated?'32 selected':'16 unauthenticated'} ordinary sockets independently from eight controls`,async()=>{
- const files=await serviceFiles(),server=createTlsServer({origin:'https://support.fluffyvas.dev',certificateFile:files.cert,privateKeyFile:files.key,stateDirectory:files.state,grantKeyFile:files.grant,allowedExtensionIds:new Set([extensionId])});
+ const files=await serviceFiles(),server=createTlsServer({origin:'https://localhost',certificateFile:files.cert,privateKeyFile:files.key,stateDirectory:files.state,grantKeyFile:files.grant,allowedExtensionIds:new Set([extensionId])});
  let now=0,bound=0;const endpoint=new Endpoint(server,new Set([extensionId]),{frame(peer){peer.bind(id,1);bound++;},closed(){},failed(){}},()=>now),sockets:WebSocket[]=[];
  try{
   await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));const address=server.address();if(!address||typeof address==='string')throw new Error('FIXTURE_BIND_FAILED');
