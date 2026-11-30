@@ -22,7 +22,10 @@ trap 'rm -rf "$staging"' EXIT HUP INT TERM
 install -o root -g fluffyvas -m 0640 "$RENEWED_LINEAGE/fullchain.pem" "$staging/cert.pem"
 install -o root -g fluffyvas -m 0640 "$RENEWED_LINEAGE/privkey.pem" "$staging/key.pem"
 openssl x509 -in "$staging/cert.pem" -noout >/dev/null 2>&1
-openssl x509 -in "$staging/cert.pem" -noout -checkhost "$TLS_RENEW_HOST" >/dev/null 2>&1
+# OpenSSL 3.0 x509 -checkhost prints a mismatch but can still exit successfully.
+# verify has a failing verification result. Trust this local candidate only for
+# this pre-publication identity/purpose check; browser PKI trust is unchanged.
+openssl verify -purpose sslserver -verify_hostname "$TLS_RENEW_HOST" -partial_chain -trusted "$staging/cert.pem" "$staging/cert.pem" >/dev/null 2>&1
 not_before=$(openssl x509 -in "$staging/cert.pem" -noout -startdate)
 not_after=$(openssl x509 -in "$staging/cert.pem" -noout -enddate)
 now=$(date +%s)

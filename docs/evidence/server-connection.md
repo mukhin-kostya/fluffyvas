@@ -214,3 +214,63 @@ That later CI run failed one recovery observation after all41 service checks pas
 [Ubuntu24.04 run46302956113](https://github.com/mukhin-kostya/fluffyvas/actions/runs/46302956113), source `77b3365ea439bd63b853dd27446b5404a36361a8`, completed successfully. Production source is byte-identical to reviewed `4ca457f`; the intervening changes concern CI history, safe fixture diagnostics, the Linux launcher fixture and recovery observation. Actual totals:35 unit +41 service +1 authority integration +20 native contract +29 end-to-end +2 scripted upgrade +2 isolated performance cases =130 passed, zero failed/skipped test cases. Both package audits passed. The optional owner-configured production packaging step and separately requested actual-time retention step were skipped, not counted as passes.
 
 All10 real launcher stages passed. Twenty recovery interruptions preserved membership/drawing with maximum4,039ms. Thirty returns had maximum89ms and no extra members/unintended revisions. The100-trial100ms RTT drawing workload measured p95199ms, maximum340ms, maximum visible convergence424ms and zero duplicate revisions. These are synthetic hosted-runner/local-network measurements, not actual public-host/network/participant observations. The earlier ten-minute elapsed retention record retains its original source/time provenance. T062/T065/T066/T068/T069/T070 remain open for the explicitly absent production inputs and real observations.
+
+## Phase9 convergence remediation — 2026-11-30
+
+Source: `bb47cad9892bc1a2324aff59e4bd6ad4c579ce40`. This section supersedes earlier broad
+completion/security claims where F1–F6 exposed combinations not covered by those tests.
+The previous passes remain evidence only for their recorded scenarios and revisions.
+
+Implemented T072–T075/T077; T076 has passed local TLS checks and awaits its Linux
+launcher/renewal-hook run. No public host or actual endpoint has been supplied.
+
+| Finding | Changed behavior and actual local evidence |
+| --- | --- |
+| F1 / T072 | `Peer.fail` fences receive/send/enqueue before synchronous hooks. The new live SQLite/WSS two-room regression failed before the fix (three reentrant failure calls with the test's stack guard), then passed for stalled output, invalid binary input and a 205-message member flood. The unrelated ready room and drawing remain intact. |
+| F2 / T073 | Received termination immediately retires volatile member/view/proof/recovery state; an IndexedDB purge failure publishes a locked deletion error. Both-role native journal tests and two real worker/popup/overlay cases pass, including zero retained/rendered canvas, disabled new admission, repeated failed Leave without misleading Retry, and successful subsequent local clearing with already-acknowledged remote deletion. No failed persistent purge is labelled successful. |
+| F3 / T074 | Retry owns its preparation intent, refuses pending Leave/concurrent Retry, and assigns awaited state only after an epoch check. Connection ownership is an epoch rather than a shared boolean. Native journal interleavings, repeated Leave, held preparation and delayed response checks pass; no Retry/state resurrection follows local termination. |
+| F4 / T075 | Finite PARTNER_UNAVAILABLE projection distinguishes a missing selected participant from this device losing the service. Negative presence results preserve the known cause; new synchronization/proof supersedes it. Native two-view tests clear obsolete transport feedback while retaining current rejected-input feedback. Popup and overlay distinguish partner absence from service outage. |
+| F5 / T076 | Startup and reload share hostname/not-before/not-after/key-pair validation; invalid candidates leave the working context untouched. Local real-TLS tests pass for wrong hostname and controlled expired/future validity, retained handshake and valid reload. The renewal hook fixes one root-configured lineage/hostname, validates before atomic publication and keeps one prior pair. Linux root-protected publication/SIGHUP cases are pending below; no installed ACME service is claimed. |
+| F6 / T077 | `test:public` builds/audits dist/extension and exposes a separate opt-in public project for two production profiles, normal browser TLS, invitation, drawing both ways, confirmation and Leave. It checks existing IDs rather than introducing a key. Missing-authorized-input regressions pass; a direct unconfigured public invocation reports one skipped case, and the runner exits2 before build/contact. Actual public execution is UNPERFORMED. |
+
+Local verification used pinned Node26.13.1 and disposable native Chromium profiles on
+macOS. The complete functional pipeline passed; final focused reruns cover changes made
+after its initial test discovery. Counts below are distinct cases, not summed reruns:
+
+| Validation group | Result |
+| --- | --- |
+| Four TypeScript configurations | Passed at final source |
+| Unit | 36 passed |
+| Service/SQLite/WSS | Latest final run:43 passed,3 Linux-only checks skipped |
+| Native authority integration | 1 passed |
+| Native contracts | 24 passed; final five-case terminal regression rerun passed |
+| Browser functional | 31 full-run cases plus2 final worker-purge cases passed |
+| Same-path scripted upgrade | 2 passed |
+| Extension package policy / server build+audit | Passed; private popup/room probes are explicitly rejected by the production audit |
+| Public precondition / project | Missing-input runner exited2 with fixed UNPERFORMED code; direct project invocation skipped1; no public connection attempted |
+| Shell syntax / whitespace | Passed |
+
+Isolated timing after functional work:30 tab/reload trials maximum72ms to usability;
+100 drawing trials at100ms client RTT,2000 changed pixels/member, p95 accepted visibility
+upper bound206ms, maximum211ms, maximum convergence292ms, duplicate revisions0. The
+20-interruption contract run recovered within3852ms maximum, with no new rooms or lost
+revisions. These are local fixture measurements, not actual-host capacity or public PKI.
+
+Linux CI for this source: [run46365436848](https://github.com/mukhin-kostya/fluffyvas/actions/runs/46365436848), pending when this section was written. Record its actual outcome before closing T076.
+The real601290ms retention observation remains pinned to its earlier recorded source;
+it was not rerun or relabelled. T062/T065/T066 still lack configured production-origin
+verification; T068–T070 still require the existing host, physical networks and actual
+participant observations. No hosting, DNS, certificates or paid resources were provisioned.
+
+
+Linux follow-up at `bb47cad`:45/46 service checks passed, including the three new
+real-process TLS reload checks and the ten launcher stages. The renewal-hook check
+failed and prevented the remaining CI stages from running. The source of OpenSSL3.0
+[`x509.c`](https://github.com/openssl/openssl/blob/openssl-3.0.13/apps/x509.c#L988)
+shows that `x509 -noout -checkhost` discards the check result and exits0; local
+OpenSSL3.6 instead rejected the mismatch. The hook now uses
+[`verify` hostname/purpose verification](https://docs.openssl.org/3.0/man1/openssl-verification-options/)
+with the local candidate as an explicit partial-chain trust anchor for this prepublication
+check only. This is not a browser trust override. Normal Chrome PKI and Node hostname/date
+validation stay enabled. The failed run remains recorded; repeat Linux verification is
+required before T076 closes.

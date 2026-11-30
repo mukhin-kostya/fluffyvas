@@ -47,3 +47,70 @@ Default [Node](../../scripts/safe-node-reporter.mjs) and [browser](../../scripts
 Local verification at this increment: 35 unit tests, 39 service tests, one local authority integration case, 19 full-run native contracts plus the focused failed-Leave case, 29 browser end-to-end cases, two scripted same-path upgrades, both package audits and isolated performance passed. One Linux-only competing-writer test was skipped on macOS. Actual-time retention remains the separately pinned 601,290ms observation detailed in evidence; it is not relabelled as a new run at this revision. Host backups/snapshots/swap/dumps, public PKI, real networks and participant comprehension remain unverified.
 
 Linux launcher follow-up: the isolated fixture at `7926944` passed41 service cases without skips and all10 actual startup/lock/restart/grant/reload/end stages. Production code remains identical to the reviewed revision. A separate recovery observer timeout failed in that run; its observation window was aligned with the30-second contract while retaining the strict measured bound, and its focused local rerun passed. The complete final CI run at `77b3365ea439bd63b853dd27446b5404a36361a8` passed130 cases, including all41 Linux service cases, both scripted upgrades, package audits and isolated performance; see evidence. Production source is byte-identical to reviewed `4ca457f`. Optional actual-origin packaging/elapsed-retention steps were skipped and are not represented as passes.
+
+## Phase9 follow-up review — 2026-11-30
+
+Reviewed source: **`bb47cad9892bc1a2324aff59e4bd6ad4c579ce40`**. This review supersedes the
+earlier broad no-finding claim for combinations identified by convergence F1–F6. It is
+an AI source-trace review supported by the actual tests in the latest evidence section,
+not human sign-off or a public-release authorization. Linux execution is pending.
+
+- **Failure-hook containment (F1)**: untrusted member input and output congestion enter
+  the existing finite parser/rate/queue gates. A failing peer is fenced before calling
+  synchronous room hooks, so presence invalidation/notification cannot re-enqueue to the
+  doomed socket or recurse into global storage shutdown. Real WSS/SQLite two-room
+  output, invalid-input and flood cases pass; genuine store failures retain fail-closed
+  global handling. This does not claim resilience to an external network-wide DoS.
+- **Remote terminal cleanup (F2)**: the already-validated current room notification
+  closes data/preparation sockets, increments the epoch and drops volatile authority,
+  drawing, pending views, rounds and recovery before awaiting the bounded IDB purge.
+  Purge failure is visible and locks new admission; service acknowledgement does not
+  imply local storage clearing. Repeated local Leave retries fixed-key purge and keeps
+  the independently known remote acknowledgement without reopening the ended room.
+  Both-role real worker/overlay tests verify no retained/rendered canvas after failure.
+- **Intent ownership (F3)**: Retry is excluded while Leave/preparation owns the intent;
+  asynchronous journal values are checked before assignment. Epoch-owned connection
+  cleanup cannot unlock a newer attempt, and old timer failures cannot overwrite a
+  terminal epoch. Held preparation, duplicate Retry and journal Leave tests pass. The
+  existing admission and operation identities still provide durable deduplication.
+- **Status provenance (F4)**: the new PARTNER_UNAVAILABLE value is an explicit member of
+  the same closed enum, never a free-form reason or a new privileged command. Service
+  absence notifications and negative presence responses stay subject to current room,
+  schema/phase/number checks. Input feedback has separate lifetime from transport
+  feedback; fresh authoritative state/termination retires obsolete errors. Native
+  popup/overlay tests verify the distinctions and accessible next actions. Connected
+  still requires the same issuance-bound paired proof, not this informational code.
+- **TLS renewal (F5)**: `readTls` centralizes hostname/date/key checks for startup and
+  SIGHUP; `setSecureContext` executes only after successful validation. Root-controlled
+  lineage/hostname configuration and atomic pair publication prevent an unrelated
+  Certbot renewal from silently replacing the selected domain. One prior pair remains
+  for operator rollback because a delivered signal is not application acknowledgement.
+  Local wrong-host/controlled-time/retained-context checks pass. Linux temporary-root
+  hook and real-process SIGHUP tests await CI; actual ACME/host configuration remains
+  T068, with ordinary Chrome verification always enabled.
+- **Production probe and diagnostics (F6)**: the runner requires explicit opt-in,
+  a valid fixed origin and exact pre-existing extension IDs before building or opening
+  sockets. It uses the audited production output, no endpoint substitution/test hooks,
+  no new service permissions and no TLS bypass. The page fixture only mounts canvas.
+  Reporter output stays aggregate; disposable profiles/artifacts are removed and
+  teardown attempts normal Leave after failure. Production audit now explicitly rejects
+  the private popup feedback and room harness names. Missing-input tests pass. No live
+  public execution or real-person acceptance is claimed.
+
+No additional capability escape, unvalidated privileged path, sensitive diagnostic
+output or false positive readiness was identified in these reviewed changes. Verification
+limits and the pending Linux/public gates are explicit; the earlier old-source tests
+are not substituted for the new regressions. See the evidence for counts and timing.
+
+
+Linux follow-up at `bb47cad`:45/46 service checks passed, including the three new
+real-process TLS reload checks and the ten launcher stages. The renewal-hook check
+failed and prevented the remaining CI stages from running. The source of OpenSSL3.0
+[`x509.c`](https://github.com/openssl/openssl/blob/openssl-3.0.13/apps/x509.c#L988)
+shows that `x509 -noout -checkhost` discards the check result and exits0; local
+OpenSSL3.6 instead rejected the mismatch. The hook now uses
+[`verify` hostname/purpose verification](https://docs.openssl.org/3.0/man1/openssl-verification-options/)
+with the local candidate as an explicit partial-chain trust anchor for this prepublication
+check only. This is not a browser trust override. Normal Chrome PKI and Node hostname/date
+validation stay enabled. The failed run remains recorded; repeat Linux verification is
+required before T076 closes.
