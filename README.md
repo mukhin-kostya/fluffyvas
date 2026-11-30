@@ -1,5 +1,7 @@
 # FluffyVas
 
+## What is FluffyVas?
+
 A small shared pixel canvas for two people, available over your current authorized Chrome tab. Drag its edges to move it; scroll the page without moving the canvas. Color and position are local preferences. Drawing requires both participants to be connected and synchronized.
 
 The extension uses TypeScript, native canvas and a worker-owned WSS connection. A separate self-hosted Node service orders changes and retains the current canvas for bounded recovery. There are no accounts, direct-connection fallback, React or hosted-provider dependency.
@@ -8,10 +10,31 @@ Create one private invitation, send it through your chosen channel, and let the 
 
 WSS encrypts each connection to the service. The service sees canvas content and network addresses; this is not end-to-end encryption or identity verification. Service messages cannot control pages, permissions, clipboard, navigation or local settings. Optional page access is granted through Chrome for sites you choose.
 
-Use Node 26.13.1 and the pinned lockfile:
+## How to run the extension
+
+Use Chrome 133 or later and Node 26.13.1. Both participants need the extension and access to the same running FluffyVas server.
+
+Install the pinned dependencies and build the extension. Replace `<your-service-domain>` with your server's actual domain; `SERVICE_ORIGIN` must be its exact HTTPS origin, without a trailing slash:
 
 ```sh
 npm ci
+export SERVICE_ORIGIN="https://<your-service-domain>"
+npm run build
+npm run check:build
+npm run audit:extension
+```
+
+1. Open `chrome://extensions` and enable **Developer mode**.
+2. Choose **Load unpacked** and select `dist/extension` from this repository.
+3. Copy the extension ID shown by Chrome and include it in the server's `ALLOWED_EXTENSION_IDS` configuration. Include each participant's actual extension ID.
+4. Open a regular website, open FluffyVas and grant access to that site to display the canvas.
+5. Create an invitation and send it privately to your partner. They join through their extension; drawing unlocks after both participants are connected and synchronized.
+
+Preserve the same installation path/package identity when upgrading. Old direct-connection drawings and credentials are cleared; create a fresh invitation. Never use a private fixture build as a distributed release.
+
+### Development checks
+
+```sh
 npx playwright install chromium
 npm test
 npm run test:performance
@@ -19,18 +42,50 @@ npm run test:performance
 
 The functional pipeline includes schemas, SQLite/TLS, native extension contracts, browsing, scripted same-path upgrades and package-policy checks. Fixtures own disposable profiles/storage and a private loopback service. They do not demonstrate public hosting or usability with real participants. `npm run test:release` separately observes a real ten-minute retention interval.
 
-For a production extension, configure `SERVICE_ORIGIN` to your existing service's exact HTTPS origin, then run:
+The opt-in `npm run test:public` builds/audits the production package and exercises the configured public WSS service with two disposable browser profiles. It requires explicit authorized endpoint/extension-ID inputs; without them it reports unperformed before contacting anything. See the [validation guide](specs/002-server-connection/quickstart.md) for setup. This does not replace two physical computers or participant observations.
+
+## How to run the server
+
+Public use requires an existing Linux host, a domain and a trusted TLS certificate. The supported setup uses Ubuntu 24.04 LTS, Node 26.13.1 and a dedicated unprivileged `fluffyvas` service user. The host must accept public TCP 443 for WSS and TCP 80 for Certbot standalone certificate issuance/renewal.
+
+From the repository root, install dependencies and build the server:
 
 ```sh
-npm run build
-npm run check:build
-npm run audit:extension
+npm ci
 npm run build --workspace server
 npm run audit:server
 ```
 
-Load `dist/extension` through Chrome's developer-mode extension page. Preserve the same installation path/package identity when upgrading. Old direct-connection drawings and credentials are cleared; create a fresh invitation. Never use a private fixture build as a distributed release.
+Follow the [server operations guide](docs/server-operations.md) to prepare the service user, protected directories, certificate pair and renewal hook. Create the grant key once as the service user:
 
-An existing Linux host, domain and trusted TLS certificate are required for public use. No host is currently supplied or deployed. Missing production configuration fails packaging; nothing rents infrastructure automatically. See [operations](docs/server-operations.md), [data flow](docs/server-data-flow.md), [validation guide](specs/002-server-connection/quickstart.md) and [actual evidence](docs/evidence/server-connection.md). Feature001 documents describe the historical direct transport.
+```sh
+npm run init-key --workspace server -- --file /etc/fluffyvas/keys/grant.key
+```
 
-The opt-in `npm run test:public` builds/audits the production package and exercises the configured public WSS service with two disposable browser profiles. It requires explicit authorized endpoint/extension-ID inputs; without them it reports unperformed before contacting anything. See the validation guide for setup. This does not replace two physical computers or participant observations.
+Configure the protected `/etc/fluffyvas/service.env` with:
+
+| Variable | Value |
+| --- | --- |
+| `SERVICE_ORIGIN` | The same exact HTTPS origin used to build both extensions |
+| `TLS_CERT_FILE` | `/etc/fluffyvas/tls/current/cert.pem` |
+| `TLS_KEY_FILE` | `/etc/fluffyvas/tls/current/key.pem` |
+| `STATE_DIRECTORY` | `/var/lib/fluffyvas` |
+| `GRANT_KEY_FILE` | `/etc/fluffyvas/keys/grant.key` |
+| `ALLOWED_EXTENSION_IDS` | Comma-separated actual Chrome extension IDs, without wildcards |
+
+With that configuration loaded, run the configuration check as the service user:
+
+```sh
+npm run check-config --workspace server
+```
+
+Install the repository under `/opt/fluffyvas` and the supplied `server/deploy/fluffyvas.service` unit under `/etc/systemd/system/`, following the ownership and storage safeguards in the operations guide. Start the service through systemd:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now fluffyvas.service
+```
+
+For a foreground check with the same protected configuration loaded as the service user, use `npm run start --workspace server`. Supported starts use the supplied launcher and its database writer lock.
+
+No public host is currently supplied or deployed. Missing production configuration fails packaging; nothing rents infrastructure automatically. See the [data flow](docs/server-data-flow.md) and [actual evidence](docs/evidence/server-connection.md) for privacy details and verification limits. Feature001 documents describe the historical direct transport.
