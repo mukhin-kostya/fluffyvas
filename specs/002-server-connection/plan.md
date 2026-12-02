@@ -258,3 +258,15 @@ system. Short creation grants with signed process generations and a global clock
 close the replay/resurrection gap that deleted rows and bounded tombstones alone cannot
 close, without an indefinite replay archive. Removing offscreen/P2P authority reduces the
 number of persistent contexts and network failure paths rather than layering two protocols.
+
+## Authorized deployment adaptation — 2026-12-02
+
+The owner supplied an Ubuntu VDS and `fluffyvas.site`, then requested HTTPS migration of
+an existing nginx-served interview-preparation site and backend deployment on the same
+443 endpoint. Preserve those files and their security headers. Use nginx for public TLS
+and exact WebSocket path routing, then another verified TLS hop to Node bound only to
+127.0.0.1 through optional LOCAL_TLS_PORT. This replaces the original no-proxy placement
+choice only for the shared host; no plaintext transport, generic HTTP application API,
+new extension authority or provider recovery history is introduced. ACME uses webroot
+instead of stopping the site for standalone challenges. Renewal verifies both Node and
+nginx contexts; existing direct-TLS launches remain supported.

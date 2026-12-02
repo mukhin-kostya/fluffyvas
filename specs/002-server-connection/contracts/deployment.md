@@ -149,3 +149,14 @@ operations. Their required hostname/cert paths are configuration inputs, not aut
 for this planning run to edit a machine or spend money.
 
 Renewal implementation clarification (T076): startup and SIGHUP share hostname and not-before/not-after validation before replacing the active TLS context. The root-owned0600 `tls/renewal.env` fixes `TLS_RENEW_LINEAGE` and `TLS_RENEW_HOST`; other lineages are ignored. Invalid candidates leave publication/context unchanged. Keep one previous validated pair for operator rollback; signal delivery alone does not prove reload success. Verify normal-TLS handshake after rotation.
+
+Authorized shared-host deployment (2026-12-02): an existing static nginx site may share
+public443 with exact `/v2/socket` routing to a verified TLS backend. Optional
+`LOCAL_TLS_PORT` is a canonical integer1024–65535; when supplied Node binds only127.0.0.1,
+while SERVICE_ORIGIN remains the public HTTPS origin. Unset retains direct public TLS.
+No peer supplies this setting. Both hops use TLS, upstream CA/hostname checks remain on,
+application logs/cache/buffering/retries are off, and neither site content nor room
+capability validation is delegated to nginx. Use webroot ACME renewal and the shared
+certificate hook, which confirms the exact new backend leaf before nginx reload.
+Per-source Node admission limits intentionally aggregate the proxy's connections; no
+forwarded address becomes authentication or an unvalidated rate-limit key.

@@ -30,6 +30,10 @@ test('SQLite settings, bounded fixed records and real rollback survive reopening
 test('deployment configuration rejects insecure/arbitrary origins and wildcard extension IDs', () => {
     const cfg = { SERVICE_ORIGIN: 'https://support.fluffyvas.dev', TLS_CERT_FILE: '/etc/cert', TLS_KEY_FILE: '/etc/key', STATE_DIRECTORY: '/var/lib/fv', GRANT_KEY_FILE: '/etc/grant', ALLOWED_EXTENSION_IDS: 'a'.repeat(32) };
     assert.equal(validateConfig(cfg).origin, cfg.SERVICE_ORIGIN);
+    assert.equal(validateConfig(cfg).localTlsPort, undefined);
+    assert.equal(validateConfig({ ...cfg, LOCAL_TLS_PORT: '8443' }).localTlsPort, 8443);
+    for (const port of ['', '0', '443', '1023', '65536', '08443', '8443.0', '8443/path'])
+        assert.throws(() => validateConfig({ ...cfg, LOCAL_TLS_PORT: port }));
     for (const origin of ['http://support.example.org', 'https://user:pass@support.example.org', 'https://support.fluffyvas.dev/path', 'https://example.com', 'https://support.fluffyvas.dev?x=1'])
         assert.throws(() => validateConfig({ ...cfg, SERVICE_ORIGIN: origin }));
     assert.throws(() => validateConfig({ ...cfg, ALLOWED_EXTENSION_IDS: '*' }));

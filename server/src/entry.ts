@@ -37,7 +37,7 @@ try {
     process.on('SIGHUP', () => { if (!stopping && !reloadTls(server, config))
         process.stderr.write('TLS_RELOAD_FAILED\n'); });
     server.on('error', () => { process.stderr.write('SERVICE_START_FAILED\n'); failed = true; stop(); });
-    server.listen(Number(new URL(config.origin).port || 443), '0.0.0.0', () => process.stdout.write('SERVICE_READY\n'));
+    server.listen(config.localTlsPort ?? Number(new URL(config.origin).port || 443), config.localTlsPort === undefined ? '0.0.0.0' : '127.0.0.1', () => process.stdout.write('SERVICE_READY\n'));
 }
 catch {
     process.stderr.write('SERVICE_START_FAILED\n');

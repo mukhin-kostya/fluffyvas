@@ -34,3 +34,34 @@ The service caps rooms/reservations at8, ordinary sockets at32, control sockets 
 Healthy expiry sweeps run every second and before effects/reads. Storage failures lock access and retry cleanup at2/4/8/16/30 seconds; exhausted retries need operator action. Repair disk/permissions/clock without copying content-bearing databases into diagnostics. Restart with a maintained clock after CLOCK_UNSAFE; correcting wall time cannot unlatch the same process. Avoid manual historical restoration: expired/ended data must never return. Logical SQLite deletion/page scrubbing does not promise forensic erasure or remove external clipboard/message copies.
 
 Before public acceptance, record actual public TLS/renewal, host safeguards/restart/deletion, and two physical computers/networks using normal Chrome trust. Local fixtures do not satisfy those gates. See [evidence](evidence/server-connection.md).
+
+## Sharing HTTPS with an existing static site
+
+When the authorized host already serves static files, use
+`server/deploy/nginx-shared.conf.example` as the reviewed starting point. Replace its
+hostname and existing site root without copying/changing site content. Keep an
+operator-only backup of the prior nginx configuration and record file checksums before
+switching. Validate `nginx -t` before every graceful reload. Port80 serves only ACME
+webroot challenges and redirects other requests to the fixed HTTPS hostname; port443
+continues serving the existing site and routes only exact `/v2/socket` to the backend.
+
+Set `LOCAL_TLS_PORT=8443` in the protected service environment while leaving
+`SERVICE_ORIGIN=https://<actual-hostname>` unchanged. This optional server-only setting
+accepts only canonical ports1024–65535 and binds Node exclusively to127.0.0.1. Without
+it, the original direct-TLS public binding is retained. The proxy uses another TLS
+connection with upstream CA/hostname verification enabled; it never creates a plain-WS
+hop. Do not expose8443 publicly, disable upstream verification, cache/buffer application
+traffic or add access/error logs containing app traffic. The nginx example preserves
+WebSocket Origin/subprotocol and disables retries; room authentication stays in Node.
+Node treats the proxy as one source for its existing opening budget, so this topology
+conservatively shares that budget across users rather than trusting client-supplied
+forwarding headers. Public capacity must still be measured on the host.
+
+Use Certbot webroot at `/var/lib/letsencrypt` for this layout so issuance/renewal does not
+stop the static site. Install `cert-renew-shared-hook.sh` beside `cert-renew-hook.sh`, both
+root-owned/non-app-writable, and register only the shared wrapper as the Certbot deploy
+hook. The base hook publishes the validated protected pair and signals Node. The wrapper
+waits for the loopback TLS listener to present that exact leaf certificate under normal
+CA/hostname verification before testing/reloading nginx. Failed confirmation leaves the
+active nginx context intact. The wrapper assumes the example's fixed internal port8443.
+Retain normal certificate-expiry monitoring and the previous-generation rollback path.
