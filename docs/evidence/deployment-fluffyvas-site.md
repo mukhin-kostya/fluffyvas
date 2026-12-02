@@ -147,3 +147,20 @@ Observed validation for this change:
 Physical-computer and real-participant observations remain separate open gates. The
 private profiles and copied test packages were deleted; production `dist/extension`
 remains built for `https://fluffyvas.site` with the shared ID.
+
+## Short invitation deployment — 2026-12-02
+
+Current backend source is **122912229510396dc219e8473f39864f12665137**. It replaces long
+FV2 invitations with six uppercase letters/digits and five-minute waiting expiry. The
+separate ten-minute established-room recovery policy is unchanged. Thirty installed
+bundle/server/shared-source files match the protected release manifest; SOURCE_REVISION
+was updated. Candidate validation, restart and normal loopback TLS passed, with the
+existing grant key and fixed extension ID retained. Only code was backed up for rollback;
+no application database was copied. The existing nginx site/certificate were unchanged.
+
+The real public production probe passed short-code generation, remaining time<=300s,
+lowercase input normalization, pairing, drawing both ways, confirmation and acknowledged
+Leave. Final read-only room count was0; nginx/fluffyvas were active and the static HTTPS
+site returned200. See the [changed-flow review and exact verification limits](short-invitation-codes.md).
+Both clients must reload the rebuilt production package and create a fresh invitation;
+old long codes are not accepted. No new physical or actual elapsed-retention claim is made.

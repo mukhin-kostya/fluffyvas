@@ -224,3 +224,14 @@ web Origin were rejected after the protected configuration update. The grant key
 preserved. Same-identity legacy fixtures adopt only this public packaging key after the
 archived source/tree check; this is not evidence that local state migrates from a
 previously unkeyed Chrome ID. That initial ID change is documented explicitly.
+
+## Six-character invitations — 2026-12-02
+
+Source **122912229510396dc219e8473f39864f12665137** replaces the invitation format and
+waiting expiry, retaining independent member tokens and page/canvas capability limits.
+The [changed-flow AI review](../evidence/short-invitation-codes.md) records source patch,
+cryptographic sampling, collision/replay handling, five-minute expiry, backward stored
+record handling, lower entropy and the shared prepare/join guessing budget. The
+creation-collision oracle is explicitly budgeted alongside joining. Local automated
+checks and the actual production WSS flow passed; Linux-only fixture skips, absent new
+CI evidence and outstanding real-participant/provider observations remain explicit.

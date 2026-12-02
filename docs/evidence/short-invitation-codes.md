@@ -40,3 +40,26 @@ across peers and prepare/join, duplicate suppression and separate Leave capacity
 Expiry-boundary tests use controlled clocks; no new real five-minute elapsed observation
 or physical-computer/participant observation is implied. Existing provider/privacy and
 real-network acceptance gaps remain as recorded in deployment evidence.
+
+## Deployed source and public acceptance
+
+Implementation revision: **122912229510396dc219e8473f39864f12665137**, committed and
+pushed before deployment. The VDS now records that source revision. All30 deployed
+backend bundles/server/shared source files match the release SHA256 manifest. The
+candidate configuration check passed as the service user before switching, and the
+backend restarted with normal loopback TLS verification. The grant key and the single
+shared extension Origin configuration were preserved. Rollback contains code only;
+no canvas database or memory snapshot was copied. nginx/TLS configuration was unchanged.
+
+The audited production build for `https://fluffyvas.site` passed the real public WSS
+probe with two different package paths/profiles: displayed code matched `[A-Z0-9]{6}`,
+remaining time was positive and at most300 seconds, lowercase entry joined successfully,
+both participants drew and received confirmation, and Leave was acknowledged. A final
+read-only check found0 live rooms, both services active and the existing static HTTPS
+site returning200. `dist/extension` is rebuilt for the same public origin/shared ID.
+
+GitHub API checks at recording time returned no matching workflow run for this new
+implementation revision and no commit statuses; a green CI result is not claimed for it.
+The earlier successful run for `0f6a2ae` covers shared extension identity only and is
+not evidence for this invitation change. The local four Linux-only skips therefore
+remain explicit despite the actual Linux deployment/public functional check succeeding.
