@@ -291,3 +291,15 @@ visible canvases, drawing both ways, confirmation and acknowledged Leave. Produc
 output is rebuilt for https://fluffyvas.site with the existing shared ID. This is native
 Chromium automation with preapproved permission dialogs, not a human Windows observation.
 The backend deployment remains the separately recorded short-invitation revision.
+
+## Popup owning-window selection — 2026-12-02
+
+Reviewed change against `4f351a0`: popup permission discovery uses its own normal window
+via windows.getCurrent without requiring that window's focused flag. Incognito and
+non-normal windows remain excluded. Background focused-document and persistent-host
+permission checks are unchanged; no remote/runtime input chooses a target or grants
+access. A stale installed manifest missing activeTab now gets a specific reload hint.
+A regression reproduced rejection of an unfocused owning normal window before the fix;
+41 unit cases, four native site-access cases, TypeScript checks and the public WSS
+production probe passed. Actual Windows behavior remains unobserved here. The owner
+requested immediate publication so they can perform that local Windows check.

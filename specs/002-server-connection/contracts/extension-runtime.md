@@ -148,3 +148,10 @@ supports origin discovery after toolbar invocation, without granting persistent 
 access. The origin is never accepted from a runtime/remote payload. The worker still
 requires the optional host grant; ungranted access returns SITE_ACCESS_REQUIRED.
 Denied/failed prompts remain actionable without clearing or disconnecting the room.
+
+
+Popup window clarification (2026-12-02): permission-target lookup uses the normal window
+owning the popup, independent of its focused flag. It never selects an unrelated
+last-focused window. Background view/document authorization still requires the focused
+normal window and a persistent optional host grant. No runtime payload gains a window,
+origin or permission argument.

@@ -311,3 +311,15 @@ toolbar popup and click the app button; earlier fixtures activated optional perm
 directly and concealed the broken user flow. Chrome's own management API may preapprove
 the dialog in disposable profiles, but the app must perform the optional permission
 activation from the actual trusted button click. Keep test-only CDP flags out of builds.
+
+
+Popup window selection follow-up (2026-12-02): resolve the normal window containing the
+popup with chrome.windows.getCurrent, rather than getLastFocused plus a focused flag.
+Chrome's current and focused windows are distinct concepts; popup selection must remain
+valid when its owning normal window reports unfocused. Incognito/non-normal contexts
+remain unavailable. This changes only permission-target discovery; background document
+ownership retains its strict focused-normal-window and persistent-grant requirements.
+If rebuilt popup code runs against a still-loaded old manifest without activeTab, show
+an explicit extension-reload instruction. Native fixtures cover this stale-manifest
+transition and reloading the same package identity. Actual Windows focus behavior has
+not been directly observed in this development environment.

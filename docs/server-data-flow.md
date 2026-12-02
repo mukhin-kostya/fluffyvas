@@ -59,3 +59,11 @@ still requires persistent optional host permission and the current native docume
 The worker's finite `site.requestAccess` command only verifies permission and mounts;
 it cannot grant permission. Restricted/incognito/non-normal contexts stay unavailable.
 Denial/failure remains visible across polling and never changes room membership.
+
+
+Permission-target discovery uses the popup's own current browser window, even while
+that window reports unfocused. It never substitutes another last-focused window. This
+local selection is not overlay authority: the background continues to require a focused
+normal window, persistent site permission and a current native document before mounting.
+A popup loaded from updated files also detects a still-installed manifest without
+activeTab and explains that Chrome must reload the extension's permissions.

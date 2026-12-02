@@ -8,6 +8,7 @@ import type { SiteTarget } from './site-access.js';
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const incoming = el<HTMLTextAreaElement>('incoming'), outgoing = el<HTMLTextAreaElement>('outgoing'), consent = el<HTMLInputElement>('consent');
 const proof = new StatusDeadline();
+const hasActiveTab = chrome.runtime.getManifest().permissions?.includes('activeTab') === true;
 let state: RoomViewState | null = null, opened = false, busy = false, polling = false, intent = 0, restoring = false, deadline = 0, actionError: LocalError | null = null;
 let inputError = false;
 let siteTarget: SiteTarget | null = null, siteBusy = false, siteTargetEpoch = 0;
@@ -39,7 +40,8 @@ function render() {
     el<HTMLButtonElement>('site').textContent = s?.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
     el<HTMLButtonElement>('site').disabled = !opened || busy || siteBusy || !siteTarget;
     el('site-origin').textContent = siteTarget?.origin ?? '';
-    el('site-help').textContent = siteBusy ? 'Approve or decline Chrome’s permission request.' : !siteTarget
+    el('site-help').textContent = siteBusy ? 'Approve or decline Chrome’s permission request.' : !siteTarget && !hasActiveTab
+        ? 'Reload FluffyVas on chrome://extensions to apply its updated permissions, then reopen it from Chrome’s toolbar.' : !siteTarget
         ? 'Open a regular website, then click FluffyVas in Chrome’s toolbar.'
         : s?.siteAccess === 'granted' ? 'Site access is granted. Show the canvas on the current page.'
         : 'Allow access to this site in Chrome’s permission dialog. Declining keeps your room connected.';

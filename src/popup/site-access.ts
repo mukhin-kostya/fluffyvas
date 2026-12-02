@@ -7,8 +7,10 @@ export function siteStatus(value: SessionStatus['siteAccess']): string { return 
 
 export interface SiteTarget { tabId: number; origin: string }
 export async function activeSiteTarget(): Promise<SiteTarget | null> {
-    const window = await chrome.windows.getLastFocused();
-    if (!window.focused || window.type !== 'normal' || window.incognito || window.id === undefined)
+    // Resolve the window owning this popup. Native popup focus can differ from
+    // browser-window focus, and another window may have been focused more recently.
+    const window = await chrome.windows.getCurrent();
+    if (window.type !== 'normal' || window.incognito || window.id === undefined)
         return null;
     const tab = (await chrome.tabs.query({ active: true, windowId: window.id }))[0];
     if (tab?.id === undefined || tab.incognito || !tab.url)
