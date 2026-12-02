@@ -196,3 +196,11 @@ before switch and removed; it is not represented as a successful validation. See
 [host evidence](../evidence/deployment-fluffyvas-site.md). Provider snapshot/history and
 actual physical-network/participant gates remain unverified; this is bounded AI/source/
 execution evidence, not a blanket release certification.
+
+Final reviewed/deployed source: `3673bfaf18aa10750e0c1a8a8d3c27353140da7f`.
+The full145-case Linux run and actual-origin public probe passed, including denied
+upstream hostname verification and unrelated-origin rejection. All8 deployed artifacts
+match the reviewed files. No plaintext hop, broad extension-origin wildcard, application
+logging or page-control capability was introduced. nginx/Node core and swap limits were
+verified live. Provider snapshot/history and physical participant observations remain
+outside the verified scope; this does not certify those remaining gates.

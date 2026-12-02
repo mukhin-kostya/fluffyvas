@@ -82,3 +82,37 @@ measurements remain tied to their recorded revisions, not this new host.
 A different computer's unpacked extension ID is not yet known because extensions have
 not been installed there. Add its exact ID to the protected allowed list and restart the
 backend after installation. No extension identity key was changed to manufacture an ID.
+
+## Final source and regression results
+
+Deployed source: **3673bfaf18aa10750e0c1a8a8d3c27353140da7f**. All8 production backend,
+launcher, renewal and nginx template artifacts on the VDS match this checkout's SHA256
+values; `/opt/fluffyvas/SOURCE_REVISION` records that revision. Temporary bootstrap and
+smoke-test executables were removed after verification; the operator-only config backup
+and static checksum manifest remain.
+
+[Final Linux CI run46885945412](https://github.com/mukhin-kostya/fluffyvas/actions/runs/46885945412)
+passed36 unit +47 service +1 authority integration +24 native contract +33 browser
+functional +2 scripted upgrade +2 performance cases = **145 passed**, with no failures or
+skips within those groups. All four TypeScript contexts and both package audits passed.
+The47 service cases include the new real nginx verification and direct-to-loopback
+launcher restart; the actual VDS also passed the nginx fixture as an unprivileged user.
+
+The earlier `00e257b` CI run passed all46 service cases but failed one existing native
+cancellation/confirmation UI case. Three focused local repeats passed and the final full
+run passed all33 UI cases. No frontend code was changed by this deployment; the earlier
+failure is retained as an intermittent observation, not represented as a fix or pass.
+
+The public production probe passed twice on the actual endpoint, separately from CI.
+The optional CI public/origin-specific/elapsed-retention steps were skipped and are not
+represented as public evidence. Final CI measurements:20 interruptions maximum4055ms;
+30 tab/reload trials maximum107ms;100 fixture drawing trials at100ms RTT/member with p95
+accepted visibility upper bound429ms, maximum954ms, convergence1006ms, zero duplicate
+revisions. These are CI fixture timings, not a measured capacity claim for this VDS.
+
+Final external checks additionally rejected an unrelated WebSocket origin, confirmed the
+internal port is externally closed, and verified all4 static HTTPS file hashes. A plain
+native Chromium visit to the existing site returned200 with visible content, zero page
+errors, zero failed resources and zero insecure requests. nginx, fluffyvas and certbot
+units are active/enabled, and the final nginx configuration test passed. The working
+public certificate and normal verification stayed enabled throughout testing.

@@ -1,6 +1,6 @@
 # Quickstart: Validation Guide for the Planned WSS Migration
 
-**Status**: Implemented local WSS validation guide. Public deployment and real-participant acceptance remain unavailable without the inputs recorded in [evidence](../../docs/evidence/server-connection.md). Feature001 direct-transport evidence is historical.
+**Status**: Local WSS validation and first authorized public deployment are implemented. The actual-origin production probe passed at fluffyvas.site; provider/physical-network/participant gates remain open. See [deployment evidence](../../docs/evidence/deployment-fluffyvas-site.md). Feature001 direct-transport evidence is historical.
 
 ## Prerequisites and configuration
 

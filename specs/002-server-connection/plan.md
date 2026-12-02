@@ -2,7 +2,7 @@
 
 **Feature context**: `002-server-connection`; Git branch: `main` (no branch hook configured).
 **Date**: 2026-11-29. **Spec**: [spec.md](spec.md).
-**Status**: Local WSS implementation, Phase9 convergence fixes and AI review completed at `73b1e23`;144 Linux cases and package audits passed. Production/host/network/participant gates remain open. Actual outcomes: [evidence](../../docs/evidence/server-connection.md).
+**Status**: Shared-host deployment at fluffyvas.site and AI review completed at `3673bfa`;145 Linux cases and package audits passed, plus a separate actual-origin public probe. Provider-side, physical-network and participant observations remain open. Actual outcomes: [deployment evidence](../../docs/evidence/deployment-fluffyvas-site.md).
 
 ## Summary
 

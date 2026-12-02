@@ -347,3 +347,11 @@ existing static files passed. Full scope, failed prerequisites, observed safegua
 remaining provider/physical-network/participant gates are in
 [deployment evidence](deployment-fluffyvas-site.md). Historical no-host statements above
 apply only to their recorded increments.
+
+Final shared-host source `3673bfaf18aa10750e0c1a8a8d3c27353140da7f` passed the complete
+Linux pipeline:145 cases, both package audits and four type contexts. The actual origin
+production build and public functional probe passed separately on the authorized host,
+including after restart. See the deployment report for exact metrics and preserved failed
+runs. T066's implemented pipeline/limits evidence is complete; repository-variable wiring
+(T065), provider exclusions (T068) and physical-network/participant observations (T069/T070)
+remain explicit open gates.
