@@ -181,3 +181,5 @@ that requested gate rather than skipping a requested run. Output remains sanitiz
 profiles and browser artifacts are removed. This two-profile probe does not replace
 T068 host/ACME verification, T069 two physical computers/networks or T070 real people.
 The owner's missing-host answer still leaves the public execution unperformed.
+
+Linux local/CI shared-proxy checks additionally require the nginx binary (`sudo apt-get install -y --no-install-recommends nginx`). The fixture uses disposable certificate files, local random ports and a private nginx prefix, never the installed production site configuration. It checks static content, HTTP redirects, WebSocket upgrade and rejected upstream hostname verification. macOS skips this Linux-specific check; the real public probe is now executable for the configured authorized service.

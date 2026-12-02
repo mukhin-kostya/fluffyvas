@@ -46,7 +46,7 @@ The opt-in `npm run test:public` builds/audits the production package and exerci
 
 ## How to run the server
 
-Public use requires an existing Linux host, a domain and a trusted TLS certificate. The supported setup uses Ubuntu 24.04 LTS, Node 26.13.1 and a dedicated unprivileged `fluffyvas` service user. The host must accept public TCP 443 for WSS and TCP 80 for Certbot standalone certificate issuance/renewal.
+Public use requires an existing Linux host, a domain and a trusted TLS certificate. The supported setup uses Ubuntu 24.04 LTS, Node 26.13.1 and a dedicated unprivileged `fluffyvas` service user. The host must accept public TCP 443 for WSS and TCP 80 for ACME certificate issuance/renewal and HTTPS redirects.
 
 From the repository root, install dependencies and build the server:
 
@@ -88,4 +88,6 @@ sudo systemctl enable --now fluffyvas.service
 
 For a foreground check with the same protected configuration loaded as the service user, use `npm run start --workspace server`. Supported starts use the supplied launcher and its database writer lock.
 
-No public host is currently supplied or deployed. Missing production configuration fails packaging; nothing rents infrastructure automatically. See the [data flow](docs/server-data-flow.md) and [actual evidence](docs/evidence/server-connection.md) for privacy details and verification limits. Feature001 documents describe the historical direct transport.
+The current backend is deployed at **https://fluffyvas.site**, sharing HTTPS with the existing interview-preparation site. WebSockets use `/v2/socket`; the shared-host setup is documented in the operations guide. Missing production configuration fails packaging; nothing rents infrastructure automatically. See the [data flow](docs/server-data-flow.md) and [actual evidence](docs/evidence/server-connection.md) for privacy details and verification limits. Feature001 documents describe the historical direct transport.
+
+For the deployed service, build with `SERVICE_ORIGIN=https://fluffyvas.site`. The allowed-origin list currently includes the verified ID of this checkout’s production build; unpacked installations on another path/computer may have another ID, which must be added explicitly. No wildcard is enabled.

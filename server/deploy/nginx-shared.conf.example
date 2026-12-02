@@ -25,7 +25,6 @@ server {
     ssl_certificate_key /etc/fluffyvas/tls/current/key.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_session_tickets off;
-    ssl_handshake_timeout 5s;
     client_header_timeout 5s;
     client_body_timeout 5s;
     keepalive_timeout 15s;

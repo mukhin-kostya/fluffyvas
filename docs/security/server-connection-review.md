@@ -170,3 +170,29 @@ elapsed-retention observation remains tied to its original source. T062/T065/T06
 T068/T069/T070 remain unchecked; there is no supplied host and no deployment/purchase.
 Subsequent evidence/task-status commits change documentation only; the reviewed source
 above identifies the implementation verified by this run.
+
+## Shared-host deployment review — 2026-12-02
+
+Reviewed server-only LOCAL_TLS_PORT validation, loopback binding, nginx exact-route
+configuration and shared renewal wrapper. The public origin remains fixed; neither
+participants nor pages can select the internal port. TLS is retained on both hops with
+upstream CA/hostname checks, and Origin/subprotocol/token checks still reach the existing
+Node endpoint. Forwarded addresses are not trusted as identity/rate-limit keys; the
+original source budget instead aggregates proxy traffic. No application HTTP command
+path or plaintext fallback was added.
+
+The existing static root and its CSP/content are preserved. Application request logs,
+cache, temporary buffering and automatic upstream retries are disabled. The root-owned
+renewal wrapper invokes the existing candidate/lineage checks, confirms the exact leaf
+presented by Node under ordinary TLS verification, then validates/reloads nginx. Existing
+pair rollback and failed-context retention remain available. nginx, as another TLS
+terminator, now has core/swap restrictions as well as Node.
+
+The real public Chrome probe passed before/after service restart and all4 static HTTPS
+file hashes match their original values. A disposable unprivileged Linux nginx test
+passed verified WSS/static/redirect paths and rejected a wrong upstream certificate
+hostname. The initial unsupported nginx directive was caught by configuration validation
+before switch and removed; it is not represented as a successful validation. See
+[host evidence](../evidence/deployment-fluffyvas-site.md). Provider snapshot/history and
+actual physical-network/participant gates remain unverified; this is bounded AI/source/
+execution evidence, not a blanket release certification.

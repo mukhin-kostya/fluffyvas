@@ -1,6 +1,6 @@
 # Server operations
 
-Public deployment is unavailable until the owner supplies an existing Linux host, DNS and certificate inputs. These instructions create no resources. Use Ubuntu 24.04 LTS, Node 26.13.1, a maintained clock, cgroup v2 and Linux util-linux flock. An unreachable host/NAT is not made public automatically. Allow existing public TCP443 to the service and TCP80 for Certbot standalone ACME challenges. Application HTTP paths return 404; there is no health/content API.
+Public deployment requires an authorized existing Linux host, DNS and certificate inputs. These instructions create no resources. The current authorized deployment at `fluffyvas.site` is recorded in the deployment evidence. Use Ubuntu 24.04 LTS, Node 26.13.1, a maintained clock, cgroup v2 and Linux util-linux flock. An unreachable host/NAT is not made public automatically. Allow existing public TCP443 to the service and TCP80 for Certbot standalone ACME challenges. Application HTTP paths return 404; there is no health/content API.
 
 Run as a dedicated unprivileged `fluffyvas` user/group. Install the repository and pinned dependencies under `/opt/fluffyvas`, build the server, and install the reviewed systemd unit from `server/deploy/fluffyvas.service`. Keep code and unit files operator-owned. Configure the actual Node binary through the unit PATH. All supported starts use `server/bin/start.sh`, holding the same exclusive lifetime `.writer.lock` in state. Do not run `dist/main.js` directly, cluster, or launch another database writer.
 
@@ -65,3 +65,5 @@ waits for the loopback TLS listener to present that exact leaf certificate under
 CA/hostname verification before testing/reloading nginx. Failed confirmation leaves the
 active nginx context intact. The wrapper assumes the example's fixed internal port8443.
 Retain normal certificate-expiry monitoring and the previous-generation rollback path.
+
+In the shared layout, nginx also handles decrypted application traffic. Disable core dumps and swap for nginx as well as Node; apply persistent systemd limits and verify the running master/workers inherit them. Disable nginx application access/error logs and proxy temporary files, and exclude all application state from provider backups/snapshots. Guest checks cannot prove a provider has disabled hidden recovery history.

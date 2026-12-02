@@ -335,3 +335,15 @@ elapsed-retention observation remains tied to its original source. T062/T065/T06
 T068/T069/T070 remain unchecked; there is no supplied host and no deployment/purchase.
 Subsequent evidence/task-status commits change documentation only; the reviewed source
 above identifies the implementation verified by this run.
+
+## First authorized public deployment — 2026-12-02
+
+The previously missing host/domain inputs have been supplied. The owner requested
+HTTPS migration of an existing nginx static site and backend deployment at
+`https://fluffyvas.site`. Public production-extension create/join/two-way drawing/
+confirmation/Leave passed twice, including after a protected-key-preserving restart.
+TLS issuance, webroot renewal dry-run, shared deploy-hook and preservation of all4
+existing static files passed. Full scope, failed prerequisites, observed safeguards and
+remaining provider/physical-network/participant gates are in
+[deployment evidence](deployment-fluffyvas-site.md). Historical no-host statements above
+apply only to their recorded increments.
