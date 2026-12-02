@@ -26,11 +26,13 @@ npm run audit:extension
 
 1. Open `chrome://extensions` and enable **Developer mode**.
 2. Choose **Load unpacked** and select `dist/extension` from this repository.
-3. Copy the extension ID shown by Chrome and include it in the server's `ALLOWED_EXTENSION_IDS` configuration. Include each participant's actual extension ID.
+3. Chrome should show the shared extension ID `fmfhofkkagjlibaboiaelkjdjdndkfep`. The server allows this ID once for all participants; no per-computer registration is needed.
 4. Open a regular website, open FluffyVas and grant access to that site to display the canvas.
 5. Create an invitation and send it privately to your partner. They join through their extension; drawing unlocks after both participants are connected and synchronized.
 
-Preserve the same installation path/package identity when upgrading. Old direct-connection drawings and credentials are cleared; create a fresh invitation. Never use a private fixture build as a distributed release.
+The public `key` in `extension/manifest.json` fixes the unpacked extension ID across paths and computers ([Chrome documentation](https://developer.chrome.com/docs/extensions/reference/manifest/key)). Keep this key unchanged for future upgrades. Each browser installation still has its own random internal participant identity. The public key is not a secret or room authentication.
+
+This shared ID was introduced before the owner installed the extensions. Loading this version over an older unkeyed package creates a different Chrome extension identity; old local state is not automatically transferred. Same-ID upgrades from direct-connection packages clear their old drawings and credentials; create a fresh invitation. Never use a private fixture build as a distributed release.
 
 ### Development checks
 
@@ -71,7 +73,7 @@ Configure the protected `/etc/fluffyvas/service.env` with:
 | `TLS_KEY_FILE` | `/etc/fluffyvas/tls/current/key.pem` |
 | `STATE_DIRECTORY` | `/var/lib/fluffyvas` |
 | `GRANT_KEY_FILE` | `/etc/fluffyvas/keys/grant.key` |
-| `ALLOWED_EXTENSION_IDS` | Comma-separated actual Chrome extension IDs, without wildcards |
+| `ALLOWED_EXTENSION_IDS` | `fmfhofkkagjlibaboiaelkjdjdndkfep` for the shared FluffyVas build; no wildcard |
 
 With that configuration loaded, run the configuration check as the service user:
 
@@ -90,4 +92,4 @@ For a foreground check with the same protected configuration loaded as the servi
 
 The current backend is deployed at **https://fluffyvas.site**, sharing HTTPS with the existing interview-preparation site. WebSockets use `/v2/socket`; the shared-host setup is documented in the operations guide. Missing production configuration fails packaging; nothing rents infrastructure automatically. See the [data flow](docs/server-data-flow.md) and [actual evidence](docs/evidence/server-connection.md) for privacy details and verification limits. Feature001 documents describe the historical direct transport.
 
-For the deployed service, build with `SERVICE_ORIGIN=https://fluffyvas.site`. The allowed-origin list currently includes the verified ID of this checkout’s production build; unpacked installations on another path/computer may have another ID, which must be added explicitly. No wildcard is enabled.
+For the deployed service, build with `SERVICE_ORIGIN=https://fluffyvas.site`. The server's allowed-origin list contains the shared ID `fmfhofkkagjlibaboiaelkjdjdndkfep`, used by both computers. No wildcard is enabled.

@@ -122,7 +122,7 @@ tests/
 **Structure Decision**: A private root npm workspace adds server/. Shared modules are
 side-effect-free and platform-neutral; server types cannot contaminate Chrome/DOM builds.
 The extension never imports server filesystem/network capabilities or ships service code.
-Preserve the extension identity during upgrade, instead of adding a new manifest key.
+Owner-approved identity update (2026-12-02, before real installation): pin one public manifest key for the same unpacked ID across computers. Preserve that key on future upgrades. An earlier unkeyed package has a different identity; no automatic state migration between those Chrome IDs is claimed. Internal installation IDs remain distinct.
 
 ## Phase 0 — Resolved Research
 

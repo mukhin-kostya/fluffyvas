@@ -17,9 +17,9 @@ files and backend deployment. No new hosting/domain purchase was performed by th
   binding only127.0.0.1:8443 through LOCAL_TLS_PORT. SERVICE_ORIGIN remains the public origin.
 - nginx uses TLS with upstream CA/hostname verification, no application logs, cache,
   temporary buffering or upstream retries. Room admission/token validation stays in Node.
-- The allowed-origin list contains the actual verified ID of this checkout's production
-  extension, `cpmpgljgomkmgjammdlmcegdkbllkbag`. There is no wildcard. Other unpacked paths
-  or computers can have a different ID and must be added after installation.
+- The initial allowed-origin list used the checkout-derived ID
+  `cpmpgljgomkmgjammdlmcegdkbllkbag`. The owner subsequently requested a shared ID before
+  installing the extensions; the follow-up below supersedes that initial configuration.
 
 The first source anchor is `00e257bd688e06186e88cd27b1d91e8d56ebffe4`. Its nginx example
 contained an unsupported HTTP directive; `nginx -t` rejected it before reload, and the
@@ -79,9 +79,9 @@ not prove provider-side exclusions. No physical two-computer/network, actual-par
 usability or ten real upgrade observations are claimed. Prior actual elapsed-retention
 measurements remain tied to their recorded revisions, not this new host.
 
-A different computer's unpacked extension ID is not yet known because extensions have
-not been installed there. Add its exact ID to the protected allowed list and restart the
-backend after installation. No extension identity key was changed to manufacture an ID.
+At initial deployment no extensions had been installed on the owner's computers.
+The later owner-approved public manifest key removes per-computer ID registration;
+see the shared-identity follow-up below. Physical-computer observations remain unperformed.
 
 ## Final source and regression results
 
@@ -116,3 +116,34 @@ native Chromium visit to the existing site returned200 with visible content, zer
 errors, zero failed resources and zero insecure requests. nginx, fluffyvas and certbot
 units are active/enabled, and the final nginx configuration test passed. The working
 public certificate and normal verification stayed enabled throughout testing.
+
+
+## Shared extension ID follow-up — 2026-12-02
+
+Before installing the extensions, the owner requested one common ID across computers.
+The checked-in public manifest key now fixes **fmfhofkkagjlibaboiaelkjdjdndkfep**.
+The protected service environment was atomically updated from the initial path-derived
+ID to this single exact ID, after retaining a root-only configuration rollback copy.
+The unprivileged configuration check and service restart passed; the grant signing key
+was unchanged. No backend code, nginx configuration, certificate or static file changed.
+The backend source anchor above remains accurate for the installed server code.
+
+Observed validation for this change:
+
+- All four TypeScript checks passed, as did production build policy, extension audit
+  and the isolated packaging-policy check.
+- All25 native contracts passed, including a new different-path test: same Chrome ID,
+  distinct internal installation IDs, successful pairing and stable ID after restart.
+- Both scripted same-identity legacy upgrades passed. Only fixture packaging adopts the
+  public key after the archived source/tree check; this does not demonstrate migration
+  between different Chrome IDs. The initial switch from an unkeyed package creates a
+  new extension identity and does not automatically transfer its local state.
+- The actual public WSS probe passed using two production-package copies in different
+  absolute directories and clean profiles, normal browser TLS, invitation, drawing in
+  both directions, confirmation and acknowledged Leave. No production test hooks.
+- The old checkout-derived Origin and an unrelated web Origin failed to upgrade.
+  The server has no wildcard; public package identity still does not authenticate rooms.
+
+Physical-computer and real-participant observations remain separate open gates. The
+private profiles and copied test packages were deleted; production `dist/extension`
+remains built for `https://fluffyvas.site` with the shared ID.

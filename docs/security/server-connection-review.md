@@ -204,3 +204,23 @@ match the reviewed files. No plaintext hop, broad extension-origin wildcard, app
 logging or page-control capability was introduced. nginx/Node core and swap limits were
 verified live. Provider snapshot/history and physical participant observations remain
 outside the verified scope; this does not certify those remaining gates.
+
+
+## Shared unpacked identity — 2026-12-02
+
+The owner explicitly requested one extension ID before installing the extensions. A
+public RSA SPKI key in `extension/manifest.json` now pins
+`fmfhofkkagjlibaboiaelkjdjdndkfep`; production packaging checks the source key, valid DER
+and expected Chrome ID. No private signing material is shipped or committed. This is
+public unpacked-package identity, not proof of the caller or participant authentication.
+The deployed Origin allowlist contains only this ID; invitation/member capabilities,
+message validation, page isolation and normal TLS verification are unchanged.
+
+A native contract loads two separate absolute package paths in clean profiles, observes
+the same Chrome ID and distinct internal installation IDs, and pairs them. The real WSS
+production probe also loads different paths and passed invitation, drawing both ways,
+confirmation and acknowledged Leave. The old checkout-derived Origin and an unrelated
+web Origin were rejected after the protected configuration update. The grant key was
+preserved. Same-identity legacy fixtures adopt only this public packaging key after the
+archived source/tree check; this is not evidence that local state migrates from a
+previously unkeyed Chrome ID. That initial ID change is documented explicitly.

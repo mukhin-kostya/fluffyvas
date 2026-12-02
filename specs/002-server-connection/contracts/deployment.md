@@ -28,11 +28,14 @@ never output to terminal or committed. TLS cert/key copies are root-owned with r
 service-group read access (0640), so the app can read but cannot replace them. TLS files
 are a validated matching certificate/key pair. The extension build takes the same origin
 and derives its sole WSS origin; a missing/placeholder origin fails production builds.
-Preserve each installation's existing extension ID/package key during upgrade; adding a
-new manifest key must not create a new installation and lose its local state. Unpacked
-paths may yield different IDs on different computers. Configure up to16 exact existing
-extension IDs (32 lowercase a-p characters) as allowed chrome-extension origins, with no
-caller-chosen wildcard. Origin is not room authentication.
+Owner-approved identity update (2026-12-02, before real installation): the checked-in
+public manifest key fixes ID `fmfhofkkagjlibaboiaelkjdjdndkfep` across unpacked paths and
+computers. Configure that exact ID once in ALLOWED_EXTENSION_IDS. Preserve the key for
+future upgrades; never regenerate it during a build. Old unkeyed packages have different
+Chrome IDs and their local state is not automatically migrated. Internal installation
+IDs remain random per browser profile. The service accepts up to16 exact extension IDs
+(32 lowercase a-p characters), without wildcards. The public key and Origin filter are
+not room authentication; invitation/member capabilities remain required.
 
 Certbot certonly/standalone handles ACME issuance and renewal on80. A root-owned successful
 renewal hook atomically replaces the restricted cert/key pair and signals SIGHUP. Validate

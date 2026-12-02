@@ -10,8 +10,9 @@
   ports80/443, valid public TLS certificate, maintained clocks, and backup/snapshot/dump
   exclusions from [deployment.md](contracts/deployment.md). An absent host is a deployment
   prerequisite, not a reason to rent a server or bypass TLS automatically.
-- Obtain actual existing extension IDs from chrome://extensions; preserve identity during
-  upgrade. Configure ALLOWED_EXTENSION_IDS as exact IDs, no wildcard or login requirement.
+- The shared FluffyVas ID is `fmfhofkkagjlibaboiaelkjdjdndkfep`; confirm it on
+  chrome://extensions. Set ALLOWED_EXTENSION_IDS to this exact ID for all computers.
+  Preserve the checked-in public manifest key on upgrades; no wildcard or login is needed.
 - SERVICE_ORIGIN is one real HTTPS origin, e.g. your existing service hostname. It contains
   no room identifier, invitation or credential. Both computers' production builds must use
   the same service. A placeholder/absent origin fails release packaging; CI receives this
@@ -148,17 +149,17 @@ support drawings, connection codes, addresses, certificates or secrets belong in
 Public acceptance includes two physical networks without a usable direct path and the
 first-time pairing/status-comprehension trials from the spec. A localhost fixture is not
 that observation. Record the changed-path AI security review and any remaining gaps.
-No public server has been deployed. Scripted fixture upgrades do not replace the ten real upgrade/usability observations.
+The authorized public deployment is recorded in the deployment evidence. Scripted fixture upgrades do not replace the ten real upgrade/usability observations. The pinned legacy fixture adopts only the current public manifest key after building verified archived source, so it tests same-identity data migration; it does not demonstrate migration from a different unkeyed Chrome ID.
 
 
 ## Opt-in production WSS browser probe (T077)
 
 After an existing authorized public host and normal trusted certificate are supplied,
-configure its exact `SERVICE_ORIGIN` and server `ALLOWED_EXTENSION_IDS`. Preserve the
-production package/path identity. Determine its actual ID from chrome://extensions;
-`FV_PUBLIC_EXTENSION_IDS` is the comma-separated allowlist of those existing identities.
-The probe verifies the launched production identities belong to it; a mismatched checkout
-path/ID fails instead of generating a manifest key or changing server permissions.
+configure its exact `SERVICE_ORIGIN` and server `ALLOWED_EXTENSION_IDS`. Keep the
+production manifest key unchanged. Set `FV_PUBLIC_EXTENSION_IDS=fmfhofkkagjlibaboiaelkjdjdndkfep`.
+The probe loads two copies from different absolute paths into clean profiles, verifies
+they share this allowed ID, and exercises the production service. An unexpected ID fails;
+the probe never generates keys or changes server permissions.
 
 ```sh
 FV_PUBLIC_WSS=1 npm run test:public

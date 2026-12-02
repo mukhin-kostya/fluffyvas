@@ -1,6 +1,7 @@
 import { access, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { createHash, createPublicKey } from 'node:crypto';
 import { serviceEndpoint } from './service-origin.mjs';
 const root = path.resolve(process.env.FV_AUDIT_DIRECTORY ?? 'dist/extension');
 const manifest = JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8'));
@@ -10,7 +11,14 @@ assert.equal(manifest.minimum_chrome_version, '133');
 assert.deepEqual(manifest.permissions, ['storage', 'scripting']);
 assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
 assert.equal(manifest.host_permissions, undefined);
-assert.equal(manifest.key, undefined); // Preserve existing path/package identity; no replacement key.
+const sourceManifest = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
+assert.equal(manifest.key, sourceManifest.key, 'Build must preserve the shared public identity key');
+const publicKey = Buffer.from(manifest.key, 'base64');
+assert.equal(publicKey.toString('base64'), manifest.key);
+assert.equal(createPublicKey({ key: publicKey, format: 'der', type: 'spki' }).asymmetricKeyType, 'rsa');
+const extensionId = createHash('sha256').update(publicKey).digest('hex').slice(0, 32)
+  .replace(/[0-9a-f]/g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
+assert.equal(extensionId, 'fmfhofkkagjlibaboiaelkjdjdndkfep', 'Changing the public key creates a different extension');
 assert.equal(manifest.background.type, 'module');
 assert.equal(manifest.content_security_policy.extension_pages, `script-src 'self'; object-src 'none'; connect-src ${new URL(endpoint).origin}; base-uri 'none'`);
 for (const file of ['background/main.js','popup/index.html','popup/main.js','overlay/index.html','overlay/main.js','content/main.js','THIRD_PARTY_NOTICES.txt']) await access(path.join(root,file));

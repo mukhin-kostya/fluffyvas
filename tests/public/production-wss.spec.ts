@@ -2,15 +2,24 @@ import { test, expect } from '@playwright/test';
 import { launchExtension } from '../fixtures/extension.js';
 import { website, grantFixtureSite } from '../fixtures/website.js';
 import { clickOverlay } from '../fixtures/paired-ui.js';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 test('audited production extension pairs, draws both ways and leaves over configured public WSS', async () => {
     test.skip(process.env.FV_PUBLIC_WSS !== '1' || !process.env.SERVICE_ORIGIN || !process.env.FV_PUBLIC_EXTENSION_IDS, 'Public WSS is unperformed without explicitly authorized inputs');
     test.setTimeout(90_000);
     const expectedIds = new Set(process.env.FV_PUBLIC_EXTENSION_IDS!.split(','));
     const extensions: Awaited<ReturnType<typeof launchExtension>>[] = [];
+    const packages = await mkdtemp(path.join(tmpdir(), 'fluffyvas-public-packages-'));
     const site = await website();
     try {
-        for (let i = 0; i < 2; i++) extensions.push(await launchExtension(false));
+        for (let i = 0; i < 2; i++) {
+            const directory = path.join(packages, `computer-${i}`);
+            await cp(path.resolve('dist/extension'), directory, { recursive: true });
+            extensions.push(await launchExtension(false, directory));
+        }
+        expect(extensions.map(e => e.extensionId)).toEqual(Array(2).fill('fmfhofkkagjlibaboiaelkjdjdndkfep'));
         for (const extension of extensions) expect(expectedIds.has(extension.extensionId), 'operator configured this exact production identity').toBe(true);
         const popups = await Promise.all(extensions.map(e => e.context.newPage()));
         for (const [i, popup] of popups.entries()) {
@@ -68,5 +77,6 @@ test('audited production extension pairs, draws both ways and leaves over config
             await extension.close();
         }
         await site.close();
+        await rm(packages, { recursive: true, force: true });
     }
 });
