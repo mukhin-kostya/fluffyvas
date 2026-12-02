@@ -1,3 +1,4 @@
+import { hashInvitation, invitationRoomId, INVITATION_TTL_MS } from '../../shared/invitation.js';
 import { requireValue } from '../../shared/primitives.js';
 import type { ClientPayload } from '../../shared/service-schemas.js';
 import type { Grant } from '../../shared/service-schemas.js';
@@ -24,7 +25,7 @@ export function selected(room: RoomRecord, memberId: string): {
     return { member: room.partner, role: 'partner' };
 }
 function createHash(g: Grant): string { return hashArray([2, 'create', g.roomId, g.requestId, g.installationId, g.memberId, g.ownerTokenHash, g.invitationHash]); }
-function joinHash(roomId: string, p: ClientPayload<'room.join'>): string { return hashArray([2, 'join', roomId, p.requestId, p.installationId, p.memberId, tokenHash(p.memberToken), tokenHash(p.invitationSecret)]); }
+function joinHash(roomId: string, p: ClientPayload<'room.join'>): string { return hashArray([2, 'join', roomId, p.requestId, p.installationId, p.memberId, tokenHash(p.memberToken), hashInvitation(p.invitationSecret)]); }
 export class Admission {
     constructor(readonly store: Store, readonly grants: Grants) { }
     purge(): string[] { return purgeExpired(this.store, this.grants); }
@@ -44,6 +45,8 @@ export class Admission {
                 requireValue(previous.grant.generation === this.grants.epoch.generation, 'ATTEMPT_SUPERSEDED');
                 return previous.grant;
             }
+            const locator = invitationRoomId(request.invitationHash);
+            requireValue(!this.store.getRoom(locator) && !this.store.getEnd(locator) && !this.store.prepares().some(p => p.grant.roomId === locator), 'INVITATION_UNAVAILABLE');
             const capacity = reservations(this.store, this.grants);
             requireValue(capacity.rooms < 8 && capacity.metadata + 2 <= 256, 'CAPACITY_REACHED');
             const grant = this.grants.issue(request);
@@ -74,7 +77,7 @@ export class Admission {
             requireValue(!prepare.committed, 'ROOM_UNAVAILABLE');
             const grid = blankGrid(roomId);
             const creator: Member = { memberId: g.memberId, installationId: g.installationId, tokenHash: g.ownerTokenHash, requestId: g.requestId, requestHash: createHash(g), lastAttempt: request.connectionAttempt, lastCounter: 0, lastReceipt: null, retryRequired: false };
-            room = { v: 2, roomId, phase: 'waiting', createdAt: now, invitationExpiresAt: now + 600000, invitationHash: g.invitationHash, grantNotAfter: g.notAfter, creator, partner: null, joinDeadline: null, lastMutualAt: null, recoveryUntil: null, head: grid, confirmed: grid, lastSeenWall: now };
+            room = { v: 2, roomId, phase: 'waiting', createdAt: now, invitationExpiresAt: now + INVITATION_TTL_MS, invitationHash: g.invitationHash, grantNotAfter: g.notAfter, creator, partner: null, joinDeadline: null, lastMutualAt: null, recoveryUntil: null, head: grid, confirmed: grid, lastSeenWall: now };
             prepare.committed = true;
             this.store.putPrepare(prepare);
             this.store.putRoom(room);
@@ -94,7 +97,7 @@ export class Admission {
                 this.store.putRoom(room);
                 return { room, member, role: 'partner' };
             }
-            requireValue(room.partner === null && room.phase === 'waiting' && room.invitationHash !== null && equalSecret(room.invitationHash, tokenHash(request.invitationSecret)), 'INVITATION_UNAVAILABLE');
+            requireValue(room.partner === null && room.phase === 'waiting' && room.invitationHash !== null && equalSecret(room.invitationHash, hashInvitation(request.invitationSecret)), 'INVITATION_UNAVAILABLE');
             requireValue(room.creator.memberId !== request.memberId && room.creator.installationId !== request.installationId, 'SELF_JOIN');
             requireValue(!equalSecret(room.creator.tokenHash, token), 'INVITATION_UNAVAILABLE');
             const partner: Member = { memberId: request.memberId, installationId: request.installationId, tokenHash: token, requestId: request.requestId, requestHash: digest, lastAttempt: request.connectionAttempt, lastCounter: 0, lastReceipt: null, retryRequired: false };

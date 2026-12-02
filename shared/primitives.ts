@@ -191,19 +191,11 @@ export function parseJson(text: string): unknown {
     boundedValue(parsed);
     return parsed;
 }
-export function parseInvitation(text: string): {
-    roomId: Id;
-    secret: Token;
-} {
-    utf8Size(text, 256);
-    const match = /^FV2:([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})$/.exec(text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ''));
-    requireValue(match && isId(match[1]) && isToken(match[2]), 'INVITATION_UNAVAILABLE');
-    return { roomId: match[1], secret: match[2] };
-}
 export type Schema<T> = (value: unknown) => T;
 export type Infer<S> = S extends Schema<infer T> ? T : never;
 export const scalar = <T>(predicate: (value: unknown) => value is T): Schema<T> => value => { requireValue(predicate(value)); return value; };
 export const identifier = scalar(isId), capability = scalar(isToken), hash = scalar(isHash), uint = scalar(isUint), positive = scalar(isPositive);
+export const invitationCode = scalar((v): v is string => typeof v === 'string' && /^[A-Z0-9]{6}$/.test(v));
 export const bool: Schema<boolean> = scalar((v): v is boolean => typeof v === 'boolean');
 export const literal = <const T extends string | number | boolean | null>(expected: T): Schema<T> => v => { requireValue(v === expected); return expected; };
 export const oneOf = <const T extends readonly string[]>(values: T): Schema<T[number]> => v => { requireValue(typeof v === 'string' && values.includes(v)); return v; };

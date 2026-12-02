@@ -35,10 +35,13 @@ test('audited production extension pairs, draws both ways and leaves over config
             await popup.getByLabel('I understand how sharing works').check();
         }
         await popups[0]!.getByRole('button', {name: 'Create invitation', exact: true}).click();
-        await expect.poll(() => popups[0]!.locator('#outgoing').inputValue().then(value => value.length === 70)).toBe(true);
+        await expect.poll(() => popups[0]!.locator('#outgoing').inputValue().then(value => /^[A-Z0-9]{6}$/.test(value))).toBe(true);
+        const remainingSeconds = parseInt(await popups[0]!.locator('#countdown').innerText(), 10);
+        expect(remainingSeconds).toBeGreaterThan(0);
+        expect(remainingSeconds).toBeLessThanOrEqual(300);
         // Invitation stays inside the two trusted popup documents and this closure.
         let invitation = await popups[0]!.locator('#outgoing').inputValue();
-        await popups[1]!.locator('#incoming').fill(invitation); invitation = '';
+        await popups[1]!.locator('#incoming').fill(invitation.toLowerCase()); invitation = '';
         await popups[1]!.getByRole('button', {name: 'Join room', exact: true}).click();
         for (const popup of popups) await expect(popup.getByRole('status')).toHaveText('Connected');
         const hosts = await Promise.all(extensions.map(e => e.context.newPage()));

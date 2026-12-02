@@ -1,7 +1,8 @@
+import { INVITATION_TTL_MS } from '../../shared/invitation.js';
 import type { Store } from './store.js';
 import type { Grants } from './grants.js';
 import type { RoomRecord } from './records.js';
-export const deadline = (room: RoomRecord): number => room.phase === 'waiting' ? room.invitationExpiresAt : room.phase === 'pairing' ? room.joinDeadline! : room.recoveryUntil!;
+export const deadline = (room: RoomRecord): number => room.phase === 'waiting' ? Math.min(room.invitationExpiresAt, room.createdAt + INVITATION_TTL_MS) : room.phase === 'pairing' ? room.joinDeadline! : room.recoveryUntil!;
 export function purgeExpired(store: Store, grants: Grants): string[] {
     const now = grants.checkClock(), ended: string[] = [];
     store.transaction(() => {

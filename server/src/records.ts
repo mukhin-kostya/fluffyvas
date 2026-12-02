@@ -1,3 +1,4 @@
+import { INVITATION_TTL_MS } from '../../shared/invitation.js';
 import { object, literal, identifier, hash, positive, uint, nullable, bool, gridState, oneOf, requireValue, boundedValue } from '../../shared/primitives.js';
 import { grant } from '../../shared/service-schemas.js';
 import { receipt, applyCells } from '../../shared/grid.js';
@@ -25,7 +26,8 @@ export function validateEnd(v: unknown): EndRecord {
 export function validateRoom(v: unknown): RoomRecord {
     boundedValue(v, 32768);
     const room = roomSchema(v);
-    requireValue(room.invitationExpiresAt === room.createdAt + 600000 && room.grantNotAfter > room.createdAt && room.grantNotAfter <= room.createdAt + 30000 && room.lastSeenWall >= room.createdAt);
+    // Read pre-short-code records without disrupting established membership; waiting expiry is capped separately.
+    requireValue((room.invitationExpiresAt === room.createdAt + INVITATION_TTL_MS || room.invitationExpiresAt === room.createdAt + 600000) && room.grantNotAfter > room.createdAt && room.grantNotAfter <= room.createdAt + 30000 && room.lastSeenWall >= room.createdAt);
     for (const grid of [room.head, room.confirmed])
         requireValue(grid.hash === gridHash(room.roomId, grid.revision, grid.pixels) && (grid.revision !== 0 || grid.pixels === '0'.repeat(4096)));
     const total = room.creator.lastCounter + (room.partner?.lastCounter ?? 0);

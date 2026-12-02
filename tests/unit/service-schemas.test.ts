@@ -1,6 +1,7 @@
+import { parseInvitation, hashInvitation, invitationRoomId } from '../../shared/invitation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boundedValue, parseJson, isId, isToken, parseInvitation } from '../../shared/primitives.js';
+import { boundedValue, parseJson, isId, isToken } from '../../shared/primitives.js';
 import { gridHash, operationHash } from '../../shared/canonical.js';
 import { validateClientFrame, validateServerFrame } from '../../shared/service-schemas.js';
 const id = 'A'.repeat(22), token = 'A'.repeat(43);
@@ -11,8 +12,8 @@ test('canonical capability encodings and invitation normalization are exact', ()
     assert.equal(isId('B'.repeat(22)), false);
     assert.equal(isToken(token), true);
     assert.equal(isToken('B'.repeat(43)), false);
-    assert.deepEqual(parseInvitation(` \nFV2:${id}.${token}\t`), { roomId: id, secret: token });
-    for (const bad of [`FV1:${id}.${token}`, `FV2:${id}.${token}x`, 'a'.repeat(257)])
+    assert.deepEqual(parseInvitation(' \nabC123\t'), { roomId: invitationRoomId(hashInvitation('ABC123')), secret: 'ABC123' });
+    for (const bad of [`FV1:${id}.${token}`, `FV2:${id}.${token}`, 'ABCDE', 'ABCDEFG', 'AB_CD1', 'АBC123', 'AB C12', 'a'.repeat(257)])
         assert.throws(() => parseInvitation(bad));
 });
 test('service schemas reject extra fields, unknown types and invalid directional payloads', () => {
@@ -66,7 +67,7 @@ test('largest current snapshot envelopes stay within parsing and schema budgets'
     const frame = { v: 2, type: 'room.opened', roomId: id, connectionId: id, messageNo: max, replyTo: max,
         payload: { memberId: id, role: 'creator', connectionAttempt: max, view: { phase: 'synchronizing', creatorId: id, partnerId: partner, head, confirmed,
                 creatorReceipt: r(id, a, middle.revision, middle.hash), partnerReceipt: r(partner, b, head.revision, head.hash),
-                invitationRemainingMs: 600000, pairingRemainingMs: 30000, recoveryRemainingMs: 600000, retryRequired: false } } };
+                invitationRemainingMs: 300000, pairingRemainingMs: 30000, recoveryRemainingMs: 600000, retryRequired: false } } };
     assert.ok(boundedValue(frame) <= 16384);
     assert.equal(validateServerFrame(parseJson(JSON.stringify(frame))).type, 'room.opened');
 });

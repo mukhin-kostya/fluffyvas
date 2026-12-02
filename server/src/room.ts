@@ -153,7 +153,7 @@ export class RoomService implements SocketHooks {
     private view(binding: Binding): RoomView {
         const now = this.grants.checkClock(), room = binding.room;
         requireValue(deadline(room) > now, 'ROOM_UNAVAILABLE');
-        return { phase: binding.member.retryRequired ? 'error' : room.partner ? 'synchronizing' : 'waiting', creatorId: room.creator.memberId, partnerId: room.partner?.memberId ?? null, head: room.head, confirmed: room.confirmed, creatorReceipt: room.creator.lastReceipt, partnerReceipt: room.partner?.lastReceipt ?? null, invitationRemainingMs: room.invitationHash === null ? 0 : Math.max(0, room.invitationExpiresAt - now), pairingRemainingMs: room.joinDeadline === null ? 0 : Math.max(0, room.joinDeadline - now), recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now), retryRequired: binding.member.retryRequired };
+        return { phase: binding.member.retryRequired ? 'error' : room.partner ? 'synchronizing' : 'waiting', creatorId: room.creator.memberId, partnerId: room.partner?.memberId ?? null, head: room.head, confirmed: room.confirmed, creatorReceipt: room.creator.lastReceipt, partnerReceipt: room.partner?.lastReceipt ?? null, invitationRemainingMs: room.invitationHash === null ? 0 : Math.max(0, deadline(room) - now), pairingRemainingMs: room.joinDeadline === null ? 0 : Math.max(0, room.joinDeadline - now), recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now), retryRequired: binding.member.retryRequired };
     }
     private notify(roomId: string, state: 'waiting' | 'synchronizing' | 'reconnecting' | 'error', code: ErrorCode | null): void {
         const room = this.store.getRoom(roomId), pair = this.pairs.get(roomId);
@@ -165,7 +165,7 @@ export class RoomService implements SocketHooks {
         for (const peer of [pair.creator, pair.partner])
             if (peer && !peer.closed) {
                 const retry = peer.memberId === room.creator.memberId ? room.creator.retryRequired : room.partner?.retryRequired === true;
-                peer.send('room.state', { state: retry ? 'error' : state, code: retry && code === 'PARTNER_UNAVAILABLE' ? null : code, invitationRemainingMs: room.invitationHash === null ? 0 : Math.max(0, room.invitationExpiresAt - now), recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now) });
+                peer.send('room.state', { state: retry ? 'error' : state, code: retry && code === 'PARTNER_UNAVAILABLE' ? null : code, invitationRemainingMs: room.invitationHash === null ? 0 : Math.max(0, deadline(room) - now), recoveryRemainingMs: room.recoveryUntil === null ? 0 : Math.max(0, room.recoveryUntil - now) });
             }
     }
     private confirm(roomId: string): void {

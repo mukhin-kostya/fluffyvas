@@ -4,7 +4,7 @@ export const roomLabels = {
 export const roomErrors: Record<import('../../shared/runtime-schemas.js').LocalError, string> = Object.fromEntries(LOCAL_CODES.map(code => [code, 'The request could not be completed. Check the connection and try again.'])) as Record<import('../../shared/runtime-schemas.js').LocalError, string>;
 import { LOCAL_CODES } from '../../shared/runtime-schemas.js';
 Object.assign(roomErrors, {
-    INVALID_INPUT: 'This invitation is not valid. Paste the complete FV2: invitation.', INVALID_INVITATION: 'This invitation is not valid. Paste the complete FV2: invitation.',
+    INVALID_INPUT: 'This invitation is not valid. Enter the 6-letter-or-digit invitation code.', INVALID_INVITATION: 'This invitation is not valid. Enter the 6-letter-or-digit invitation code.',
     INVITATION_UNAVAILABLE: 'This invitation is unavailable, expired or already used. Ask for a new invitation.', SELF_JOIN: 'This invitation belongs to this installation. Share it with another computer.',
     ALREADY_ACTIVE: 'Leave or cancel the current room before starting another.', BUSY: 'Another request is still in progress. Try again shortly.',
     ATTEMPT_SUPERSEDED: 'This connection attempt was replaced. Retry to reconcile the current room.', STALE_ATTEMPT: 'That request has ended. Use the current room controls.',

@@ -37,7 +37,7 @@ test('real WSS validates TLS/origin, binds numbers once, and rejects binary inpu
             seen.push(frame.messageNo);
             peer.bind(id, 1);
             const grid = blankGrid(id);
-            peer.send('room.opened', { memberId: id, role: 'creator', connectionAttempt: 1, view: { phase: 'waiting', creatorId: id, partnerId: null, head: grid, confirmed: grid, creatorReceipt: null, partnerReceipt: null, invitationRemainingMs: 600000, pairingRemainingMs: 0, recoveryRemainingMs: 0, retryRequired: false } }, frame.messageNo);
+            peer.send('room.opened', { memberId: id, role: 'creator', connectionAttempt: 1, view: { phase: 'waiting', creatorId: id, partnerId: null, head: grid, confirmed: grid, creatorReceipt: null, partnerReceipt: null, invitationRemainingMs: 300000, pairingRemainingMs: 0, recoveryRemainingMs: 0, retryRequired: false } }, frame.messageNo);
         }, closed() { }, failed(_peer, code) { failures.push(code); }
     });
     try {

@@ -1,3 +1,5 @@
+import { hashInvitation } from '../../shared/invitation.js';
+import { randomInvitation } from '../../server/src/grants.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn,execFile } from 'node:child_process';
@@ -32,7 +34,7 @@ test('supported Linux launcher checks protected TLS, holds the real writer lock 
   await start();stage=3;let secondRejected=false;try{await exec('sh',[path.resolve('server/bin/start.sh')],{env});}catch(error){secondRejected=(error as {code?:number}).code===1;}assert.equal(secondRejected,true);stage=4;
   const options={ca:await (await import('node:fs/promises')).readFile(files.cert),origin:`chrome-extension://${'a'.repeat(32)}`},url=`wss://127.0.0.1:${port}/v2/socket`;
   async function connect(roomId:string|null,control=false){const client=await ProtocolClient.connect(url,options,roomId,control);clients.push(client);return client;}
-  const memberId=randomId(),memberToken=randomToken(),invitationSecret=randomToken(),prepared=await (await connect(null)).request('create.prepare',{requestId:randomId(),installationId:randomId(),memberId,ownerTokenHash:tokenHash(memberToken),invitationHash:tokenHash(invitationSecret)});assert.equal(prepared.type,'create.prepared');if(prepared.type!=='create.prepared')throw new Error('FIXTURE_PREPARE_FAILED');const grant=prepared.payload.grant;
+  const memberId=randomId(),memberToken=randomToken(),invitationSecret=randomInvitation(),prepared=await (await connect(null)).request('create.prepare',{requestId:randomId(),installationId:randomId(),memberId,ownerTokenHash:tokenHash(memberToken),invitationHash:hashInvitation(invitationSecret)});assert.equal(prepared.type,'create.prepared');if(prepared.type!=='create.prepared')throw new Error('FIXTURE_PREPARE_FAILED');const grant=prepared.payload.grant;
   const creator=await connect(grant.roomId);await creator.request('create.commit',{grant,memberToken,connectionAttempt:1});const originalRemaining=creator.view!.invitationRemainingMs;stage=5;
   await stop();env.LOCAL_TLS_PORT=String(port);env.SERVICE_ORIGIN='https://support.fluffyvas.dev';await start();const binding=(await exec('ss',['-ltnH',`sport = :${port}`])).stdout;assert.ok(binding.includes(`127.0.0.1:${port}`)&&!binding.includes(`0.0.0.0:${port}`));stage=6;const resume=await connect(grant.roomId);await resume.request('room.resume',{memberId,memberToken,connectionAttempt:2,retryConsent:true});assert.equal(resume.ready,false);assert.ok(resume.view!.invitationRemainingMs<=originalRemaining);assert.equal(resume.view!.head.revision,0);stage=7;
   const fresh=await (await connect(null)).request('create.prepare',{requestId:randomId(),installationId:randomId(),memberId:randomId(),ownerTokenHash:tokenHash(randomToken()),invitationHash:tokenHash(randomToken())});assert.equal(fresh.type,'create.prepared');if(fresh.type==='create.prepared')assert.notEqual(fresh.payload.grant.generation,grant.generation);stage=8;

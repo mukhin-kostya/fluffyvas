@@ -1,3 +1,5 @@
+import { hashInvitation } from '../../shared/invitation.js';
+import { randomInvitation } from '../../server/src/grants.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -12,7 +14,51 @@ async function fixture() {
     const store = new Store(path.join(directory, 'state.sqlite')), grants = new Grants(key, () => clock.wall), admission = new Admission(store, grants);
     return { store, grants, admission, clock, key, async close() { store.close(); grants.close(); await rm(directory, { recursive: true, force: true }); } };
 }
-function intent() { const memberToken = randomToken(), invitationSecret = randomToken(); return { memberToken, invitationSecret, request: { requestId: randomId(), installationId: randomId(), memberId: randomId(), ownerTokenHash: tokenHash(memberToken), invitationHash: tokenHash(invitationSecret) } }; }
+function intent() { const memberToken = randomToken(), invitationSecret = randomInvitation(); return { memberToken, invitationSecret, request: { requestId: randomId(), installationId: randomId(), memberId: randomId(), ownerTokenHash: tokenHash(memberToken), invitationHash: hashInvitation(invitationSecret) } }; }
+test('a short code cannot reserve two rooms or overwrite consumed or ended authority', async () => {
+    const f = await fixture();
+    try {
+        const owner = intent(), other = intent(), grant = f.admission.prepare(owner.request);
+        const collision = { ...other.request, invitationHash: owner.request.invitationHash };
+        assert.throws(() => f.admission.prepare(collision), /INVITATION_UNAVAILABLE/);
+        f.admission.commit(grant.roomId, { grant, memberToken: owner.memberToken, connectionAttempt: 1 });
+        assert.throws(() => f.admission.prepare(collision), /INVITATION_UNAVAILABLE/);
+        f.admission.end(grant.roomId, { requestId: randomId(), memberId: grant.memberId, memberToken: owner.memberToken, creationGrant: null });
+        assert.throws(() => f.admission.prepare(collision), /INVITATION_UNAVAILABLE/);
+        assert.equal(f.store.getPrepare(other.request.requestId), null);
+    } finally { await f.close(); }
+});
+
+test('an unused code expires at five minutes and resume does not renew it', async () => {
+    const f = await fixture();
+    try {
+        const owner = intent(), grant = f.admission.prepare(owner.request);
+        const opened = f.admission.commit(grant.roomId, { grant, memberToken: owner.memberToken, connectionAttempt: 1 });
+        assert.equal(opened.room.invitationExpiresAt, f.clock.wall + 300000);
+        f.clock.advance(299999);
+        const resumed = f.admission.resume(grant.roomId, { memberId: grant.memberId, memberToken: owner.memberToken, connectionAttempt: 2, retryConsent: false });
+        assert.equal(resumed.room.invitationExpiresAt, opened.room.invitationExpiresAt);
+        f.clock.advance(1);
+        const guest = intent();
+        assert.throws(() => f.admission.join(grant.roomId, { requestId: guest.request.requestId, installationId: guest.request.installationId, memberId: guest.request.memberId, memberToken: guest.memberToken, invitationSecret: owner.invitationSecret, connectionAttempt: 1 }), /INVITATION_UNAVAILABLE/);
+        assert.equal(f.store.getRoom(grant.roomId), null);
+    } finally { await f.close(); }
+});
+test('pre-update waiting records cannot retain their old ten-minute invitation deadline', async () => {
+    const f = await fixture();
+    try {
+        const owner = intent(), grant = f.admission.prepare(owner.request);
+        f.admission.commit(grant.roomId, { grant, memberToken: owner.memberToken, connectionAttempt: 1 });
+        f.store.transaction(() => {
+            const room = f.store.getRoom(grant.roomId)!;
+            room.invitationExpiresAt = room.createdAt + 600000;
+            f.store.putRoom(room);
+        });
+        f.clock.advance(300000);
+        f.admission.purge();
+        assert.equal(f.store.getRoom(grant.roomId), null);
+    } finally { await f.close(); }
+});
 test('prepare replay preserves grant/deadline, commit is atomic, and first eligible guest wins', async () => {
     const f = await fixture();
     try {
@@ -117,7 +163,7 @@ test('near-expiry admission has a separate bounded initial synchronization deadl
     try {
         const owner = intent(), g = f.admission.prepare(owner.request);
         f.admission.commit(g.roomId, { grant: g, memberToken: owner.memberToken, connectionAttempt: 1 });
-        f.clock.advance(599999);
+        f.clock.advance(299999);
         const guest = intent();
         f.admission.join(g.roomId, { requestId: guest.request.requestId, installationId: guest.request.installationId, memberId: guest.request.memberId, memberToken: guest.memberToken, invitationSecret: owner.invitationSecret, connectionAttempt: 1 });
         f.clock.advance(2);

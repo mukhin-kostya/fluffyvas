@@ -16,7 +16,7 @@ No arbitrary table names/keys from a client; all SQL identifiers/statements are 
 | roomId | Server-generated Id; equals row key |
 | phase | waiting, pairing or established |
 | createdAt | Wall timestamp of atomic creation commit |
-| invitationExpiresAt | Exactly createdAt+600000; never extended |
+| invitationExpiresAt | Exactly createdAt+300000 for new rooms; never extended |
 | invitationHash | Hash while waiting; null after selection/termination |
 | grantNotAfter | Original creation grant's absolute expiry |
 | creator | Member |
@@ -82,8 +82,10 @@ An exact prepare cache repeat in its issuing generation does not change its loca
 deadlines. An older-generation cache entry returns ATTEMPT_SUPERSEDED and is not re-signed,
 replaced or extended. Release its uncommitted room/end reservations at boot, retaining
 bounded metadata until original expiry; a live room keeps its own reservation.
-After cache GC a new prepare can only get a fresh
-random locator; the old grant cannot commit an old room. Never evict unexpired protection
+After cache GC a new prepare requires a newly issued grant; a six-character code may
+eventually be sampled again and reuse its derived locator. Old grants are expired or
+belong to an obsolete process generation, and old member tokens never authorize a new
+room membership. Never evict unexpired protection
 metadata to admit new work. At capacity reject admission, retaining control/deletion capacity.
 
 An owner with its valid current-generation original grant/token can end before commit:
@@ -152,10 +154,10 @@ PendingAdmission is exactly `{v,kind,requestId,installationId,memberId,memberTok
 invitationSecret,invitationHash,roomId,grant,createdAtWall,attemptStartedAtWall,
 workDeadlineWall,safeExpiryWall,lastSeenWall,lastAttempt}`:
 - v=2; kind=create/join; IDs are Id; memberToken:Token; invitationHash:Hash;
-- invitationSecret:Token for create, null for join; roomId:Id|null; grant:Grant|null;
+- invitationSecret:InvitationCode for create, null for join; roomId:Id|null; grant:Grant|null;
 - all named Wall fields use Wall, lastAttempt:U53 (0 before the first data socket);
 - workDeadlineWall=min(attemptStartedAtWall+30000,safeExpiryWall);
-- safeExpiryWall<=createdAtWall+600000, never renewed by Retry/read; deadline uncertainty
+- New pending safeExpiryWall<=createdAtWall+300000, never renewed by Retry/read; deadline uncertainty
   may shorten local safety. Expired work stops/requires explicit Retry but does not erase
   still-valid authority needed to reconcile an unknown service outcome;
 - a retried work attempt changes only attemptStartedAtWall/workDeadlineWall and socket
@@ -178,7 +180,7 @@ invitationSecret,invitationExpiresAt,head,confirmed}`:
 - safeExpiryWall/lastSeenWall:Wall; head/confirmed:GridState;
 - only fresh correlated mutual proof may advance safeExpiryWall in an established
   room, using its conservative remaining service lifetime; reads/retries do not renew it;
-- invitationSecret:Token|null and invitationExpiresAt:Wall|null are both non-null only
+- invitationSecret:InvitationCode|null and invitationExpiresAt:Wall|null are both non-null only
   for a still-unconsumed creator invitation; once consumed/ended clear them and output;
 - outstanding:null or exact `{counter:Positive,operationId:Id,operationDigest:Hash,
   cells:Cells,acceptedRevision:Positive|null}`. At most128 submitted cells. Before
@@ -215,3 +217,17 @@ must exclude application content; see [deployment](contracts/deployment.md).
 Deletion means removal from live application state and configured recovery/history
 systems. It is not a claim of forensic SSD/RAM secure erasure or control over a malicious
 member's external copies. The operator must not enable hidden provider retention.
+
+
+## Short invitation update — 2026-12-02
+
+InvitationCode is exactly six characters from A–Z/0–9. invitationHash is
+SHA256 of compact JSON `[2,"invitation",code]`; roomId is canonical base64url of its first16
+bytes. It is a non-secret locator with the code's bounded entropy, not a random member
+capability. Reject reservation collisions with any retained room/prepare/end locator.
+The original metadata protection deadlines remain ten minutes. New waiting rooms expire
+at createdAt+300000; the waiting deadline also caps pre-update ten-minute records to five
+minutes without rewriting established room content. The record reader accepts that old
+stored timestamp for compatibility, but never serves an old waiting room past the cap.
+Old long pending invitation material is invalid locally and cleared before new admission;
+established member records with no invitation secret retain their independent tokens.

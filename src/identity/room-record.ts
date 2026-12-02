@@ -1,9 +1,9 @@
-import { object, literal, oneOf, identifier, capability, hash, positive, uint, nullable, bool, gridState, cells, requireValue, list } from '../../shared/primitives.js';
+import { object, literal, oneOf, identifier, capability, hash, positive, uint, nullable, bool, gridState, cells, requireValue, list, invitationCode } from '../../shared/primitives.js';
 import type { Infer } from '../../shared/primitives.js';
 import { grant } from '../../shared/service-schemas.js';
 import { receipt } from '../../shared/grid.js';
 import { gridHash, operationHash } from '../../shared/canonical.js';
-const pendingShape = object({ v: literal(2), kind: oneOf(['create', 'join']), requestId: identifier, installationId: identifier, memberId: identifier, memberToken: capability, invitationSecret: nullable(capability), invitationHash: hash, roomId: nullable(identifier), grant: nullable(grant), createdAtWall: positive, attemptStartedAtWall: positive, workDeadlineWall: positive, safeExpiryWall: positive, lastSeenWall: positive, lastAttempt: uint });
+const pendingShape = object({ v: literal(2), kind: oneOf(['create', 'join']), requestId: identifier, installationId: identifier, memberId: identifier, memberToken: capability, invitationSecret: nullable(invitationCode), invitationHash: hash, roomId: nullable(identifier), grant: nullable(grant), createdAtWall: positive, attemptStartedAtWall: positive, workDeadlineWall: positive, safeExpiryWall: positive, lastSeenWall: positive, lastAttempt: uint });
 export function pendingAdmission(value: unknown) {
     const p = pendingShape(value);
     requireValue(p.safeExpiryWall <= p.createdAtWall + 600000 && p.safeExpiryWall > p.createdAtWall && p.attemptStartedAtWall >= p.createdAtWall && p.lastSeenWall >= p.createdAtWall && p.workDeadlineWall === Math.min(p.attemptStartedAtWall + 30000, p.safeExpiryWall));
@@ -18,7 +18,7 @@ export function pendingAdmission(value: unknown) {
 }
 export type PendingAdmission = Infer<typeof pendingAdmission>;
 export const outstandingOperation = object({ counter: positive, operationId: identifier, operationDigest: hash, cells, acceptedRevision: nullable(positive) });
-const memberShape = object({ v: literal(2), roomId: identifier, memberId: identifier, installationId: identifier, role: oneOf(['creator', 'partner']), memberToken: capability, lastAttempt: positive, lastCounter: uint, lastReceipt: nullable(receipt), outstanding: nullable(outstandingOperation), safeExpiryWall: positive, lastSeenWall: positive, retryRequired: bool, invitationSecret: nullable(capability), invitationExpiresAt: nullable(positive), head: gridState, confirmed: gridState });
+const memberShape = object({ v: literal(2), roomId: identifier, memberId: identifier, installationId: identifier, role: oneOf(['creator', 'partner']), memberToken: capability, lastAttempt: positive, lastCounter: uint, lastReceipt: nullable(receipt), outstanding: nullable(outstandingOperation), safeExpiryWall: positive, lastSeenWall: positive, retryRequired: bool, invitationSecret: nullable(invitationCode), invitationExpiresAt: nullable(positive), head: gridState, confirmed: gridState });
 export function memberRecord(value: unknown) {
     const m = memberShape(value);
     requireValue(m.safeExpiryWall <= m.lastSeenWall + 600000 && m.lastCounter <= m.head.revision);

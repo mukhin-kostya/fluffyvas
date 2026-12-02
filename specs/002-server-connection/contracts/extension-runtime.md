@@ -61,9 +61,9 @@ Exact empty object means no keys. Cells here are1..128 unique ascending objects
 palette changes require current two-member readiness. Placement remains available locked.
 
 `Lease={leaseId:Token,expiresInMs:U53<=5000}`. `InvitationResult={invitation:Invite|null,
-expiresInMs:U53<=600000}`; null requires expiresInMs0. Create success is non-null. Read
+expiresInMs:U53<=300000}`; null requires expiresInMs0. Create success is non-null. Read
 returns only the SAME still-exportable creator invitation after reconciling uncertain
-state, never a new invitation. Invites use the service's exact70-character display form.
+state, never a new invitation. Invites use the service's exact6-character uppercase A–Z/0–9 display form.
 `LeaveResult={localCleared:true,remoteDeletion:acknowledged-or-unconfirmed}`; failure to
 clear locally is an error, never a successful localCleared claim. End result can be
 unconfirmed with a finite expiry explanation. No reusable credential is returned to UI.
@@ -106,7 +106,7 @@ Status has exactly:
 - siteAccess: granted/not-granted/unsupported/unknown/no-active-page;
 - drawingEnabled, paletteEnabled, retryRequired, discardedUnsent: Boolean;
 - proofExpiresInMs:U53<=5000;
-- invitationRemainingMs, recoveryRemainingMs:U53<=600000;
+- invitationRemainingMs:U53<=300000; recoveryRemainingMs:U53<=600000;
 - generationWaitMs, invalidJoinWaitMs:U53<=60000;
 - pendingCells:U53<=512;
 - deletion: none/local-only/acknowledged/failed.

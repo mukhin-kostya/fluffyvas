@@ -147,7 +147,7 @@ starve drawing. Local input remains bounded while its one submitted slot is occu
 **Decision**: Two-second paired challenge cadence, five-second issuance deadlines and
 current socket binding. Only both fresh answers renew mutual contact, using round issuance
 rather than late reply arrival. UI proof is correlated to local request issuance. Server
-or worker restart restores no fresh presence. Invitation expiry is ten minutes; a selected
+or worker restart restores no fresh presence. Invitation expiry is five minutes (owner update, 2026-12-02); a selected
 guest admitted just before expiry has a separate30-second initial-sync deadline. This does
 not extend an unjoined invitation. Recovery expires ten minutes after mutual contact.
 

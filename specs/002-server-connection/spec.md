@@ -15,8 +15,9 @@ participant, connecting, disconnecting, recovery, and server unavailability."
 
 ### Session 2026-11-29
 
+- Q: What is the invitation code format (2026-12-02)? → A: Exactly six uppercase English letters or digits, sampled cryptographically. Pasted lowercase is accepted and normalized; the server enforces expiry, uniqueness among reserved locators and a shared guessing budget. Established member tokens remain independent.
 - Q: How should the second participant join the room? → A: The creator shares a single-use invitation code through a method of their choice. The first eligible other installation submitting it joins automatically, without creator approval.
-- Q: How long should an unused invitation code remain valid? → A: Ten minutes from creation. Reading, copying or reopening it does not extend expiry; consumption, cancellation or room termination can invalidate it earlier.
+- Q: How long should an unused invitation code remain valid? → A: Five minutes from creation (owner update, 2026-12-02). Reading, copying or reopening it does not extend expiry; consumption, cancellation or room termination can invalidate it earlier.
 - Q: How long should the room and drawing remain recoverable after either participant loses contact? → A: Ten minutes after the last confirmed mutual contact. Fresh synchronized contact with both participants keeps an active room alive without a fixed total duration; lone activity or retries do not extend recovery retention.
 - Q: Should the room and confirmed drawing survive a server restart? → A: Yes. The service saves the current room and confirmed canvas until termination or expiry, without drawing-version history. Restart recovery preserves the original retention deadline rather than resetting it.
 - Q: What should happen when either participant selects Leave session? → A: End the room for both participants, revoke access and delete its canvas. Starting again requires a fresh invitation. Local clearing is independent of service availability; remote deletion is acknowledged when reachable or follows the existing expiry deadline.
@@ -209,7 +210,7 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
   one creator and at most one partner; tabs/windows are views, not members. Unadmitted
   installations and other rooms MUST have no access to its drawing or member data.
 - **FR-003**: Creation/join MUST require explicit action after disclosure. The creator
-  receives an unpredictable private invitation valid for ten minutes from creation,
+  receives an cryptographically sampled six-character A–Z/0–9 private invitation valid for five minutes from creation,
   unless consumed, cancelled or invalidated by room termination earlier;
   reading/copying/reopening it MUST NOT renew expiry. The creator MUST be able to cancel
   a pending invitation, clearing output and ending its pending room under FR-024.
@@ -330,7 +331,7 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
   follow the existing FR-014 deadline or purge before serving/rendering on next activation.
   Remote deletion MUST NOT be claimed without acknowledgement; old codes/results cannot
   revive ended local access.
-- **FR-025**: Unjoined invitation/room data and access MUST expire ten minutes from
+- **FR-025**: Unjoined invitation/room data and access MUST expire five minutes from
   creation, or earlier on cancellation/room termination, and clear within five seconds
   of expiry, or before serving/rendering
   after inactivity. Interrupted-room data follows FR-014/024. Only bounded non-secret
@@ -354,7 +355,7 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
 - **Participant**: One extension installation with room-scoped access as creator or partner;
   tabs are views, and membership does not establish a real-world person's identity.
 - **Invitation**: Private expiring admission to a pending room, with creator, creation
-  time, fixed expiry ten minutes after creation, remaining lifetime and
+  time, fixed expiry five minutes after creation, remaining lifetime and
   consumed/cancelled/expired state; admits one partner only.
 - **Shared Room**: Two fixed membership slots, admission state, confirmed drawing,
   presence/readiness and recovery deadline ten minutes after last confirmed mutual
@@ -424,7 +425,7 @@ members; hostile-member containment does not.
   other installation. No public directory, account, contact lookup, creator approval round
   trip or verified-person claim is required. Copy is explicit; no access material is placed
   in page-readable controls or URLs.
-- Invitations expire ten minutes after creation; interrupted rooms expire ten minutes
+- Invitations expire five minutes after creation; interrupted rooms expire ten minutes
   after last confirmed mutual contact. Five-second readiness and 30-second automatic
   work bounds remain. Fresh synchronized two-member contact can maintain an active room
   without a fixed total duration; activity by a lone member or retries cannot.

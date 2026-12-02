@@ -1,3 +1,5 @@
+import { hashInvitation } from '../../shared/invitation.js';
+import { randomInvitation } from '../../server/src/grants.js';
 import { test,expect } from '@playwright/test';
 import { Store } from '../../server/src/store.js';
 import { Grants,randomId,randomToken,tokenHash } from '../../server/src/grants.js';
@@ -17,8 +19,8 @@ async function fixture(){
  const clients:ProtocolClient[]=[];let stopped=false;
  return {store,filename,async connect(roomId:string|null){const c=await ProtocolClient.connect(`wss://127.0.0.1:${address.port}/v2/socket`,{ca:files.tls.cert,origin:`chrome-extension://${extensionId}`},roomId);clients.push(c);return c;},async stop(){if(stopped)return;stopped=true;for(const c of clients)c.close();service.close();endpoint.close();await new Promise<void>(resolve=>server.close(()=>resolve()));store.close();grants.close();},async cleanup(){await files.cleanup();}};
 }
-const actor=()=>({requestId:randomId(),installationId:randomId(),memberId:randomId(),memberToken:randomToken(),secret:randomToken()});
-async function create(f:Awaited<ReturnType<typeof fixture>>){const owner=actor(),prepare=await f.connect(null),p=await prepare.request('create.prepare',{requestId:owner.requestId,installationId:owner.installationId,memberId:owner.memberId,ownerTokenHash:tokenHash(owner.memberToken),invitationHash:tokenHash(owner.secret)});if(p.type!=='create.prepared')throw new Error('FIXTURE_PREPARE_FAILED');const client=await f.connect(p.payload.grant.roomId);await client.request('create.commit',{grant:p.payload.grant,memberToken:owner.memberToken,connectionAttempt:1});await client.activate();return {owner,client,roomId:p.payload.grant.roomId};}
+const actor=()=>({requestId:randomId(),installationId:randomId(),memberId:randomId(),memberToken:randomToken(),secret:randomInvitation()});
+async function create(f:Awaited<ReturnType<typeof fixture>>){const owner=actor(),prepare=await f.connect(null),p=await prepare.request('create.prepare',{requestId:owner.requestId,installationId:owner.installationId,memberId:owner.memberId,ownerTokenHash:tokenHash(owner.memberToken),invitationHash:hashInvitation(owner.secret)});if(p.type!=='create.prepared')throw new Error('FIXTURE_PREPARE_FAILED');const client=await f.connect(p.payload.grant.roomId);await client.request('create.commit',{grant:p.payload.grant,memberToken:owner.memberToken,connectionAttempt:1});await client.activate();return {owner,client,roomId:p.payload.grant.roomId};}
 test('actual elapsed invitation expiry and offline recovery cleanup on cold process startup',async()=>{
  test.setTimeout(650000);const active=await fixture(),offline=await fixture(),started=Date.now();let deadline=0;
  try{

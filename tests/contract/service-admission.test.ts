@@ -1,13 +1,15 @@
+import { hashInvitation } from '../../shared/invitation.js';
+import { randomInvitation } from '../../server/src/grants.js';
 import { test,expect } from '@playwright/test';
 import { tlsRoomService as fixture } from '../fixtures/tls-room-service.js';
 import { randomId,randomToken,tokenHash } from '../../server/src/grants.js';
-function actor() { return { memberId: randomId(), installationId: randomId(), requestId: randomId(), memberToken: randomToken(), invitationSecret: randomToken() }; }
+function actor() { return { memberId: randomId(), installationId: randomId(), requestId: randomId(), memberToken: randomToken(), invitationSecret: randomInvitation() }; }
 test('two independently authenticated members synchronize before paired WSS readiness; Leave revokes both', async () => {
     const f = await fixture();
     try {
         const owner = actor(), guest = actor();
         const preparer = await f.connect(null);
-        const prepared = await preparer.request('create.prepare', { requestId: owner.requestId, installationId: owner.installationId, memberId: owner.memberId, ownerTokenHash: tokenHash(owner.memberToken), invitationHash: tokenHash(owner.invitationSecret) });
+        const prepared = await preparer.request('create.prepare', { requestId: owner.requestId, installationId: owner.installationId, memberId: owner.memberId, ownerTokenHash: tokenHash(owner.memberToken), invitationHash: hashInvitation(owner.invitationSecret) });
         expect(prepared.type).toBe('create.prepared');
         if (prepared.type !== 'create.prepared')
             throw new Error('FIXTURE_PREPARE_FAILED');
@@ -39,7 +41,7 @@ test('outsiders cannot disturb a ready pair; selected malformed input requires e
     const f = await fixture();
     try {
         const owner = actor(), guest = actor(), preparer = await f.connect(null);
-        const p = await preparer.request('create.prepare', { requestId: owner.requestId, installationId: owner.installationId, memberId: owner.memberId, ownerTokenHash: tokenHash(owner.memberToken), invitationHash: tokenHash(owner.invitationSecret) });
+        const p = await preparer.request('create.prepare', { requestId: owner.requestId, installationId: owner.installationId, memberId: owner.memberId, ownerTokenHash: tokenHash(owner.memberToken), invitationHash: hashInvitation(owner.invitationSecret) });
         if (p.type !== 'create.prepared')
             throw new Error('FIXTURE_PREPARE_FAILED');
         const { grant } = p.payload;
@@ -77,7 +79,7 @@ test('20 concurrent invitation races each select at most one partner',async()=>{
  test.setTimeout(60000);let selected=0;
  for(let trial=0;trial<20;trial++){
   const f=await fixture();try{
-   const owner=actor(),preparer=await f.connect(null),prepared=await preparer.request('create.prepare',{requestId:owner.requestId,installationId:owner.installationId,memberId:owner.memberId,ownerTokenHash:tokenHash(owner.memberToken),invitationHash:tokenHash(owner.invitationSecret)});
+   const owner=actor(),preparer=await f.connect(null),prepared=await preparer.request('create.prepare',{requestId:owner.requestId,installationId:owner.installationId,memberId:owner.memberId,ownerTokenHash:tokenHash(owner.memberToken),invitationHash:hashInvitation(owner.invitationSecret)});
    if(prepared.type!=='create.prepared')throw new Error('FIXTURE_PREPARE_FAILED');const {grant}=prepared.payload,creator=await f.connect(grant.roomId);await creator.request('create.commit',{grant,memberToken:owner.memberToken,connectionAttempt:1});
    const clients=await Promise.all([f.connect(grant.roomId),f.connect(grant.roomId)]),actors=[actor(),actor()];
    const outcomes=await Promise.allSettled(clients.map((client,i)=>client.request('room.join',{requestId:actors[i]!.requestId,installationId:actors[i]!.installationId,memberId:actors[i]!.memberId,memberToken:actors[i]!.memberToken,invitationSecret:owner.invitationSecret,connectionAttempt:1})));

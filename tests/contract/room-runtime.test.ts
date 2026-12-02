@@ -20,7 +20,7 @@ test('native browser WSS clients persist invitation across closure and prove mut
         await b.goto(`chrome-extension://${second.extensionId}/harness/room.html`);
         await Promise.all([a.evaluate(() => globalThis.__fvRoomTest.startRoom()), b.evaluate(() => globalThis.__fvRoomTest.startRoom())]);
         const output = await a.evaluate(() => globalThis.__fvRoomTest.create());
-        expect(output.invitation.startsWith('FV2:')).toBe(true);
+        expect(/^[A-Z0-9]{6}$/.test(output.invitation)).toBe(true);
         expect((await a.evaluate(() => globalThis.__fvRoomTest.status())).state).toBe('waiting');
         const original = output.invitation;
         await a.evaluate(() => globalThis.__fvRoomTest.stop());

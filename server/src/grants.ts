@@ -1,8 +1,10 @@
-import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
+import { invitationRoomId, randomInvitation as generateInvitation } from '../../shared/invitation.js';
+import { randomBytes, randomFillSync, createHmac, timingSafeEqual } from 'node:crypto';
 import { ServiceFault, requireValue, isHash, isToken, capability } from '../../shared/primitives.js';
 import type { Grant } from '../../shared/service-schemas.js';
 import { hashBytes } from '../../shared/canonical.js';
 import { grant as validateGrant } from '../../shared/service-schemas.js';
+export const randomInvitation = (): string => generateInvitation(bytes => randomFillSync(bytes));
 export const randomId = (): string => randomBytes(16).toString('base64url');
 export const randomToken = (): string => randomBytes(32).toString('base64url');
 export function equalSecret(a: string, b: string): boolean {
@@ -41,7 +43,7 @@ export class Grants {
     }
     issue(request: Pick<Grant, 'requestId' | 'installationId' | 'memberId' | 'ownerTokenHash' | 'invitationHash'>): Grant {
         const issuedAt = this.checkClock();
-        const body = { v: 2 as const, purpose: 'create' as const, generation: this.epoch.generation, roomId: randomId(), ...request, issuedAt, notAfter: issuedAt + 30000 };
+        const body = { v: 2 as const, purpose: 'create' as const, generation: this.epoch.generation, roomId: invitationRoomId(request.invitationHash), ...request, issuedAt, notAfter: issuedAt + 30000 };
         return validateGrant({ ...body, mac: this.mac(body) });
     }
     valid(value: unknown): value is Grant {

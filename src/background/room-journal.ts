@@ -1,3 +1,4 @@
+import { randomInvitation, hashInvitation, invitationRoomId, INVITATION_TTL_MS } from '../../shared/invitation.js';
 import { RoomDatabase } from '../identity/database.js';
 import type { RoomDraft } from '../identity/database.js';
 import { pendingAdmission, memberRecord, endedRecord } from '../identity/room-record.js';
@@ -38,8 +39,8 @@ export class RoomJournal {
             state.ended.entries = state.ended.entries.filter(e => e.rejectUntil > now);
             requireValue(state.ended.entries.length < 128, 'CAPACITY_REACHED');
             const installation = object({ v: literal(2), id: identifier })(d.installation);
-            const secret = kind === 'create' ? randomId(32) : invitation!.secret;
-            const p: PendingAdmission = { v: 2, kind, requestId: randomId(), installationId: installation.id, memberId: randomId(), memberToken: randomId(32), invitationSecret: kind === 'create' ? secret : null, invitationHash: capabilityHash(secret), roomId: invitation?.roomId ?? null, grant: null, createdAtWall: now, attemptStartedAtWall: now, workDeadlineWall: now + 30000, safeExpiryWall: now + 600000, lastSeenWall: now, lastAttempt: 0 };
+            const secret = kind === 'create' ? randomInvitation(bytes => crypto.getRandomValues(bytes)) : invitation!.secret;
+            const p: PendingAdmission = { v: 2, kind, requestId: randomId(), installationId: installation.id, memberId: randomId(), memberToken: randomId(32), invitationSecret: kind === 'create' ? secret : null, invitationHash: hashInvitation(secret), roomId: invitation?.roomId ?? null, grant: null, createdAtWall: now, attemptStartedAtWall: now, workDeadlineWall: now + 30000, safeExpiryWall: now + INVITATION_TTL_MS, lastSeenWall: now, lastAttempt: 0 };
             d.pendingAdmission = pendingAdmission(p);
             d.ended = state.ended;
             return p;
@@ -57,7 +58,7 @@ export class RoomJournal {
             return p;
         });
     }
-    async saveGrant(requestId: string, g: Grant): Promise<PendingAdmission> { return this.pending(requestId, p => { requireValue(p.kind === 'create' && p.grant === null && g.ownerTokenHash === capabilityHash(p.memberToken), 'ATTEMPT_SUPERSEDED'); p.grant = g; p.roomId = g.roomId; }); }
+    async saveGrant(requestId: string, g: Grant): Promise<PendingAdmission> { return this.pending(requestId, p => { requireValue(p.kind === 'create' && p.grant === null && g.ownerTokenHash === capabilityHash(p.memberToken) && g.invitationHash === p.invitationHash && g.roomId === invitationRoomId(p.invitationHash), 'ATTEMPT_SUPERSEDED'); p.grant = g; p.roomId = g.roomId; }); }
     async nextAttempt(id: string): Promise<PendingAdmission | MemberRecord> {
         return this.database.atomic(d => {
             const state = read(d), record = state.pending ?? state.member;

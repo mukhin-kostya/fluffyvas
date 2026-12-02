@@ -1,4 +1,5 @@
-import { boundedValue, object, literal, identifier, hash, positive, capability, nullable, bool, checkpoint, gridState, uint, maximum, oneOf, cells, requireValue, ERROR_CODES } from './primitives.js';
+import { INVITATION_TTL_MS } from './invitation.js';
+import { boundedValue, object, literal, identifier, hash, positive, capability, nullable, bool, checkpoint, gridState, uint, maximum, oneOf, cells, requireValue, ERROR_CODES, invitationCode } from './primitives.js';
 import type { Infer, Schema } from './primitives.js';
 import { receipt } from './grid.js';
 export const grant = object({ v: literal(2), purpose: literal('create'), generation: identifier, roomId: identifier,
@@ -10,13 +11,13 @@ export type Operation = Infer<typeof operation>;
 export const connections = object({ creator: identifier, partner: identifier });
 export const roomView = object({ phase: oneOf(['waiting', 'synchronizing', 'reconnecting', 'error']), creatorId: identifier, partnerId: nullable(identifier),
     head: gridState, confirmed: gridState, creatorReceipt: nullable(receipt), partnerReceipt: nullable(receipt),
-    invitationRemainingMs: maximum(600000), pairingRemainingMs: maximum(30000), recoveryRemainingMs: maximum(600000), retryRequired: bool });
+    invitationRemainingMs: maximum(INVITATION_TTL_MS), pairingRemainingMs: maximum(30000), recoveryRemainingMs: maximum(600000), retryRequired: bool });
 export type RoomView = Infer<typeof roomView>;
 export const errorCode = oneOf(ERROR_CODES);
 export const clientRegistry = {
     'create.prepare': object({ requestId: identifier, installationId: identifier, memberId: identifier, ownerTokenHash: hash, invitationHash: hash }),
     'create.commit': object({ grant, memberToken: capability, connectionAttempt: positive }),
-    'room.join': object({ requestId: identifier, installationId: identifier, memberId: identifier, memberToken: capability, invitationSecret: capability, connectionAttempt: positive }),
+    'room.join': object({ requestId: identifier, installationId: identifier, memberId: identifier, memberToken: capability, invitationSecret: invitationCode, connectionAttempt: positive }),
     'room.resume': object({ memberId: identifier, memberToken: capability, connectionAttempt: positive, retryConsent: bool }),
     'room.end': object({ requestId: identifier, memberId: identifier, memberToken: capability, creationGrant: nullable(grant) }),
     'sync.request': object({}), 'sync.applied': object({ checkpoint }), 'draw.propose': operation,
@@ -33,7 +34,7 @@ export const serverRegistry = {
     'canvas.confirmed': object({ checkpoint }),
     'presence.challenge': object({ roundId: identifier, nonce: identifier, prefix: checkpoint, connections, remainingMs: maximum(5000) }),
     'presence.result': object({ nonce: identifier, ready: bool, roundId: nullable(identifier), prefix: nullable(checkpoint), connections: nullable(connections), validForMs: maximum(5000), recoveryRemainingMs: maximum(600000), code: nullable(errorCode) }),
-    'room.state': object({ state: oneOf(['waiting', 'synchronizing', 'reconnecting', 'error']), code: nullable(errorCode), invitationRemainingMs: maximum(600000), recoveryRemainingMs: maximum(600000) }),
+    'room.state': object({ state: oneOf(['waiting', 'synchronizing', 'reconnecting', 'error']), code: nullable(errorCode), invitationRemainingMs: maximum(INVITATION_TTL_MS), recoveryRemainingMs: maximum(600000) }),
     'room.ended': object({ outcome: oneOf(['deleted', 'already-ended']) }),
     'ack': object({ requestType: oneOf(['sync.applied', 'presence.answer']) }), 'error': object({ code: errorCode }),
 } as const;

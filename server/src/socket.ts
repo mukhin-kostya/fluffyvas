@@ -43,7 +43,7 @@ export class Peer {
     private closeTimer: ReturnType<typeof setTimeout> | null = null;
     private flushTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly authTimer: ReturnType<typeof setTimeout>;
-    constructor(readonly socket: WebSocket, readonly control: boolean, private readonly hooks: SocketHooks, private readonly globalMessages: Bucket, private readonly onAuthenticate: () => void) {
+    constructor(readonly socket: WebSocket, readonly control: boolean, private readonly hooks: SocketHooks, private readonly globalMessages: Bucket, private readonly onAuthenticate: () => void, private readonly admitInvitation: () => boolean = () => true) {
         this.authTimer = setTimeout(() => this.fail('TIMEOUT'), 5000);
         socket.on('message', (bytes, isBinary) => this.receive(bytes, isBinary));
         socket.on('error', error => {
@@ -84,6 +84,11 @@ export class Peer {
                 requireValue(frame.connectionId === null && ['create.prepare', 'create.commit', 'room.join', 'room.resume', 'room.end'].includes(frame.type), 'PROTOCOL_VIOLATION');
                 requireValue(this.control ? frame.type === 'room.end' : frame.type !== 'room.end', 'PROTOCOL_VIOLATION');
                 this.roomId = frame.roomId;
+                if ((frame.type === 'create.prepare' || frame.type === 'room.join') && !this.admitInvitation()) {
+                    this.error(frame, 'RATE_LIMITED');
+                    this.end();
+                    return;
+                }
             }
             else
                 requireValue(frame.connectionId === this.id && frame.roomId === this.roomId && this.authenticated, 'PROTOCOL_VIOLATION');
@@ -221,6 +226,7 @@ export class Endpoint {
     private readonly limits: OpeningLimits;
     private readonly messages: Bucket;
     private readonly controlMessages: Bucket;
+    private readonly invitations: Bucket;
     private ordinary = 0;
     private controls = 0;
     private unauthenticated = 0;
@@ -228,6 +234,8 @@ export class Endpoint {
         this.limits = new OpeningLimits(now);
         this.messages = new Bucket(500, 1000, now);
         this.controlMessages = new Bucket(8, 16, now);
+        // Shared across sockets and sources; new connections cannot reset guessing limits.
+        this.invitations = new Bucket(1, 16, now);
         this.wss = new WebSocketServer({ ...TRANSPORT_OPTIONS, handleProtocols: protocols => protocols.has('fluffyvas.v2.control') ? 'fluffyvas.v2.control' : protocols.has('fluffyvas.v2') ? 'fluffyvas.v2' : false });
         this.wss.on('error', () => { });
         server.on('upgrade', (req, socket, head) => {
@@ -278,7 +286,7 @@ export class Endpoint {
                         countedUnauth = false;
                         this.unauthenticated--;
                     }
-                });
+                }, () => this.invitations.take());
                 this.peers.add(peer);
             });
         });

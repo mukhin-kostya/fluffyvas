@@ -17,7 +17,7 @@ The page has no extension-service endpoint credentials. Its isolated shell owns 
 
 Every service frame is bounded UTF-8 text with an exact closed schema and directional sequence number. Unknown types/fields, malformed numbers, duplicate/prototype keys and invalid capabilities fail before effects. Bounded semantic digests suppress exact duplicates and reject altered repeats. No frame contains executable commands, URLs or generic storage keys. The single build-time WSS destination is independent of invitation input.
 
-Create preparation binds a short-lived signed grant to one request and fresh process generation. Commit atomically consumes its creation authorization. A missing committed room cannot be silently recreated. One single-use ten-minute bearer invitation selects the first eligible other installation; two independent private member tokens authorize subsequent access. Origin is an extra gate, not room authentication or proof of a person's identity. A separate bounded control socket authenticates either member's Leave even when ordinary work is full.
+Create preparation binds a short-lived signed grant to one request and fresh process generation. Commit atomically consumes its creation authorization. A missing committed room cannot be silently recreated. One single-use five-minute, six-character bearer invitation selects the first eligible other installation; two independent private member tokens authorize subsequent access. Origin is an extra gate, not room authentication or proof of a person's identity. A separate bounded control socket authenticates either member's Leave even when ordinary work is full.
 
 Initial snapshots must be applied before both current connections answer a pinned paired challenge. Connected means fresh correlated proof, not an open socket. Proof expires at its original five-second issuance deadline; only fresh mutual contact renews ten-minute recovery. Lone activity, retries, reads and repeated answers cannot renew it. Restarts preserve membership/head/receipts but require new synchronization and volatile proof.
 
@@ -26,3 +26,24 @@ The service serializes accepted changes in one global revision order. Each membe
 Either member's acknowledged Leave deletes the current service room and revokes both. Local Leave clears managed authority first, even offline. An unreachable service result remains unconfirmed and expires under its unchanged deadline. Fixed bounded non-content replay markers prevent resurrection; terminal output clears cached canvas/invitation results without reusing wire numbers. Expired/corrupt storage is never served as valid state. No drawing history/export/backup is managed by the app. Host exclusions and forensic limits are in [operations](server-operations.md).
 
 WSS encrypts transport to a trusted content-processing service; it does not hide drawings or addresses from its operator. External invitations/messages/clipboard copies are outside managed deletion. Reports contain only fixed error enums and aggregate counts/timings; no raw exception/payload/DOM diagnostics or CI artifacts are retained.
+
+
+Invitation generation uses cryptographic random bytes with rejection sampling over A–Z
+and 0–9. The six-character code is hashed as SHA256 of compact JSON
+`[2,"invitation",code]`; the first16 digest bytes, encoded as canonical base64url, locate
+the room without adding a lookup message. Room IDs are public locators, not access tokens.
+Creation rejects locator collisions against rooms, prepare records and end markers; a
+failed reservation has no room effects and allows a new Create action. The service
+retains only the code hash; the creator retains the code in its trusted local journal.
+The guest normalizes outer ASCII whitespace and lowercase input, then sends the exact
+uppercase code in the existing room.join schema over WSS. Member tokens remain32 random
+bytes and are independent of this shorter, lower-entropy bearer code.
+
+Creation preparation and every new join share a service-wide16-attempt burst budget
+replenishing at one attempt per second, before admission or room effects; new sockets/sources cannot reset it. Exact
+frame duplicates use the cached result. Existing per-source opening limits and local
+five-invalid-joins/minute controls remain. Preparation is included because collision rejection could otherwise reveal guessed codes.
+Resume, drawing and reserved Leave do not
+consume the code budget. Exhaustion returns correlated RATE_LIMITED and closes only the
+unadmitted socket. A short code is guessable in principle; this is bounded online
+admission, not account authentication or verified partner identity.

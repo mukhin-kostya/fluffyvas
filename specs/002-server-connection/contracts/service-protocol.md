@@ -28,7 +28,8 @@ maps, executable values or remote URLs are accepted.
 
 | Primitive | Exact form |
 | --- | --- |
-| Id | Canonical unpadded base64url16 random bytes,22 characters |
+| Id | Canonical unpadded base64url16 bytes,22 characters; random except the derived room locator |
+| InvitationCode | Exactly6 ASCII characters A–Z/0–9 |
 | Token | Canonical unpadded base64url32 random bytes,43 characters |
 | Hash |64 lowercase hexadecimal characters, SHA-256 |
 | U53 / Positive | Integer0..9007199254740991 / same excluding0; no fractional/exponent tokens or wrap |
@@ -51,10 +52,26 @@ Connection attempts are excluded from semantic hashes; raw Token hashing means S
 of its decoded32 bytes. An end request is idempotent by terminal room state; its requestId
 correlates the local intent and does not authorize new room creation.
 
-Invitation display format is exactly `FV2:<roomId>.<secret>` (70 ASCII characters).
-Pasted input cap256 UTF-8 bytes; trim outer ASCII space/tab/CR/LF only, then require
-canonical syntax. The secret is random Token. It is not a member credential. Never put
-it in a URL, DOM outside the trusted popup, logs or error text.
+Invitation display format is exactly6 uppercase ASCII letters/digits (InvitationCode).
+Pasted input cap256 UTF-8 bytes; trim outer ASCII space/tab/CR/LF only, require6 ASCII
+letters/digits, and normalize lowercase to uppercase. Generation uses cryptographic bytes
+with rejection sampling (accept bytes below252, map modulo36) without modulo bias.
+invitationHash=SHA256 of compact JSON `[2,"invitation",code]`; roomId is canonical base64url
+of its first16 bytes. It is a public locator, not a member credential. Before issuing a
+grant, reject a locator already held by a room, prepare record or end marker, with
+INVITATION_UNAVAILABLE and no effects; a new Create action samples another code.
+The code expires300000ms after room creation, is consumed on first eligible join and is
+not renewed by reads/copy/resume. Established member Tokens remain independently random.
+Never put codes in a URL, DOM outside the trusted popup, logs or error text.
+
+Each create.prepare and initial room.join, including a rejected collision/guess or
+selected-join repeat, consumes one service-wide token (burst16, refill1/second) before admission. Reconnecting/distributed
+sources cannot reset that budget. Exact frame duplicates use cached replies without an
+extra charge. Return correlated RATE_LIMITED, close only that unadmitted socket and leave
+room state untouched on exhaustion. Preparation shares this budget because collision errors must not become an unlimited
+code-existence oracle. Existing per-source opening budgets still apply.
+Resume, drawing and control Leave have independent existing budgets. This bounds online
+guessing of a lower-entropy bearer code; it does not establish human identity.
 
 ## Envelope, opening and numbering
 
@@ -106,7 +123,7 @@ hash:Hash,cells:Cells|null}`. Cells are present only for an unconfirmed accepted
 RoomView is exactly `{phase,creatorId,partnerId,head,confirmed,creatorReceipt,partnerReceipt,
 invitationRemainingMs,pairingRemainingMs,recoveryRemainingMs,retryRequired}`: phase is
 waiting/synchronizing/reconnecting/error; creatorId:Id, partnerId:Id|null; head/confirmed:
-GridState; receipts:Receipt|null; first/last remaining values are U53<=600000, pairing<=30000;
+GridState; receipts:Receipt|null; invitation remaining is U53<=300000, recovery<=600000, pairing<=30000;
 retryRequired:Boolean for the authenticated recipient. No raw invitation/member secret.
 
 Error is one literal: INVALID_INPUT, INVITATION_UNAVAILABLE, SELF_JOIN, ALREADY_ACTIVE,
@@ -123,7 +140,7 @@ Payloads below are exact. Role is derived from successful authentication, not ca
 | --- | --- | --- |
 | create.prepare | Opening, explicit create intent | {requestId:Id,installationId:Id,memberId:Id,ownerTokenHash:Hash,invitationHash:Hash} |
 | create.commit | Opening, original unexpired current-generation Grant | {grant:Grant,memberToken:Token,connectionAttempt:Positive} |
-| room.join | Opening, unused invitation or exact selected-join repeat | {requestId:Id,installationId:Id,memberId:Id,memberToken:Token,invitationSecret:Token,connectionAttempt:Positive} |
+| room.join | Opening, unused invitation or exact selected-join repeat | {requestId:Id,installationId:Id,memberId:Id,memberToken:Token,invitationSecret:InvitationCode,connectionAttempt:Positive} |
 | room.resume | Opening, existing selected member | {memberId:Id,memberToken:Token,connectionAttempt:Positive,retryConsent:Boolean} |
 | room.end | Opening CONTROL only | {requestId:Id,memberId:Id,memberToken:Token,creationGrant:Grant\|null} |
 | sync.request | Bound current data member | {} |
@@ -136,7 +153,7 @@ For create.prepare roomId=null; all other requests carry the selected roomId. On
 require grant.roomId=envelope roomId and SHA256(raw decoded memberToken)=ownerTokenHash.
 On a selected-guest repeat, FIRST authenticate its stored member token/request binding,
 even after invitationHash was cleared. Otherwise, a new join requires
-SHA256(invitationSecret)=stored invitationHash, distinct installation/member and a free
+hashInvitation(invitationSecret)=stored invitationHash, distinct installation/member and a free
 partner slot. In the same transaction bind guest token hash, semantic
 request digest,30s pairing deadline and lastAttempt; remove invitationHash. A selected
 repeat authenticates the same member token/request binding without reopening invitation
@@ -157,7 +174,7 @@ stored retry barrier. Never initialize missing rooms on join/resume.
 | canvas.confirmed | null | {checkpoint:Checkpoint} |
 | presence.challenge | null | {roundId:Id,nonce:Id,prefix:Checkpoint,connections:Connections,remainingMs:Positive<=5000} |
 | presence.result | presence.request | {nonce:Id,ready:Boolean,roundId:Id\|null,prefix:Checkpoint\|null,connections:Connections\|null,validForMs:U53<=5000,recoveryRemainingMs:U53<=600000,code:Error\|null} |
-| room.state | null | {state:waiting-or-synchronizing-or-reconnecting-or-error,code:Error\|null,invitationRemainingMs:U53<=600000,recoveryRemainingMs:U53<=600000} |
+| room.state | null | {state:waiting-or-synchronizing-or-reconnecting-or-error,code:Error\|null,invitationRemainingMs:U53<=300000,recoveryRemainingMs:U53<=600000} |
 | room.ended | end or null notification | {outcome:deleted-or-already-ended} |
 | ack | sync.applied/presence.answer | {requestType:sync.applied-or-presence.answer} |
 | error | request or null fatal | {code:Error} |

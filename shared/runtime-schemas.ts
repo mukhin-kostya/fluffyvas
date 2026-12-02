@@ -1,4 +1,5 @@
-import { boundedValue, object, literal, identifier, capability, hash, uint, positive, nullable, bool, maximum, oneOf, text, pixels, list, requireValue, ERROR_CODES, parseInvitation } from './primitives.js';
+import { INVITATION_TTL_MS } from './invitation.js';
+import { boundedValue, object, literal, identifier, capability, hash, uint, positive, nullable, bool, maximum, oneOf, text, pixels, list, requireValue, ERROR_CODES, invitationCode } from './primitives.js';
 import type { Infer } from './primitives.js';
 import type { Frame } from './runtime-types.js';
 const fraction = (v: unknown): number => { requireValue(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1); return v; };
@@ -8,7 +9,7 @@ export const lease = object({ leaseId: capability, expiresInMs: maximum(5000) })
 export const LOCAL_CODES = [...ERROR_CODES, 'INVALID_INVITATION', 'STALE_ATTEMPT', 'INVALID_MESSAGE', 'UNAUTHORIZED', 'CHANNEL_CLOSED', 'BUSY', 'SITE_ACCESS_REQUIRED', 'SITE_ACCESS_UNAVAILABLE'] as const;
 export const localError = oneOf(LOCAL_CODES);
 export type LocalError = Infer<typeof localError>;
-export const status = object({ state: oneOf(['not-connected', 'creating', 'waiting', 'joining', 'synchronizing', 'connected', 'reconnecting', 'error']), error: nullable(localError), siteAccess: oneOf(['granted', 'not-granted', 'unsupported', 'unknown', 'no-active-page']), drawingEnabled: bool, paletteEnabled: bool, retryRequired: bool, discardedUnsent: bool, proofExpiresInMs: maximum(5000), invitationRemainingMs: maximum(600000), recoveryRemainingMs: maximum(600000), generationWaitMs: maximum(60000), invalidJoinWaitMs: maximum(60000), pendingCells: maximum(512), deletion: oneOf(['none', 'local-only', 'acknowledged', 'failed']) });
+export const status = object({ state: oneOf(['not-connected', 'creating', 'waiting', 'joining', 'synchronizing', 'connected', 'reconnecting', 'error']), error: nullable(localError), siteAccess: oneOf(['granted', 'not-granted', 'unsupported', 'unknown', 'no-active-page']), drawingEnabled: bool, paletteEnabled: bool, retryRequired: bool, discardedUnsent: bool, proofExpiresInMs: maximum(5000), invitationRemainingMs: maximum(INVITATION_TTL_MS), recoveryRemainingMs: maximum(600000), generationWaitMs: maximum(60000), invalidJoinWaitMs: maximum(60000), pendingCells: maximum(512), deletion: oneOf(['none', 'local-only', 'acknowledged', 'failed']) });
 export const canvas = object({ roomId: identifier, roomEpoch: positive, revision: uint, hash, pixels, confirmedRevision: uint, confirmedHash: hash, confirmedPixels: pixels });
 const viewShape = object({ canvas: nullable(canvas), status, preferences, lease: nullable(lease) });
 export const viewState = (v: unknown) => {
@@ -71,13 +72,9 @@ export const runtimeRegistry = {
 export type RoomRequest = Frame<typeof runtimeRegistry>;
 export type RoomPayload<K extends keyof typeof runtimeRegistry> = Infer<(typeof runtimeRegistry)[K]>;
 const invitationResult = (v: unknown) => {
-    const result = object({ invitation: nullable(text(70)), expiresInMs: maximum(600000) })(v);
+    const result = object({ invitation: nullable(invitationCode), expiresInMs: maximum(INVITATION_TTL_MS) })(v);
     if (result.invitation === null)
         requireValue(result.expiresInMs === 0);
-    else {
-        requireValue(result.invitation.length === 70);
-        parseInvitation(result.invitation);
-    }
     return result;
 };
 const leaveResult = object({ localCleared: literal(true), remoteDeletion: oneOf(['acknowledged', 'unconfirmed']) });

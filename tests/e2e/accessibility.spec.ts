@@ -8,7 +8,7 @@ test('named popup sharing/copy/cancel/site controls work from the keyboard witho
     const popup = await extension.context.newPage(); await popup.goto(`chrome-extension://${extension.extensionId}/popup/index.html`);
     const consent = popup.getByRole('checkbox', { name: 'I understand how sharing works' }); await consent.focus(); await consent.press('Space'); await expect(consent).toBeChecked();
     const create = popup.getByRole('button', { name: 'Create invitation', exact: true }); await expect(create).toBeEnabled(); await create.press('Enter');
-    await expect.poll(() => popup.getByLabel('Your private invitation', { exact: true }).inputValue().then(value => value.startsWith('FV2:'))).toBe(true);
+    await expect.poll(() => popup.getByLabel('Your private invitation', { exact: true }).inputValue().then(value => /^[A-Z0-9]{6}$/.test(value))).toBe(true);
     await popup.evaluate(() => {
       Reflect.set(globalThis, '__copyIntents', 0);
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => {
@@ -27,7 +27,7 @@ test('named popup sharing/copy/cancel/site controls work from the keyboard witho
     await expect(popup.getByRole('alert')).toBeHidden(); expect(host.frames().length).toBe(1);
     await popup.getByLabel('Invitation from your partner').pressSequentially('invalid');
     await popup.getByRole('button', { name: 'Join room', exact: true }).press('Enter');
-    await expect(popup.getByRole('alert')).toHaveText('This invitation is not valid. Paste the complete FV2: invitation.');
+    await expect(popup.getByRole('alert')).toHaveText('This invitation is not valid. Enter the 6-letter-or-digit invitation code.');
   } finally { await extension.close(); await fixture.close();await service.close(); }
 });
 test('palette, movement, Retry and Leave have keyboard actions and textual status in the bound frame', async () => {

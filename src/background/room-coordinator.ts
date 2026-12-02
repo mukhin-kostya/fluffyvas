@@ -1,3 +1,4 @@
+import { parseInvitation } from '../../shared/invitation.js';
 import { RoomDatabase } from '../identity/database.js';
 import { RoomExpiry, conservativeDeadline } from '../identity/room-expiry.js';
 import { RoomRecovery } from './room-recovery.js';
@@ -6,7 +7,7 @@ import type { PendingAdmission, MemberRecord } from '../identity/room-record.js'
 import { RoomAdmissionStore } from '../identity/local-admission.js';
 import { WssClient } from './wss-client.js';
 import type { ServerFrame, RoomView } from '../../shared/service-schemas.js';
-import { requireValue, ServiceFault, parseInvitation } from '../../shared/primitives.js';
+import { requireValue, ServiceFault } from '../../shared/primitives.js';
 import type { ErrorCode, Checkpoint } from '../../shared/primitives.js';
 import type { RoomStatus } from '../../shared/runtime-schemas.js';
 import { randomId } from '../protocol/validation.js';
@@ -153,9 +154,19 @@ export class RoomCoordinator {
             return { invitation: value.invitation, expiresInMs: value.expiresInMs };
         }
         catch (e) {
-            if (epoch === this.epoch)
-                this.fault(codeOf(e), !!(this.pending || this.member));
-            throw e;
+            let failure = e;
+            if (epoch === this.epoch) {
+                try {
+                    if (codeOf(e) === 'INVITATION_UNAVAILABLE' && this.pending && !this.pending.grant) {
+                        await this.journal.abandon(this.pending.requestId);
+                        this.current(epoch);
+                        this.pending = null;
+                    }
+                } catch (error) { failure = error; }
+                if (epoch === this.epoch)
+                    this.fault(codeOf(failure), !!(this.pending || this.member));
+            }
+            throw failure;
         }
         finally {
             if (epoch === this.epoch)
@@ -220,7 +231,7 @@ export class RoomCoordinator {
             if (epoch === this.epoch) {
                 const code = codeOf(e);
                 await this.rejectInvalid();
-                if (['INVITATION_UNAVAILABLE', 'SELF_JOIN'].includes(code) && this.pending) {
+                if (['INVITATION_UNAVAILABLE', 'SELF_JOIN', 'RATE_LIMITED'].includes(code) && this.pending) {
                     const requestId = this.pending.requestId;
                     const data = this.data;
                     this.data = null;
@@ -664,7 +675,7 @@ export class RoomCoordinator {
             if (m?.invitationSecret && m.invitationExpiresAt && m.invitationExpiresAt > now) {
                 const remaining = Math.min(m.invitationExpiresAt - now, this.expiry.remaining(m));
                 if (remaining > 0)
-                    return { invitation: `FV2:${m.roomId}.${m.invitationSecret}`, expiresInMs: remaining };
+                    return { invitation: m.invitationSecret, expiresInMs: remaining };
             }
         }
         catch { }

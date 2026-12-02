@@ -6,7 +6,7 @@ A small shared pixel canvas for two people, available over your current authoriz
 
 The extension uses TypeScript, native canvas and a worker-owned WSS connection. A separate self-hosted Node service orders changes and retains the current canvas for bounded recovery. There are no accounts, direct-connection fallback, React or hosted-provider dependency.
 
-Create one private invitation, send it through your chosen channel, and let the second person join. No reply code is needed. Anyone holding an unused invitation can join first. Invitations expire after ten minutes; established rooms expire ten minutes after the last confirmed mutual contact. Either participant can Leave to end the room.
+Create one private six-character invitation code (`A–Z` and `0–9`), send it through your chosen channel, and let the second person join. No reply code is needed. Anyone holding an unused invitation can join first. Invitations expire after five minutes; established rooms expire ten minutes after the last confirmed mutual contact. Either participant can Leave to end the room.
 
 WSS encrypts each connection to the service. The service sees canvas content and network addresses; this is not end-to-end encryption or identity verification. Service messages cannot control pages, permissions, clipboard, navigation or local settings. Optional page access is granted through Chrome for sites you choose.
 
@@ -45,6 +45,8 @@ npm run test:performance
 The functional pipeline includes schemas, SQLite/TLS, native extension contracts, browsing, scripted same-path upgrades and package-policy checks. Fixtures own disposable profiles/storage and a private loopback service. They do not demonstrate public hosting or usability with real participants. `npm run test:release` separately observes a real ten-minute retention interval.
 
 The opt-in `npm run test:public` builds/audits the production package and exercises the configured public WSS service with two disposable browser profiles. It requires explicit authorized endpoint/extension-ID inputs; without them it reports unperformed before contacting anything. See the [validation guide](specs/002-server-connection/quickstart.md) for setup. This does not replace two physical computers or participant observations.
+
+After updating to six-character invitations, reload the extension on both computers and create a fresh code. Previous long `FV2:` invitations are no longer accepted.
 
 ## How to run the server
 

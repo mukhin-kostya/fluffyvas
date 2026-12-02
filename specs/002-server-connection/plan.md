@@ -270,3 +270,24 @@ choice only for the shared host; no plaintext transport, generic HTTP applicatio
 new extension authority or provider recovery history is introduced. ACME uses webroot
 instead of stopping the site for standalone challenges. Renewal verifies both Node and
 nginx contexts; existing direct-TLS launches remain supported.
+
+
+## Six-character invitations — owner update, 2026-12-02
+
+Use `shared/invitation.ts` for cryptographic rejection sampling, strict normalized input,
+a domain-separated code hash and its deterministic16-byte room locator. Keep the existing
+closed create/commit/join flow and independent32-byte member tokens, avoiding an extra
+lookup round trip. Reserve code-derived locators atomically against retained rooms,
+prepares and ends; collision rejection releases the local uncommitted intent so Create
+can sample again. New invitations and local pending intents last300000ms. Established
+room recovery and non-content replay metadata retain their separate ten-minute limits.
+Read old stored invitation timestamps for established-room compatibility while clamping
+waiting expiry to createdAt+300000. Old long pending codes are cleared locally.
+
+Enforce one server-wide create.prepare/initial-join budget:16 burst, one token/second across sockets and
+sources, in addition to existing per-source opens and local invalid-input controls.
+Duplicates replay cached responses; rejected budget checks do not affect room state.
+Resume/drawing/Leave keep independent budgets. Verify exact expiry, unchanged deadlines
+on reopen/resume, collision rejection, canonical code syntax, unbiased sampling, exhausted
+budget across peers, reserved Leave, full pairing/drawing/recovery, and the actual public
+endpoint after deployment. Update both clients together; old FV2 display codes are invalid.

@@ -1,3 +1,5 @@
+import { hashInvitation } from '../../shared/invitation.js';
+import { randomInvitation } from '../../server/src/grants.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -36,8 +38,8 @@ for (const failure of ['output-pressure', 'invalid-input', 'message-flood'] as c
             const address = server.address(); assert.ok(address && typeof address !== 'string');
             const port = address.port;
             async function room() {
-                const token = randomToken(), secret = randomToken();
-                const grant = service.admission.prepare({ requestId: randomId(), installationId: randomId(), memberId: randomId(), ownerTokenHash: tokenHash(token), invitationHash: tokenHash(secret) });
+                const token = randomToken(), secret = randomInvitation();
+                const grant = service.admission.prepare({ requestId: randomId(), installationId: randomId(), memberId: randomId(), ownerTokenHash: tokenHash(token), invitationHash: hashInvitation(secret) });
                 service.admission.commit(grant.roomId, { grant, memberToken: token, connectionAttempt: 1 });
                 const guestToken = randomToken(), guestId = randomId();
                 service.admission.join(grant.roomId, { requestId: randomId(), installationId: randomId(), memberId: guestId, memberToken: guestToken, invitationSecret: secret, connectionAttempt: 1 });

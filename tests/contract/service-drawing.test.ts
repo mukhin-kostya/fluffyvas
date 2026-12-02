@@ -1,11 +1,13 @@
+import { hashInvitation } from '../../shared/invitation.js';
+import { randomInvitation } from '../../server/src/grants.js';
 import { test,expect } from '@playwright/test';
 import { tlsRoomService } from '../fixtures/tls-room-service.js';
 import { randomId,randomToken,tokenHash } from '../../server/src/grants.js';
 import { operationHash } from '../../shared/canonical.js';
 test('real WSS acceptance stays pending until both apply; semantic repeats do not draw again while locked',async()=>{
  const f=await tlsRoomService();try{
-  const owner={requestId:randomId(),installationId:randomId(),memberId:randomId(),token:randomToken(),secret:randomToken()},guest={requestId:randomId(),installationId:randomId(),memberId:randomId(),token:randomToken()};
-  const preparer=await f.connect(null),prepared=await preparer.request('create.prepare',{requestId:owner.requestId,installationId:owner.installationId,memberId:owner.memberId,ownerTokenHash:tokenHash(owner.token),invitationHash:tokenHash(owner.secret)});if(prepared.type!=='create.prepared')throw new Error('FIXTURE_PREPARE_FAILED');const {grant}=prepared.payload;
+  const owner={requestId:randomId(),installationId:randomId(),memberId:randomId(),token:randomToken(),secret:randomInvitation()},guest={requestId:randomId(),installationId:randomId(),memberId:randomId(),token:randomToken()};
+  const preparer=await f.connect(null),prepared=await preparer.request('create.prepare',{requestId:owner.requestId,installationId:owner.installationId,memberId:owner.memberId,ownerTokenHash:tokenHash(owner.token),invitationHash:hashInvitation(owner.secret)});if(prepared.type!=='create.prepared')throw new Error('FIXTURE_PREPARE_FAILED');const {grant}=prepared.payload;
   const a=await f.connect(grant.roomId);await a.request('create.commit',{grant,memberToken:owner.token,connectionAttempt:1});await a.activate();
   const b=await f.connect(grant.roomId);await b.request('room.join',{requestId:guest.requestId,installationId:guest.installationId,memberId:guest.memberId,memberToken:guest.token,invitationSecret:owner.secret,connectionAttempt:1});await b.activate();await Promise.all([a.waitReady(),b.waitReady()]).catch(()=>{});expect([a.ready,b.ready,a.lastError,b.lastError,f.store.getRoom(grant.roomId)?.phase]).toEqual([true,true,null,null,'established']);
   b.pauseApplied=true;
