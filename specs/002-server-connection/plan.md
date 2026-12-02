@@ -291,3 +291,23 @@ Resume/drawing/Leave keep independent budgets. Verify exact expiry, unchanged de
 on reopen/resume, collision rejection, canonical code syntax, unbiased sampling, exhausted
 budget across peers, reserved Leave, full pairing/drawing/recovery, and the actual public
 endpoint after deployment. Update both clients together; old FV2 display codes are invalid.
+
+
+## Site permission button repair — 2026-12-02
+
+Replace queued addHostAccessRequest with a direct popup permissions.request call in the
+trusted click stack. Cache only the active normal tab ID/origin before enabling Allow;
+refresh/invalidate that selection on tab/window/navigation events and show the origin.
+Add narrowly scoped activeTab so invoking the toolbar action exposes the current URL
+without broad tabs/history access. Keep optional HTTP(S) hosts and never request an
+all-sites grant. The worker must still require persistent optional host permission;
+activeTab alone does not permit mounting or authorize a shell/overlay. The existing
+empty-payload site.requestAccess runtime command verifies permission and injects only
+the current authorized document; it no longer opens a browser request.
+
+Report denial or API failure explicitly across view polling, leave the room intact and
+offer retry. Restricted pages remain disabled. Browser regressions must invoke the real
+toolbar popup and click the app button; earlier fixtures activated optional permissions
+directly and concealed the broken user flow. Chrome's own management API may preapprove
+the dialog in disposable profiles, but the app must perform the optional permission
+activation from the actual trusted button click. Keep test-only CDP flags out of builds.

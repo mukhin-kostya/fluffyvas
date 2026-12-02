@@ -8,7 +8,7 @@ const manifest = JSON.parse(await readFile(path.join(root, 'manifest.json'), 'ut
 const endpoint = serviceEndpoint(process.env.SERVICE_ORIGIN);
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.minimum_chrome_version, '133');
-assert.deepEqual(manifest.permissions, ['storage', 'scripting']);
+assert.deepEqual(manifest.permissions, ['storage', 'scripting', 'activeTab']);
 assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
 assert.equal(manifest.host_permissions, undefined);
 const sourceManifest = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'));

@@ -12,6 +12,7 @@ export async function launchExtension(testBuild = false, override?: string): Pro
   const launch = () => chromium.launchPersistentContext(profile, {
       channel: 'chromium', headless: true,
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`,
+        '--enable-unsafe-extension-debugging', // Disposable profiles: trigger the real toolbar action through CDP.
         '--window-size=1000,900'],
       viewport: null,
   });

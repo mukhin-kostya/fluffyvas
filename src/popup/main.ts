@@ -3,12 +3,14 @@ import { RoomRuntimeClient } from '../protocol/runtime-client.js';
 import type { RoomRequest, RoomPayload, RoomViewState, LocalError } from '../../shared/runtime-schemas.js';
 import { roomLabels, roomErrors } from './copy.js';
 import { StatusDeadline, systemClock } from '../protocol/clock.js';
-import { siteStatus } from './site-access.js';
+import { siteStatus, activeSiteTarget, requestSiteAccess } from './site-access.js';
+import type { SiteTarget } from './site-access.js';
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const incoming = el<HTMLTextAreaElement>('incoming'), outgoing = el<HTMLTextAreaElement>('outgoing'), consent = el<HTMLInputElement>('consent');
 const proof = new StatusDeadline();
 let state: RoomViewState | null = null, opened = false, busy = false, polling = false, intent = 0, restoring = false, deadline = 0, actionError: LocalError | null = null;
 let inputError = false;
+let siteTarget: SiteTarget | null = null, siteBusy = false, siteTargetEpoch = 0;
 const client = new RoomRuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v2' }), message => {
     if (message.type === 'view.state')
         apply(message.payload.state);
@@ -35,6 +37,12 @@ function render() {
     el('countdown').textContent = outgoing.value ? `${Math.max(0, Math.ceil((deadline - systemClock.now()) / 1000))}s remaining` : '';
     el('site-status').textContent = siteStatus(s?.siteAccess ?? 'unknown');
     el<HTMLButtonElement>('site').textContent = s?.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
+    el<HTMLButtonElement>('site').disabled = !opened || busy || siteBusy || !siteTarget;
+    el('site-origin').textContent = siteTarget?.origin ?? '';
+    el('site-help').textContent = siteBusy ? 'Approve or decline Chrome’s permission request.' : !siteTarget
+        ? 'Open a regular website, then click FluffyVas in Chrome’s toolbar.'
+        : s?.siteAccess === 'granted' ? 'Site access is granted. Show the canvas on the current page.'
+        : 'Allow access to this site in Chrome’s permission dialog. Declining keeps your room connected.';
     el('leave-help').textContent = s?.deletion === 'acknowledged' ? 'The service acknowledged deletion of this room. Copies already made outside FluffyVas remain outside its control.' : s?.deletion === 'failed' ? 'Local clearing was not confirmed. Retry Leave.' : s?.deletion === 'local-only' ? 'This device was cleared. Service deletion is unconfirmed; retained service data expires within 10 minutes of last mutual contact, or sooner before connection.' : 'Leave clears this device. When the service is unreachable, remote deletion cannot be confirmed; retained room data expires within its original deadline.';
     el('leave-help').hidden = phase === 'not-connected' && s?.deletion === 'none';
 }
@@ -45,6 +53,10 @@ function apply(next: RoomViewState, issuedAt?: number) {
         proof.invalidate();
     if (actionError === next.status.error || (!inputError && next.status.error === null))
         actionError = null;
+    if (next.status.siteAccess === 'granted' && (actionError === 'SITE_ACCESS_REQUIRED' || actionError === 'SITE_ACCESS_UNAVAILABLE')) {
+        actionError = null;
+        inputError = false;
+    }
     const terminal = state && state.status.state !== 'not-connected' && next.status.state === 'not-connected';
     if (terminal) {
         ++intent;
@@ -165,7 +177,54 @@ click('accept', () => { void action('room.join', { consent: true, invitation: in
 click('leave', () => { void action('session.leave', {}); });
 click('cancel', () => { void action('room.cancel', {}); });
 click('retry', () => { void action('session.retry', {}); });
-click('site', () => { void action('site.requestAccess', {}); });
+click('site', () => {
+    if (!opened || busy || siteBusy || !siteTarget)
+        return;
+    if (state?.status.siteAccess === 'granted') {
+        void action('site.requestAccess', {});
+        return;
+    }
+    siteBusy = true;
+    actionError = null;
+    inputError = false;
+    render();
+    try {
+        void requestSiteAccess(siteTarget).then(async granted => {
+            if (granted)
+                await action('site.requestAccess', {});
+            else {
+                actionError = 'SITE_ACCESS_REQUIRED';
+                inputError = true;
+            }
+        }).catch(() => {
+            actionError = 'SITE_ACCESS_UNAVAILABLE';
+            inputError = true;
+        }).finally(() => { siteBusy = false; render(); void refresh(); });
+    } catch {
+        siteBusy = false;
+        actionError = 'SITE_ACCESS_UNAVAILABLE';
+        inputError = true;
+        render();
+    }
+});
+
+async function refreshSiteTarget(): Promise<void> {
+    const epoch = ++siteTargetEpoch;
+    siteTarget = null;
+    render();
+    try {
+        const target = await activeSiteTarget();
+        if (epoch === siteTargetEpoch) siteTarget = target;
+    } catch { /* Restricted/closing tabs stay unavailable. */ }
+    if (epoch === siteTargetEpoch) render();
+}
+chrome.tabs.onActivated.addListener(() => { void refreshSiteTarget(); });
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+    if (tabId === siteTarget?.tabId && (change.status === 'loading' || change.url !== undefined))
+        void refreshSiteTarget();
+});
+chrome.windows.onFocusChanged.addListener(() => { void refreshSiteTarget(); });
+void refreshSiteTarget();
 click('copy', () => {
     if (!outgoing.value || systemClock.now() >= deadline)
         return;

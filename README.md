@@ -24,10 +24,19 @@ npm run check:build
 npm run audit:extension
 ```
 
+On Windows in PowerShell, use `$env:` instead of `export`. For the deployed server:
+
+```powershell
+$env:SERVICE_ORIGIN = "https://fluffyvas.site"
+npm run build
+npm run check:build
+npm run audit:extension
+```
+
 1. Open `chrome://extensions` and enable **Developer mode**.
 2. Choose **Load unpacked** and select `dist/extension` from this repository.
 3. Chrome should show the shared extension ID `fmfhofkkagjlibaboiaelkjdjdndkfep`. The server allows this ID once for all participants; no per-computer registration is needed.
-4. Open a regular website, open FluffyVas and grant access to that site to display the canvas.
+4. Open a regular website and click FluffyVas in Chrome’s toolbar. Choose **Allow on this site**, check the displayed site and approve Chrome’s permission dialog to display the canvas. Declining keeps the room connected.
 5. Create an invitation and send it privately to your partner. They join through their extension; drawing unlocks after both participants are connected and synchronized.
 
 The public `key` in `extension/manifest.json` fixes the unpacked extension ID across paths and computers ([Chrome documentation](https://developer.chrome.com/docs/extensions/reference/manifest/key)). Keep this key unchanged for future upgrades. Each browser installation still has its own random internal participant identity. The public key is not a secret or room authentication.

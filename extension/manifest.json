@@ -6,7 +6,8 @@
   "minimum_chrome_version": "133",
   "permissions": [
     "storage",
-    "scripting"
+    "scripting",
+    "activeTab"
   ],
   "optional_host_permissions": [
     "http://*/*",

@@ -1,6 +1,29 @@
 import { createServer } from 'node:http';
 import type { Socket } from 'node:net';
 import type { BrowserContext, Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+
+export async function toolbarPopup(context: BrowserContext, extensionId: string, host: Page): Promise<Page> {
+  // Chrome exposes native action popups as "other" targets in some versions.
+  process.env.PW_CHROMIUM_ATTACH_TO_OTHER = '1';
+  await host.bringToFront();
+  const pageSession = await context.newCDPSession(host);
+  const { targetInfo } = await pageSession.send('Target.getTargetInfo');
+  await pageSession.detach();
+  const cdp = await context.browser()!.newBrowserCDPSession();
+  try {
+    const { targetInfos } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
+    const target = targetInfos.find(tab => tab.targetId === targetInfo.parentId)
+      ?? (targetInfos.filter(tab => tab.url === host.url()).length === 1 ? targetInfos.find(tab => tab.url === host.url()) : undefined);
+    if (!target) throw new Error('FIXTURE_TAB_TARGET_UNAVAILABLE');
+    const opened = context.waitForEvent('page');
+    void opened.catch(() => {});
+    await cdp.send('Extensions.triggerAction', { id: extensionId, targetId: target.targetId });
+    const popup = await opened;
+    await popup.waitForLoadState('domcontentloaded');
+    return popup;
+  } finally { await cdp.detach(); }
+}
 export async function website(): Promise<{ origin: string; close(): Promise<void> }> {
   const sockets = new Set<Socket>();
   const server = createServer((_request, response) => {
@@ -18,8 +41,8 @@ export async function website(): Promise<{ origin: string; close(): Promise<void
   }) };
 }
 export async function grantFixtureSite(context: BrowserContext, extensionId: string, hostPage: Page, pattern = 'http://127.0.0.1/*'): Promise<void> {
-  // Simulate acceptance through Chrome's own extension-management surface. This is
-  // isolated browser tooling, never an application permission or runtime bridge.
+  // Preapprove Chrome's native dialog in disposable profiles, then click the actual
+  // toolbar popup. Do not activate optional permissions by bypassing the app button.
   const manager = await context.newPage(); await manager.goto('chrome://extensions'); await hostPage.bringToFront();
   try {
     await manager.evaluate(async ({ extensionId, pattern }) => {
@@ -29,8 +52,20 @@ export async function grantFixtureSite(context: BrowserContext, extensionId: str
       }));
     }, { extensionId, pattern });
   } finally { await manager.close(); }
-  const popup = context.pages().find(page => page.url() === `chrome-extension://${extensionId}/popup/index.html`);
-  if (!popup) throw new Error('Fixture permission activation needs a trusted extension page');
-  const accepted = await popup.evaluate(pattern => chrome.permissions.request({ origins: [pattern] }), pattern);
-  if (!accepted) throw new Error('Fixture optional permission activation failed');
+  const popup = await toolbarPopup(context, extensionId, hostPage);
+  try {
+    const granted = await popup.evaluate(origin => chrome.permissions.contains({ origins: [origin + '/*'] }), new URL(hostPage.url()).origin);
+    const button = popup.getByRole('button', { name: granted ? 'Show canvas' : 'Allow on this site', exact: true });
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(popup.getByTestId('site-status')).toHaveText('Site access granted');
+  } catch (error) {
+    process.stdout.write(JSON.stringify(await popup.evaluate(async () => {
+      const focused = await chrome.windows.getLastFocused(), button = document.getElementById('site') as HTMLButtonElement;
+      return { permissionButtonDisabled: button.disabled, permissionButtonIsShow: button.textContent === 'Show canvas', permissionOriginMissing: !document.getElementById('site-origin')!.textContent,
+        permissionChannelClosed: document.getElementById('error')!.textContent!.includes('extension connection ended'), permissionFocusedNormal: focused.focused === true && focused.type === 'normal',
+        permissionGrantedStatus: document.getElementById('site-status')!.textContent === 'Site access granted' };
+    })) + '\n');
+    throw error;
+  } finally { await popup.close(); }
 }

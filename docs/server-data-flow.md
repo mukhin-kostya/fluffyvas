@@ -47,3 +47,15 @@ Resume, drawing and reserved Leave do not
 consume the code budget. Exhaustion returns correlated RATE_LIMITED and closes only the
 unadmitted socket. A short code is guessable in principle; this is bounded online
 admission, not account authentication or verified partner identity.
+
+
+Site permission is requested in the popup's trusted button click through
+`chrome.permissions.request`, synchronously before any await or runtime round trip.
+The `activeTab` permission lets that explicitly invoked popup determine the active
+HTTP(S) site's origin without the broad `tabs` permission. Only the displayed origin's
+host pattern is requested; the origin remains local and is not stored/sent to the room
+service. Temporary activeTab authority alone never mounts the overlay: worker discovery
+still requires persistent optional host permission and the current native document.
+The worker's finite `site.requestAccess` command only verifies permission and mounts;
+it cannot grant permission. Restricted/incognito/non-normal contexts stay unavailable.
+Denial/failure remains visible across polling and never changes room membership.

@@ -58,14 +58,10 @@ export class SiteAccess {
         await this.refresh();
         if (this.tabId === null || this.status === 'unsupported')
             throw new DomainError('SITE_ACCESS_UNAVAILABLE');
-        if (this.status === 'granted')
-            return { requested: true };
-        try {
-            await chrome.permissions.addHostAccessRequest({ tabId: this.tabId });
-        }
-        catch {
-            throw new DomainError('SITE_ACCESS_UNAVAILABLE');
-        }
+        // The popup requests persistent host access directly in its trusted click.
+        // A temporary activeTab grant alone must never enable page integration.
+        if (this.status !== 'granted')
+            throw new DomainError('SITE_ACCESS_REQUIRED');
         return { requested: true };
     }
     async inject(force = false): Promise<void> {

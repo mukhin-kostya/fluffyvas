@@ -26,7 +26,17 @@ export async function processPairedUi() {
         guestHost = await host(false);
         for (const h of [ownerHost, guestHost])
             await expect(frame(h).getByLabel('Shared pixel canvas', { exact: true })).toBeVisible();
-        return { first, second, service, get owner() { return frame(ownerHost); }, get guest() { return frame(guestHost); }, get ownerPopup() { return ownerPopup; }, get guestPopup() { return guestPopup; }, get ownerHost() { return ownerHost; }, get guestHost() { return guestHost; }, async restartFirst() { await first.restart(); ownerPopup = await popup(true); ownerHost = await host(true); }, async close() { await first.close(); await second.close(); await service.close(); await site.close(); } };
+        return { first, second, service, get owner() { return frame(ownerHost); }, get guest() { return frame(guestHost); }, get ownerPopup() { return ownerPopup; }, get guestPopup() { return guestPopup; }, get ownerHost() { return ownerHost; }, get guestHost() { return guestHost; }, async restartFirst() {
+            await first.restart();
+            // Native action popups do not survive restart. Remove the fixture's
+            // restored popup-as-tab documents before creating its replacement.
+            const restored = first.context.pages().filter(p => p.url() === `chrome-extension://${first.extensionId}/popup/index.html`);
+            const fresh = await first.context.newPage();
+            for (const old of restored) await old.close();
+            await fresh.goto(`chrome-extension://${first.extensionId}/popup/index.html`);
+            ownerPopup = fresh;
+            ownerHost = await host(true);
+        }, async close() { await first.close(); await second.close(); await service.close(); await site.close(); } };
     }
     catch (error) {
         await first.close();

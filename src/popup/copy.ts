@@ -16,5 +16,5 @@ Object.assign(roomErrors, {
     OUTCOME_UNKNOWN: 'The connection ended before the result was confirmed. Retry to reconcile this room, or Leave to clear this device.',
     STORAGE_FAILED: 'Storage could not be updated. Drawing is locked. Retry Leave if local clearing was not confirmed.', CLOCK_UNSAFE: 'The clock changed unexpectedly. Check the device clock and start a new room.',
     CHANNEL_CLOSED: 'The extension connection ended. Reopen FluffyVas.', UNAUTHORIZED: 'This control is no longer active. Reopen FluffyVas on the current page.',
-    SITE_ACCESS_REQUIRED: 'Allow FluffyVas on this site to show the canvas.', SITE_ACCESS_UNAVAILABLE: 'Site access is unavailable here. Open a regular website.', INVALID_MESSAGE: 'The extension received an invalid message. Reopen FluffyVas.',
+    SITE_ACCESS_REQUIRED: 'Site access was not granted. Choose Allow on this site and approve Chrome’s request.', SITE_ACCESS_UNAVAILABLE: 'Could not request site access. Reopen FluffyVas on a regular website and try again.', INVALID_MESSAGE: 'The extension received an invalid message. Reopen FluffyVas.',
 });

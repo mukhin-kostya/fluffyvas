@@ -235,3 +235,59 @@ record handling, lower entropy and the shared prepare/join guessing budget. The
 creation-collision oracle is explicitly budgeted alongside joining. Local automated
 checks and the actual production WSS flow passed; Linux-only fixture skips, absent new
 CI evidence and outstanding real-participant/provider observations remain explicit.
+
+## Direct site permission repair — 2026-12-02
+
+Reviewed source: base `a65be7a` plus stable implementation/test patch
+`78c2de396bfe849c2bc23d7909ca532a23eda87b` (extension manifest, build policy, src and tests).
+This review accompanies the commit introducing the repair. The user reported Connected
+with no visible result from Allow on this site.
+
+The previous worker called addHostAccessRequest, which does not activate optional host
+permissions or return a grant decision. The popup now calls permissions.request for the
+locally displayed origin synchronously in its trusted button click, before awaits or a
+runtime round trip. Denial/API failure remains visible across polling and is cleared by
+an authoritative granted state. The room remains connected. Ordinary unsupported pages
+and missing targets keep the button disabled with a next action.
+
+The added activeTab permission is used to discover only the explicitly invoked current
+HTTP(S) tab's origin without the broad tabs permission. Its temporary capability alone
+does not enable integration: SiteAccess discovery still requires persistent optional
+host permission before executing even the document-identity probe and mounting content.
+The worker's empty-payload site.requestAccess only verifies/mounts; it cannot grant
+permission. Sender authorization, native document/lease fencing and the finite peer
+schemas remain in force. The popup discards path/title, keeps the origin only in its
+own lifetime, uses textContent and never includes it in service messages/storage/logs.
+No peer-controlled origin or browser-operation relay was introduced. Manifest/build
+checks require exactly storage, scripting, activeTab and the two optional HTTP(S) hosts.
+
+References: [Chrome permissions API](https://developer.chrome.com/docs/extensions/reference/api/permissions)
+and [activeTab scope](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab).
+Chrome grants browser capabilities; application containment still limits their effects
+to the overlay and defined session behavior. No canvas-only browser sandbox is claimed.
+
+Verification: all four TypeScript contexts,38 unit cases, the full35-case browser run,
+both same-identity upgrades and the production package audit passed. The three focused
+site-access cases passed again after adding authoritative error clearing. The initial
+contract run passed24 cases and exposed assumptions in the updated permission fixture:
+it compared a broad preapproval pattern instead of the exact granted origin, and its
+normal popup-as-tab documents accumulated across browser restarts. The fixture now
+checks the exact origin and replaces restored artificial popup tabs. The focused
+remaining contract passed all20 interruptions, including five whole-browser restarts,
+with maximum3852ms recovery, zero new rooms and zero lost revisions. No failing full
+contract run is relabelled as a fresh full-run pass.
+
+Tests now invoke the native toolbar popup through CDP and click the actual application
+button to activate optional access. Chrome's management API preapproves the dialog only
+in disposable profiles; it no longer bypasses the app's permission activation. Denial
+and API-error cases inject a native API result to verify feedback/retry and no room loss;
+acceptance exercises the real permissions API. Temporary access alone, unrelated-site
+exclusion, protected pages, revocation/regrant and drawing containment are covered.
+Test-only CDP flags and probes are absent from production bundles.
+
+The actual public WSS probe passed using the audited production package in two separate
+paths/profiles: six-character invitation, Connected, native popup Allow on both sides,
+visible canvases, drawing both ways, confirmation and acknowledged Leave. Production
+output is rebuilt for https://fluffyvas.site with the existing shared ID. This is native
+Chromium automation with preapproved permission dialogs, not a human Windows observation.
+The backend deployment remains the separately recorded short-invitation revision.

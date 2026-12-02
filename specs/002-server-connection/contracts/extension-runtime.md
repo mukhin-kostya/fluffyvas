@@ -52,7 +52,7 @@ Exact empty object means no keys. Cells here are1..128 unique ascending objects
 | preferences.read | S | {} | {position:Position} |
 | preferences.commit | P/V | PreferenceCommit | Preferences |
 | preferences.commit | S | {target:position,position:Position} | {position:Position} |
-| site.requestAccess | P | {} | {requested:true} |
+| site.requestAccess | P | {} | {requested:true}; verifies existing optional host permission and mounts only the current document; no permission prompt from the worker |
 | view.read | P/V | {} | ViewState |
 
 `Position={x:Number0..1,y:Number0..1}`, `Preferences={position:Position,color:U53<=7}`;
@@ -140,3 +140,11 @@ Fresh overlay permission requests remain explicit, separate from room connection
 permission loss removes the view without ending room/retention.
 
 Implementation clarification (T075): `PARTNER_UNAVAILABLE` is a finite error/status code. On a live authenticated service connection it means the other selected member currently has no usable connection; it does not assert why that participant disconnected. Negative presence results preserve this known absence until a new synchronization/readiness result supersedes it. Service reachability failures use their own code; unknown causes remain unknown. Superseded transport feedback clears on authoritative recovery/termination; current rejected-input feedback remains until the next intent or terminal clearing.
+
+
+Site-permission clarification (2026-12-02): the trusted popup button calls the native
+permissions.request API synchronously for its displayed current HTTP(S) origin. activeTab
+supports origin discovery after toolbar invocation, without granting persistent host
+access. The origin is never accepted from a runtime/remote payload. The worker still
+requires the optional host grant; ungranted access returns SITE_ACCESS_REQUIRED.
+Denied/failed prompts remain actionable without clearing or disconnecting the room.
