@@ -342,3 +342,18 @@ The owner requested prompt publication before broader follow-up testing. The add
 corner-drag assertions and wider suite are not represented here as already completed.
 No physical Windows or real-participant observation is claimed. Backend transport and
 server-managed retention are outside this client-only change.
+
+Post-publication follow-up on `9a06041`: all38 E2E cases passed, including every edge
+and joined-corner drag, visibility persistence and corrupt-setting recovery. All25
+contract cases and both upgrade cases passed; the20 interruption scenario preserved
+room/drawing identity with maximum observed recovery4042ms. Type checking across all
+four contexts and packaging/build policy checks passed. These checks use synthetic
+browser profiles, not a physical Windows machine.
+
+The audited production build also passed the opt-in public WSS scenario against
+`https://fluffyvas.site` in two clean Chromium profiles with the fixed extension ID.
+It paired, drew in both directions, hid the owner's view without leaving, accepted a
+partner's confirmed blue pixel while hidden, restored that pixel when enabled again,
+and ended the synthetic room through popup Leave with deletion acknowledgement.
+Production build/policy/audit passed with10 assets,285758 JavaScript bytes and one
+fixed WSS endpoint. Temporary browser profiles/packages were removed by the fixture.

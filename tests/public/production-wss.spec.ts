@@ -63,6 +63,23 @@ test('audited production extension pairs, draws both ways and leaves over config
             }, i)).toEqual(expected);
             await expect(frame.locator('#delivery')).toHaveText('All changes confirmed');
         }
+        const visibility = popups[0]!.getByRole('switch', {name: 'Canvas enabled', exact: true});
+        await visibility.uncheck();
+        await hosts[0]!.bringToFront();
+        await hosts[0]!.waitForTimeout(650);
+        await expect(hosts[0]!.locator('[popover]')).toHaveCount(0);
+        for (const popup of popups) await expect(popup.getByRole('status')).toHaveText('Connected');
+        await clickOverlay(hosts[1]!, frames[1]!.getByRole('button', {name: 'Blue', exact: true}));
+        await clickOverlay(hosts[1]!, frames[1]!.getByLabel('Shared pixel canvas', {exact: true}), {x: 10, y: 2});
+        await expect(frames[1]!.locator('#delivery')).toHaveText('All changes confirmed');
+        await visibility.check();
+        await hosts[0]!.bringToFront();
+        await expect.poll(() => hosts[0]!.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(1);
+        const restored = hosts[0]!.frames().find(frame => frame.url().endsWith('/overlay/index.html'))!;
+        await expect(restored.getByLabel('Shared pixel canvas', {exact: true})).toBeVisible();
+        await expect.poll(() => restored.getByLabel('Shared pixel canvas', {exact: true}).evaluate(element =>
+            Array.from((element as HTMLCanvasElement).getContext('2d')!.getImageData(2, 0, 1, 1).data))).toEqual([30, 136, 229, 255]);
+        await expect(restored.getByRole('button', {name: 'Leave', exact: true})).toHaveCount(0);
         await popups[0]!.getByRole('button', {name: 'Leave session', exact: true}).click();
         for (const popup of popups) await expect(popup.getByRole('status')).toHaveText('Not connected');
         await expect(popups[0]!.locator('#leave-help')).toContainText('service acknowledged deletion');

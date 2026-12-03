@@ -67,3 +67,15 @@ local selection is not overlay authority: the background continues to require a 
 normal window, persistent site permission and a current native document before mounting.
 A popup loaded from updated files also detects a still-installed manifest without
 activeTab and explains that Chrome must reload the extension's permissions.
+
+
+The popup's first control stores `canvasEnabled` as a fixed trusted-local Boolean,
+separately from room records and position/color. Only two finite popup-only commands can
+read/set it; no page/overlay/service message can change it. Off revokes shell/child leases
+and prevents all automatic/forced mounts before and after asynchronous discovery. Hidden
+views need no document-identity script injection. On performs the usual current-document
+and persistent-host checks. Focus, tab, navigation, reopen and restart do not reset Off.
+The worker continues the existing room synchronization/recovery path while the view is
+hidden. Corrupt display configuration fails hidden without blocking popup Leave.
+The square shell renders one continuous frame and joined edge/corner hit areas; the
+canvas has no visible branding or Leave control. Leave authorization is popup-only.

@@ -350,6 +350,19 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
   Explain fresh admission, clear obsolete session material before new participation and
   expose any clearing failure. Old/unsubmitted drawings MUST NOT enter a new room.
 
+- **FR-029**: The extension popup MUST begin with a named, keyboard-operable Canvas
+  enabled switch. It controls installation-local visibility independently of membership.
+  Off MUST remove the current canvas shell and remain Off across focus changes, tabs,
+  page reloads, worker/browser restarts and room termination. It MUST NOT erase drawings,
+  change position/color, disconnect the partner or affect the partner's visibility.
+  On MUST show only the currently permitted document using the existing readiness and
+  lease rules. Missing preference data preserves the existing enabled default; unusable
+  display settings MUST fail hidden without blocking recovery or popup Leave.
+- **FR-030**: The canvas shell MUST have square corners and one visually continuous
+  draggable frame, including its corners, while preserving keyboard placement. Branding
+  and Leave MUST be absent from the canvas. Leave remains available only in the extension
+  popup; compact canvas layout provides access to those extension controls.
+
 ### Key Entities *(include if feature involves data)*
 
 - **Participant**: One extension installation with room-scoped access as creator or partner;
