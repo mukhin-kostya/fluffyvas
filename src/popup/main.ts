@@ -19,7 +19,7 @@ const client = new RoomRuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v
     if (message.type === 'view.state')
         apply(message.payload.state);
 }, () => { opened = false; clearFields(); actionError = 'CHANNEL_CLOSED'; inputError = false; render(); });
-function clearFields() { outgoing.value = ''; incoming.value = ''; deadline = 0; }
+function clearFields() { outgoing.value = ''; incoming.value = ''; deadline = 0; el('code-help').textContent = ''; }
 function render() {
     el<HTMLInputElement>('canvas-enabled').checked = canvasPending ?? (canvasEnabled === true);
     el<HTMLInputElement>('canvas-enabled').disabled = !opened || canvasWriting || canvasEnabled === null;
@@ -41,7 +41,9 @@ function render() {
     el('cancel').hidden = !['creating', 'waiting', 'joining', 'synchronizing'].includes(phase);
     el('leave').hidden = phase === 'not-connected';
     el('retry').hidden = !s?.retryRequired;
-    el('code-section').hidden = !outgoing.value || systemClock.now() >= deadline;
+    const showCode = phase === 'creating' || phase === 'waiting' || Boolean(outgoing.value && systemClock.now() < deadline);
+    el('code-section').hidden = !showCode;
+    el('join-form').hidden = showCode;
     const cancel = el('cancel'), actions = el(el('code-section').hidden ? 'session-actions' : 'invitation-actions');
     if (cancel.parentElement !== actions) actions.insertBefore(cancel, actions.querySelector('#countdown'));
     el<HTMLButtonElement>('copy').disabled = !outgoing.value || systemClock.now() >= deadline;
@@ -81,10 +83,10 @@ function showInvitation(value: {
     invitation: string | null;
     expiresInMs: number;
 }, issuedAt: number) {
+    el('code-help').textContent = '';
     if (value.invitation && value.expiresInMs > 0) {
         outgoing.value = value.invitation;
         deadline = issuedAt + value.expiresInMs;
-        el('code-help').textContent = 'Send this private invitation to your partner. No reply code is needed.';
     }
     else {
         outgoing.value = '';

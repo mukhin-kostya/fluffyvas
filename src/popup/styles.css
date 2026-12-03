@@ -14,6 +14,7 @@ button.danger { background: #b53848; }
 label { display: block; margin: 12px 0 6px; font-size: 12px; } input { accent-color: #65508f; }
 input[type="text"] { display: block; width: 100%; border: 1px solid #d5cedd; border-radius: 8px; padding: 10px; font: 11px ui-monospace, monospace; color: #303349; background: #fff; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 10px; } .site { border-top: 1px solid #e6dfdd; padding-top: 16px; }
+#code-section { margin-top: 12px; }
 .small, #countdown { font-size: 11px; color: #756f7a; } #error { color: #8b302c; background: #ffebe8; border-radius: 8px; padding: 10px; }
 :focus-visible { outline: 3px solid #967bd2; outline-offset: 3px; }
 .canvas-toggle { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 12px; border-bottom:1px solid #e6dfdd; padding-bottom:14px; margin-bottom:18px; }
