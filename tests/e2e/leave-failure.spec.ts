@@ -19,7 +19,6 @@ for (const role of ['owner', 'guest'] as const) test(`notified ${role} worker pu
         });
         await other.getByRole('button', {name: 'Leave session', exact: true}).click();
         await expect(popup.getByRole('alert')).toContainText('Storage could not be updated');
-        await expect(popup.locator('#leave-help')).toContainText('Local clearing was not confirmed');
         await expect(popup.getByRole('button', {name: 'Retry', exact: true})).toBeHidden();
         await expect(popup.getByRole('button', {name: 'Create invitation', exact: true})).toBeDisabled();
         await expect(overlay.locator('canvas')).toHaveCount(0);
@@ -32,7 +31,6 @@ for (const role of ['owner', 'guest'] as const) test(`notified ${role} worker pu
         await worker.evaluate(() => { IDBObjectStore.prototype.put = (globalThis as unknown as { originalPurgePut: typeof IDBObjectStore.prototype.put }).originalPurgePut; });
         await popup.getByRole('button', {name: 'Leave session', exact: true}).click();
         await expect(popup.getByRole('status')).toHaveText('Not connected');
-        await expect(popup.locator('#leave-help')).toContainText('service acknowledged deletion');
         await expect(popup.getByRole('alert')).toBeHidden();
     } finally { await pair.close(); }
 });

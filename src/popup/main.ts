@@ -50,8 +50,6 @@ function render() {
     el('countdown').textContent = outgoing.value ? `${Math.max(0, Math.ceil((deadline - systemClock.now()) / 1000))}s remaining` : '';
     el<HTMLButtonElement>('site').textContent = s?.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
     el<HTMLButtonElement>('site').disabled = !opened || busy || siteBusy || canvasWriting || !siteTarget || canvasEnabled !== true;
-    el('leave-help').textContent = s?.deletion === 'acknowledged' ? 'The service acknowledged deletion of this room. Copies already made outside FluffyVas remain outside its control.' : s?.deletion === 'failed' ? 'Local clearing was not confirmed. Retry Leave.' : s?.deletion === 'local-only' ? 'This device was cleared. Service deletion is unconfirmed; retained service data expires within 10 minutes of last mutual contact, or sooner before connection.' : '';
-    el('leave-help').hidden = !el('leave-help').textContent;
 }
 function apply(next: RoomViewState, issuedAt?: number) {
     if (issuedAt !== undefined)

@@ -81,7 +81,6 @@ test('audited production extension pairs, draws both ways and leaves over config
         await expect(restored.getByRole('button', {name: 'Leave', exact: true})).toHaveCount(0);
         await popups[0]!.getByRole('button', {name: 'Leave session', exact: true}).click();
         for (const popup of popups) await expect(popup.getByRole('status')).toHaveText('Not connected');
-        await expect(popups[0]!.locator('#leave-help')).toContainText('service acknowledged deletion');
     } finally {
         // Best effort termination even if an assertion failed after admission.
         for (const extension of extensions) {
