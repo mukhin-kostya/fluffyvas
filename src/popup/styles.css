@@ -10,8 +10,9 @@ p { margin: 8px 0 12px; } .subtitle { color: #767080; margin: 3px 0 0; font-size
 .dot.connected { background: #29864a; } section { margin-bottom: 18px; }
 button { border: 0; border-radius: 8px; padding: 9px 13px; font: inherit; font-weight: 600; color: #fff; background: #65508f; cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; } button.secondary { color: #65508f; background: #eae3f2; }
+button.danger { background: #b53848; }
 label { display: block; margin: 12px 0 6px; font-size: 12px; } input { accent-color: #65508f; }
-textarea { display: block; width: 100%; border: 1px solid #d5cedd; border-radius: 8px; padding: 10px; font: 11px ui-monospace, monospace; resize: vertical; color: #303349; background: #fff; }
+input[type="text"] { display: block; width: 100%; border: 1px solid #d5cedd; border-radius: 8px; padding: 10px; font: 11px ui-monospace, monospace; color: #303349; background: #fff; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 10px; } .site { border-top: 1px solid #e6dfdd; padding-top: 16px; }
 .small, #countdown { font-size: 11px; color: #756f7a; } #error { color: #8b302c; background: #ffebe8; border-radius: 8px; padding: 10px; }
 :focus-visible { outline: 3px solid #967bd2; outline-offset: 3px; }

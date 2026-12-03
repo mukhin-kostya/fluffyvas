@@ -7,7 +7,7 @@ import { activeSiteTarget, requestSiteAccess } from './site-access.js';
 import type { SiteTarget } from './site-access.js';
 import { object, bool } from '../../shared/primitives.js';
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const incoming = el<HTMLTextAreaElement>('incoming'), outgoing = el<HTMLTextAreaElement>('outgoing');
+const incoming = el<HTMLInputElement>('incoming'), outgoing = el<HTMLInputElement>('outgoing');
 const proof = new StatusDeadline();
 let state: RoomViewState | null = null, opened = false, busy = false, polling = false, intent = 0, restoring = false, deadline = 0, actionError: LocalError | null = null;
 let inputError = false;
@@ -42,12 +42,14 @@ function render() {
     el('leave').hidden = phase === 'not-connected';
     el('retry').hidden = !s?.retryRequired;
     el('code-section').hidden = !outgoing.value || systemClock.now() >= deadline;
+    const cancel = el('cancel'), actions = el(el('code-section').hidden ? 'session-actions' : 'invitation-actions');
+    if (cancel.parentElement !== actions) actions.insertBefore(cancel, actions.querySelector('#countdown'));
     el<HTMLButtonElement>('copy').disabled = !outgoing.value || systemClock.now() >= deadline;
     el('countdown').textContent = outgoing.value ? `${Math.max(0, Math.ceil((deadline - systemClock.now()) / 1000))}s remaining` : '';
     el<HTMLButtonElement>('site').textContent = s?.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
     el<HTMLButtonElement>('site').disabled = !opened || busy || siteBusy || canvasWriting || !siteTarget || canvasEnabled !== true;
-    el('leave-help').textContent = s?.deletion === 'acknowledged' ? 'The service acknowledged deletion of this room. Copies already made outside FluffyVas remain outside its control.' : s?.deletion === 'failed' ? 'Local clearing was not confirmed. Retry Leave.' : s?.deletion === 'local-only' ? 'This device was cleared. Service deletion is unconfirmed; retained service data expires within 10 minutes of last mutual contact, or sooner before connection.' : 'Leave clears this device. When the service is unreachable, remote deletion cannot be confirmed; retained room data expires within its original deadline.';
-    el('leave-help').hidden = phase === 'not-connected' && s?.deletion === 'none';
+    el('leave-help').textContent = s?.deletion === 'acknowledged' ? 'The service acknowledged deletion of this room. Copies already made outside FluffyVas remain outside its control.' : s?.deletion === 'failed' ? 'Local clearing was not confirmed. Retry Leave.' : s?.deletion === 'local-only' ? 'This device was cleared. Service deletion is unconfirmed; retained service data expires within 10 minutes of last mutual contact, or sooner before connection.' : '';
+    el('leave-help').hidden = !el('leave-help').textContent;
 }
 function apply(next: RoomViewState, issuedAt?: number) {
     if (issuedAt !== undefined)
@@ -275,10 +277,16 @@ function rejectOversized() {
         }).catch(() => { });
     render();
 }
-incoming.addEventListener('input', () => { if (new TextEncoder().encode(incoming.value).length > 256)
-    rejectOversized();
-else
-    render(); });
+incoming.addEventListener('input', () => {
+    const upper = incoming.value.replace(/[a-z]/g, letter => letter.toUpperCase());
+    if (upper !== incoming.value) {
+        const { selectionStart, selectionEnd, selectionDirection } = incoming;
+        incoming.value = upper;
+        incoming.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+    }
+    if (new TextEncoder().encode(incoming.value).length > 256) rejectOversized();
+    else render();
+});
 incoming.addEventListener('paste', e => { if (e.isTrusted && new TextEncoder().encode(e.clipboardData?.getData('text') ?? '').length > 256) {
     e.preventDefault();
     rejectOversized();

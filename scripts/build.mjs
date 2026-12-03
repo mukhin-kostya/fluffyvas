@@ -40,6 +40,7 @@ export async function buildExtension(outdir = path.join(root, 'dist/extension'),
   manifest.content_security_policy.extension_pages = manifest.content_security_policy.extension_pages.replace(/connect-src[^;]*/, `connect-src ${new URL(endpoint).origin}`);
   await import('node:fs/promises').then(fs => fs.writeFile(path.join(outdir, 'manifest.json'), JSON.stringify(manifest, null, 2)));
   await cp(path.join(root, 'extension/THIRD_PARTY_NOTICES.txt'), path.join(outdir, 'THIRD_PARTY_NOTICES.txt'));
+  await cp(path.join(root, 'extension/icons'), path.join(outdir, 'icons'), { recursive: true });
   for (const surface of ['popup', 'overlay']) {
     const html = await readFile(path.join(outdir, surface, 'index.html'), 'utf8');
     for (const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/g)) {

@@ -17,8 +17,9 @@ test('popup restores exactly one invitation, preserves unsubmitted input and can
         await expect.poll(async () => (await a.locator('#outgoing').inputValue()) === invitation).toBe(true);
         await b.locator('#incoming').fill('Unsubmitted text');
         await b.waitForTimeout(1200);
-        await expect(b.locator('#incoming')).toHaveValue('Unsubmitted text');
-        await b.locator('#incoming').fill(invitation);
+        await expect(b.locator('#incoming')).toHaveValue('UNSUBMITTED TEXT');
+        await b.locator('#incoming').fill(invitation.toLowerCase());
+        await expect(b.locator('#incoming')).toHaveValue(invitation);
         await b.getByRole('button', { name: 'Join room', exact: true }).click();
         await expect(a.locator('#status')).toHaveText('Connected');
         await expect(b.locator('#status')).toHaveText('Connected');
