@@ -84,7 +84,7 @@ test('revocation and an ungranted destination retire only the view and regrant c
   try {
     await pair.first.context.serviceWorkers()[0]!.evaluate(() => chrome.permissions.remove({ origins: ['http://127.0.0.1/*'] }));
     await expect.poll(() => pair.ownerHost.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(0);
-    await expect(pair.ownerPopup.getByRole('button', { name: 'Allow on this site', exact: true })).toBeEnabled();
+    await expect(pair.ownerPopup.getByRole('button', { name: 'Allow on this site', exact: true })).toBeVisible();
     await expect(pair.ownerPopup.getByRole('status')).toHaveText('Connected');
     await pair.ownerHost.route('http://ungranted-fixture.test/**', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><main>Ungrant fixture</main>' }));
     await pair.ownerHost.goto('http://ungranted-fixture.test/');

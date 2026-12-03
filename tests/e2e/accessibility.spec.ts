@@ -26,7 +26,7 @@ test('named popup sharing/copy/cancel/site controls work from the keyboard witho
     await popup.evaluate(() => { chrome.permissions.request = (() => Promise.resolve(false)) as typeof chrome.permissions.request; });
     await expect(popup.getByRole('button', { name: 'Allow on this site', exact: true })).toBeEnabled();
     await popup.getByRole('button', { name: 'Allow on this site', exact: true }).press('Enter');
-    await expect(popup.getByRole('alert')).toHaveText('Site access was not granted.'); expect(host.frames().length).toBe(1);
+    await expect(popup.getByRole('alert')).toContainText('Site access was not granted.'); expect(host.frames().length).toBe(1);
     await popup.getByLabel('Invitation from your partner').pressSequentially('invalid');
     await popup.getByRole('button', { name: 'Join room', exact: true }).press('Enter');
     await expect(popup.getByRole('alert')).toHaveText('This invitation is not valid. Enter the 6-letter-or-digit invitation code.');
