@@ -303,3 +303,42 @@ A regression reproduced rejection of an unfocused owning normal window before th
 41 unit cases, four native site-access cases, TypeScript checks and the public WSS
 production probe passed. Actual Windows behavior remains unobserved here. The owner
 requested immediate publication so they can perform that local Windows check.
+
+## Local canvas visibility and square frame — 2026-12-03
+
+Reviewed source: base `44f1afb` plus implementation/test patch
+`084fc6e7d67b88778e7634b4c09c2f55d2f44504` over shared, src and tests.
+The owner requested a top-level canvas switch, joined square drag edges, no overlay
+branding/Leave, and specifically no hidden canvas reappearing after focus changes.
+
+Only authenticated popup contexts can call the exact canvas.visibility.read/set schemas.
+The latter accepts one Boolean and no destination, storage key, room or browser operation.
+The fixed trusted-local canvasEnabled key is separate from position/color and room data;
+it is never sent over WSS. Missing data preserves the existing true default. Serialized
+writes publish the in-memory value only after storage acknowledgement. Failed writes
+retain the prior value; corrupt/unreadable display settings fail hidden without blocking
+room recovery or popup Leave. Pending UI state is labeled Saving and rolls back on error.
+
+SiteAccess.current and every forced/automatic inject path enforce the enabled predicate.
+Disabling revokes native shell/child leases and closes the old frame; focus, tab, reload,
+view-read and retry paths cannot bypass the gate. Permission status can still be read
+without injecting a document probe while hidden. Re-enabling requires the same focused
+normal window, persistent site grant and native document identity. Position and canvas
+content are retained independently. Leave is now popup-only in both UI and authorization.
+The joined frame remains inside the owned shadow root; transparent edge hit areas cover
+corners and preserve trusted pointer capture/keyboard movement. No page content is read
+or changed beyond the existing overlay mount/placement boundary.
+
+Before publication:45 unit cases, all four TypeScript contexts, production build/audit,
+two new native visibility cases and six placement/accessibility cases passed. The main
+regression observed Off through repeated focus/tab changes, page reload and a whole
+browser restart, then restored the confirmed drawing without replacing the room. Partner
+visibility remained independent. Corrupt display settings did not prevent popup Leave.
+A checkbox pending-state issue found during the first run was corrected and both new
+cases passed afterward. Square/joined geometry and popup layout were visually checked
+using blank synthetic data; temporary screenshots/profiles were deleted.
+
+The owner requested prompt publication before broader follow-up testing. The additional
+corner-drag assertions and wider suite are not represented here as already completed.
+No physical Windows or real-participant observation is claimed. Backend transport and
+server-managed retention are outside this client-only change.

@@ -2,11 +2,11 @@
 
 ## What is FluffyVas?
 
-A small shared pixel canvas for two people, available over your current authorized Chrome tab. Drag its edges to move it; scroll the page without moving the canvas. Color and position are local preferences. Drawing requires both participants to be connected and synchronized.
+A small shared pixel canvas for two people, available over your current authorized Chrome tab. Drag its edges to move it; scroll the page without moving the canvas. Color, position and canvas visibility are local preferences. Use the switch at the top of the extension popup to hide/show the canvas; hiding it keeps the room connected and stays in effect across tabs and restarts. Drawing requires both participants to be connected and synchronized.
 
 The extension uses TypeScript, native canvas and a worker-owned WSS connection. A separate self-hosted Node service orders changes and retains the current canvas for bounded recovery. There are no accounts, direct-connection fallback, React or hosted-provider dependency.
 
-Create one private six-character invitation code (`A–Z` and `0–9`), send it through your chosen channel, and let the second person join. No reply code is needed. Anyone holding an unused invitation can join first. Invitations expire after five minutes; established rooms expire ten minutes after the last confirmed mutual contact. Either participant can Leave to end the room.
+Create one private six-character invitation code (`A–Z` and `0–9`), send it through your chosen channel, and let the second person join. No reply code is needed. Anyone holding an unused invitation can join first. Invitations expire after five minutes; established rooms expire ten minutes after the last confirmed mutual contact. Either participant can use Leave session in the extension popup to end the room.
 
 WSS encrypts each connection to the service. The service sees canvas content and network addresses; this is not end-to-end encryption or identity verification. Service messages cannot control pages, permissions, clipboard, navigation or local settings. Optional page access is granted through Chrome for sites you choose.
 

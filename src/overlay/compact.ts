@@ -15,7 +15,7 @@ export class CompactView {
         document.getElementById('open-controls')!.addEventListener('click', event => {
             if (!event.isTrusted || !this.bound())
                 return;
-            void chrome.action.openPopup().catch(() => { document.getElementById('compact-help')!.textContent = 'Open FluffyVas using its button in Chrome’s toolbar.'; });
+            void chrome.action.openPopup().catch(() => { document.getElementById('compact-help')!.textContent = 'Open the extension using its button in Chrome’s toolbar.'; });
         });
         window.addEventListener('resize', update);
         update();

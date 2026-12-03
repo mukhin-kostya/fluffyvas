@@ -323,3 +323,24 @@ If rebuilt popup code runs against a still-loaded old manifest without activeTab
 an explicit extension-reload instruction. Native fixtures cover this stale-manifest
 transition and reloading the same package identity. Actual Windows focus behavior has
 not been directly observed in this development environment.
+
+
+## Canvas switch and continuous square frame — 2026-12-03
+
+Place a keyboard-accessible Canvas enabled switch first in the popup. Keep one fixed
+local Boolean display preference, independent of room storage/membership. Missing data
+preserves the prior enabled default. Disabling persists first, revokes current view
+leases and gates SiteAccess.current/inject before and after asynchronous discovery;
+focus/navigation/view-read retries cannot recreate the hidden shell. Re-enabling requires
+the ordinary current-document/persistent-host checks. Unusable display preferences fail
+hidden without taking away popup Leave or room recovery. Serialize writes and synchronize
+other open popups through trusted storage notifications and a closed read command.
+
+Use a single square6px frame around the iframe, with transparent joined edge hit areas
+covering corners. Preserve pointer capture, keyboard arrow movement and local position
+storage. Remove visible branding and Leave from the overlay; Leave is popup-only in
+both UI and runtime authorization. Compact layout opens generic extension controls.
+Verify off across focus/tabs/reload/browser restart, independent partner visibility,
+preserved drawing/position, corrupt local preference recovery, popup Leave, square
+geometry and all edge/corner dragging. Rebuild and publish the client promptly, then
+complete the broader checks as requested by the owner.

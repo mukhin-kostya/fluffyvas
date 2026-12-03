@@ -30,7 +30,7 @@ test('named popup sharing/copy/cancel/site controls work from the keyboard witho
     await expect(popup.getByRole('alert')).toHaveText('This invitation is not valid. Enter the 6-letter-or-digit invitation code.');
   } finally { await extension.close(); await fixture.close();await service.close(); }
 });
-test('palette, movement, Retry and Leave have keyboard actions and textual status in the bound frame', async () => {
+test('palette, movement and Retry work in the frame; Leave remains in the popup', async () => {
   const pair = await pairedUi();
   try {
     for (const name of ['White', 'Black', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple'])
@@ -50,7 +50,8 @@ test('palette, movement, Retry and Leave have keyboard actions and textual statu
     await expect(pair.owner.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
     await pair.owner.getByRole('button', { name: 'Retry', exact: true }).press('Enter');
     await expect(pair.guest.getByRole('button',{name:'Retry',exact:true})).toBeVisible();await pair.guest.getByRole('button',{name:'Retry',exact:true}).press('Enter');await expect(pair.owner.getByRole('status')).toHaveText('Connected');
-    await pair.owner.getByRole('button', { name: 'Leave', exact: true }).press('Enter');
+    await expect(pair.owner.getByRole('button', { name: 'Leave', exact: true })).toHaveCount(0);
+    await pair.ownerPopup.getByRole('button', { name: 'Leave session', exact: true }).press('Enter');
     await expect(pair.owner.getByRole('status')).toHaveText('Not connected');
     await expect(pair.owner.getByRole('button', { name: 'Red', exact: true })).toBeDisabled();
   } finally { await pair.close(); }

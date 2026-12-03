@@ -5,6 +5,7 @@ import { roomLabels, roomErrors } from './copy.js';
 import { StatusDeadline, systemClock } from '../protocol/clock.js';
 import { siteStatus, activeSiteTarget, requestSiteAccess } from './site-access.js';
 import type { SiteTarget } from './site-access.js';
+import { object, bool } from '../../shared/primitives.js';
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const incoming = el<HTMLTextAreaElement>('incoming'), outgoing = el<HTMLTextAreaElement>('outgoing'), consent = el<HTMLInputElement>('consent');
 const proof = new StatusDeadline();
@@ -12,12 +13,20 @@ const hasActiveTab = chrome.runtime.getManifest().permissions?.includes('activeT
 let state: RoomViewState | null = null, opened = false, busy = false, polling = false, intent = 0, restoring = false, deadline = 0, actionError: LocalError | null = null;
 let inputError = false;
 let siteTarget: SiteTarget | null = null, siteBusy = false, siteTargetEpoch = 0;
+let canvasEnabled: boolean | null = null, canvasWriting = false, canvasError = false, canvasRead = 0;
+let canvasPending: boolean | null = null;
+const visibilityResult = object({ enabled: bool });
 const client = new RoomRuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v2' }), message => {
     if (message.type === 'view.state')
         apply(message.payload.state);
 }, () => { opened = false; clearFields(); actionError = 'CHANNEL_CLOSED'; inputError = false; render(); });
 function clearFields() { outgoing.value = ''; incoming.value = ''; deadline = 0; }
 function render() {
+    el<HTMLInputElement>('canvas-enabled').checked = canvasPending ?? (canvasEnabled === true);
+    el<HTMLInputElement>('canvas-enabled').disabled = !opened || canvasWriting || canvasEnabled === null;
+    el('canvas-state').textContent = canvasWriting ? 'Saving…' : canvasEnabled === null ? 'Loading…' : canvasEnabled ? 'On' : 'Off';
+    el('canvas-help').textContent = canvasError ? 'Canvas visibility could not be saved or read. Reopen FluffyVas and try again.'
+        : canvasEnabled === false ? 'The canvas stays hidden until you turn it on again.' : 'Show the canvas on sites you allow.';
     const s = state?.status, phase = s?.state ?? 'not-connected', retained = s?.deletion === 'failed' || phase !== 'not-connected' && (phase !== 'error' || s?.retryRequired);
     el('status').textContent = phase === 'connected' && !proof.valid() ? 'Checking the connection…' : roomLabels[phase];
     el('dot').classList.toggle('connected', phase === 'connected' && proof.valid());
@@ -38,9 +47,10 @@ function render() {
     el('countdown').textContent = outgoing.value ? `${Math.max(0, Math.ceil((deadline - systemClock.now()) / 1000))}s remaining` : '';
     el('site-status').textContent = siteStatus(s?.siteAccess ?? 'unknown');
     el<HTMLButtonElement>('site').textContent = s?.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
-    el<HTMLButtonElement>('site').disabled = !opened || busy || siteBusy || !siteTarget;
+    el<HTMLButtonElement>('site').disabled = !opened || busy || siteBusy || canvasWriting || !siteTarget || canvasEnabled !== true;
     el('site-origin').textContent = siteTarget?.origin ?? '';
-    el('site-help').textContent = siteBusy ? 'Approve or decline Chrome’s permission request.' : !siteTarget && !hasActiveTab
+    el('site-help').textContent = canvasEnabled === false ? 'Turn on the canvas using the switch above to show it on this site.'
+        : siteBusy ? 'Approve or decline Chrome’s permission request.' : !siteTarget && !hasActiveTab
         ? 'Reload FluffyVas on chrome://extensions to apply its updated permissions, then reopen it from Chrome’s toolbar.' : !siteTarget
         ? 'Open a regular website, then click FluffyVas in Chrome’s toolbar.'
         : s?.siteAccess === 'granted' ? 'Site access is granted. Show the canvas on the current page.'
@@ -174,13 +184,41 @@ function click(id: string, callback: () => void) {
             callback();
     });
 }
+async function readCanvasVisibility(): Promise<void> {
+    if (!opened) return;
+    const read = ++canvasRead;
+    try {
+        const result = await client.request('canvas.visibility.read', {});
+        if (read !== canvasRead) return;
+        if (!result.outcome.ok) throw new Error('VISIBILITY_UNAVAILABLE');
+        canvasEnabled = visibilityResult(result.outcome.result).enabled;
+        canvasError = false;
+    } catch { if (read === canvasRead) canvasError = true; }
+    render();
+}
+el<HTMLInputElement>('canvas-enabled').addEventListener('change', event => {
+    if (!event.isTrusted || !opened || canvasWriting || canvasEnabled === null) return;
+    const enabled = el<HTMLInputElement>('canvas-enabled').checked;
+    canvasPending = enabled;
+    canvasWriting = true;
+    canvasError = false;
+    ++canvasRead;
+    render();
+    void client.request('canvas.visibility.set', { enabled }).then(result => {
+        if (!result.outcome.ok) throw new Error('VISIBILITY_UNAVAILABLE');
+        canvasEnabled = visibilityResult(result.outcome.result).enabled;
+    }).catch(() => { canvasError = true; }).finally(() => { canvasWriting = false; canvasPending = null; render(); });
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && Object.hasOwn(changes, 'canvasEnabled')) void readCanvasVisibility();
+});
 click('create', () => { void action('room.create', { consent: true }); });
 click('accept', () => { void action('room.join', { consent: true, invitation: incoming.value }); });
 click('leave', () => { void action('session.leave', {}); });
 click('cancel', () => { void action('room.cancel', {}); });
 click('retry', () => { void action('session.retry', {}); });
 click('site', () => {
-    if (!opened || busy || siteBusy || !siteTarget)
+    if (!opened || busy || siteBusy || canvasWriting || !siteTarget || canvasEnabled !== true)
         return;
     if (state?.status.siteAccess === 'granted') {
         void action('site.requestAccess', {});
@@ -258,8 +296,10 @@ incoming.addEventListener('paste', e => { if (e.isTrusted && new TextEncoder().e
 void client.open({ kind: 'popup' }).then(r => {
     opened = r.outcome.ok;
     render();
-    if (opened)
+    if (opened) {
         void refresh();
+        void readCanvasVisibility();
+    }
 });
 const timer = setInterval(() => {
     if (deadline && systemClock.now() >= deadline) {

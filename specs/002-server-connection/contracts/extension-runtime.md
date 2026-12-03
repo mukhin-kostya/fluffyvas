@@ -43,7 +43,7 @@ Exact empty object means no keys. Cells here are1..128 unique ascending objects
 | room.rejectOversized | P | {} | No success; INVALID_INVITATION or RATE_LIMITED |
 | room.cancel | P | {} | LeaveResult |
 | session.retry | P/V | {} | {accepted:true} |
-| session.leave | P/V | {} | LeaveResult |
+| session.leave | P | {} | LeaveResult |
 | draw.propose | V | {leaseId:Token,roomId:Id,roomEpoch:Positive,cells:Cells} | {accepted:true,actorCounter:Positive} |
 | view.register | S | {} | {mountCapability:Token,position:Position} |
 | view.mount | V before lease | {mountCapability:Token} | Lease |
@@ -54,6 +54,8 @@ Exact empty object means no keys. Cells here are1..128 unique ascending objects
 | preferences.commit | S | {target:position,position:Position} | {position:Position} |
 | site.requestAccess | P | {} | {requested:true}; verifies existing optional host permission and mounts only the current document; no permission prompt from the worker |
 | view.read | P/V | {} | ViewState |
+| canvas.visibility.read | P | {} | {enabled:Boolean} |
+| canvas.visibility.set | P | {enabled:Boolean} | {enabled:Boolean} |
 
 `Position={x:Number0..1,y:Number0..1}`, `Preferences={position:Position,color:U53<=7}`;
 `PreferenceCommit` is exactly one of {target:position,position}, {target:color,color},
@@ -155,3 +157,13 @@ owning the popup, independent of its focused flag. It never selects an unrelated
 last-focused window. Background view/document authorization still requires the focused
 normal window and a persistent optional host grant. No runtime payload gains a window,
 origin or permission argument.
+
+
+Canvas visibility (2026-12-03) is an installation-local preference, default true for
+existing installations, separate from room membership and drawing readiness. Only the
+popup can read/write it. A committed false value immediately revokes shell/overlay leases
+and prevents every automatic or forced mount across focus, tab, navigation and worker
+restart events. True remounts only the current permitted document. Visibility is never
+sent to the service/partner. Failed writes retain the last confirmed value; unreadable
+stored display settings fail hidden while room recovery and popup Leave remain usable.
+The overlay has no Leave command/control; popup session.leave remains authoritative.

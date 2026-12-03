@@ -19,7 +19,7 @@ test('manual Retry from another trusted popup clears state errors after both mem
   await controls.getByRole('button',{name:'Leave session',exact:true}).click();await expect(pair.ownerPopup.getByRole('status')).toHaveText('Not connected');
  }finally{await pair.close();}
 });
-test('overlay Leave clears a popup connection error without a popup action',async()=>{const pair=await pairedUi();try{pair.service.protocolFailure('partner');await expect(pair.ownerPopup.getByRole('status')).toHaveText('Connection needs attention');await clickOverlay(pair.ownerHost,pair.owner.getByRole('button',{name:'Leave',exact:true}));await expect(pair.ownerPopup.getByRole('status')).toHaveText('Not connected');await expect(pair.ownerPopup.getByRole('alert')).toBeHidden();}finally{await pair.close();}});
+test('popup Leave clears a connection error without an overlay Leave control',async()=>{const pair=await pairedUi();try{pair.service.protocolFailure('partner');await expect(pair.ownerPopup.getByRole('status')).toHaveText('Connection needs attention');await expect(pair.owner.getByRole('button',{name:'Leave',exact:true})).toHaveCount(0);await pair.ownerPopup.getByRole('button',{name:'Leave session',exact:true}).click();await expect(pair.ownerPopup.getByRole('status')).toHaveText('Not connected');await expect(pair.ownerPopup.getByRole('alert')).toBeHidden();}finally{await pair.close();}});
 
 test('native authoritative reads retire stale popup feedback while rejected input remains readable', async () => {
  const pair = await pairedUi();

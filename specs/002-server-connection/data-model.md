@@ -231,3 +231,15 @@ minutes without rewriting established room content. The record reader accepts th
 stored timestamp for compatibility, but never serves an old waiting room past the cap.
 Old long pending invitation material is invalid locally and cleared before new admission;
 established member records with no invitation secret retain their independent tokens.
+
+
+## Local canvas visibility — 2026-12-03
+
+Trusted chrome.storage.local has the additional fixed key `canvasEnabled:Boolean`.
+Missing data defaults true to preserve existing installations. Invalid/unreadable data
+fails hidden and can be replaced only by an explicit validated popup setting operation;
+it must not block room recovery or Leave. Writes are serialized. False survives popup
+close, tab/navigation/focus changes, extension/worker/browser restart and room deletion.
+It contains no canvas, invitation, participant or browsing data, is never uploaded and
+is retained as a nonsensitive local preference until reset/uninstall. Position and color
+remain in their existing record and are unchanged by visibility updates.

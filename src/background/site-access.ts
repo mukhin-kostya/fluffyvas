@@ -6,7 +6,7 @@ export class SiteAccess {
     readonly authority: ActiveView;
     private refreshing: Promise<void> | null = null;
     private mountedDocument: string | null = null;
-    constructor(retired: (reason: RuntimeOutputs['view.revoke']['reason']) => void = () => { }) {
+    constructor(retired: (reason: RuntimeOutputs['view.revoke']['reason']) => void = () => { }, private readonly enabled: () => boolean = () => true) {
         this.authority = new ActiveView(reason => { this.mountedDocument = null; retired(reason); });
     }
     get tabId() { return this.authority.value.tabId; }
@@ -34,12 +34,16 @@ export class SiteAccess {
                             if (!['http:', 'https:'].includes(url.protocol))
                                 value.status = 'unsupported';
                             else if (await chrome.permissions.contains({ origins: [url.origin + '/*'] })) {
-                                // The native result supplies identity. The function reads no page data.
-                                const result = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED', func: () => undefined });
-                                const documentId = result.find(entry => entry.frameId === 0)?.documentId;
-                                if (documentId) {
-                                    value.documentId = documentId;
+                                if (!this.enabled())
                                     value.status = 'granted';
+                                else {
+                                    // The native result supplies identity. The function reads no page data.
+                                    const result = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED', func: () => undefined });
+                                    const documentId = result.find(entry => entry.frameId === 0)?.documentId;
+                                    if (documentId) {
+                                        value.documentId = documentId;
+                                        value.status = 'granted';
+                                    }
                                 }
                             }
                         }
@@ -51,7 +55,7 @@ export class SiteAccess {
                 return;
         } while (performance.now() < deadline);
     }
-    current(context: LocalContext): boolean { return this.authority.current(context); }
+    current(context: LocalContext): boolean { return this.enabled() && this.authority.current(context); }
     async request(): Promise<{
         requested: true;
     }> {
@@ -65,9 +69,10 @@ export class SiteAccess {
         return { requested: true };
     }
     async inject(force = false): Promise<void> {
+        if (!this.enabled()) return;
         await this.refresh();
         const { tabId, documentId, status } = this.authority.value;
-        if (tabId === null || !documentId || status !== 'granted' || !force && this.mountedDocument === documentId)
+        if (!this.enabled() || tabId === null || !documentId || status !== 'granted' || !force && this.mountedDocument === documentId)
             return;
         this.mountedDocument = documentId;
         try {

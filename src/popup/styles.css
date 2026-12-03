@@ -15,3 +15,12 @@ textarea { display: block; width: 100%; border: 1px solid #d5cedd; border-radius
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 10px; } .site { border-top: 1px solid #e6dfdd; padding-top: 16px; }
 .small, #countdown { font-size: 11px; color: #756f7a; } #error { color: #8b302c; background: #ffebe8; border-radius: 8px; padding: 10px; }
 :focus-visible { outline: 3px solid #967bd2; outline-offset: 3px; }
+.canvas-toggle { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 12px; border-bottom:1px solid #e6dfdd; padding-bottom:14px; margin-bottom:18px; }
+.canvas-toggle label { margin:0; font-size:14px; font-weight:600; }
+#canvas-state { margin-left:6px; color:#756f7a; font-size:11px; font-weight:400; }
+#canvas-help { grid-column:1 / -1; margin:0; }
+#canvas-enabled { appearance:none; width:40px; height:24px; margin:0; border:1px solid #a69dad; border-radius:999px; background:#d8d1dc; cursor:pointer; position:relative; }
+#canvas-enabled::before { content:''; position:absolute; width:18px; height:18px; top:2px; left:2px; border-radius:50%; background:#fff; }
+#canvas-enabled:checked { background:#65508f; border-color:#65508f; }
+#canvas-enabled:checked::before { left:18px; }
+#canvas-enabled:disabled { opacity:.5; cursor:default; }

@@ -68,6 +68,7 @@ export const runtimeRegistry = {
     'view.renew': object({ leaseId: capability }), 'view.detach': object({ leaseId: capability }),
     'preferences.read': object({}), 'preferences.commit': preferenceCommit,
     'site.requestAccess': object({}), 'view.read': object({}),
+    'canvas.visibility.read': object({}), 'canvas.visibility.set': object({ enabled: bool }),
 } as const;
 export type RoomRequest = Frame<typeof runtimeRegistry>;
 export type RoomPayload<K extends keyof typeof runtimeRegistry> = Infer<(typeof runtimeRegistry)[K]>;
@@ -114,6 +115,8 @@ function success(type: keyof typeof runtimeRegistry, v: unknown): unknown {
             }
         }
         case 'site.requestAccess': return object({ requested: literal(true) })(v);
+        case 'canvas.visibility.read':
+        case 'canvas.visibility.set': return object({ enabled: bool })(v);
         case 'view.read': return viewState(v);
         default: requireValue(false);
     }
@@ -182,10 +185,10 @@ export function authorizeRoomRequest(kind: string, message: RoomMessage): boolea
     if (request.type === 'runtime.open')
         return request.payload.kind === kind;
     if (kind === 'popup')
-        return ['room.create', 'room.join', 'room.readInvitation', 'room.rejectOversized', 'room.cancel', 'session.retry', 'session.leave', 'preferences.read', 'preferences.commit', 'site.requestAccess', 'view.read'].includes(request.type);
+        return ['room.create', 'room.join', 'room.readInvitation', 'room.rejectOversized', 'room.cancel', 'session.retry', 'session.leave', 'preferences.read', 'preferences.commit', 'site.requestAccess', 'view.read', 'canvas.visibility.read', 'canvas.visibility.set'].includes(request.type);
     if (kind === 'shell')
         return ['view.register', 'preferences.read'].includes(request.type) || (request.type === 'preferences.commit' && request.payload.target === 'position');
     if (kind === 'overlay')
-        return ['session.retry', 'session.leave', 'draw.propose', 'view.mount', 'view.renew', 'view.detach', 'preferences.read', 'preferences.commit', 'view.read'].includes(request.type);
+        return ['session.retry', 'draw.propose', 'view.mount', 'view.renew', 'view.detach', 'preferences.read', 'preferences.commit', 'view.read'].includes(request.type);
     return false;
 }

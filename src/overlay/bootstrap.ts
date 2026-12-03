@@ -138,7 +138,7 @@ async function bootstrap(event: MessageEvent<unknown>) {
             lock();
             client?.close();
         }
-    }, () => { proof.invalidate(); leaseProof.invalidate(); lease = null; lastState = null; lock(); status.textContent = 'Reopen FluffyVas on this page'; });
+    }, () => { proof.invalidate(); leaseProof.invalidate(); lease = null; lastState = null; lock(); status.textContent = 'Reopen the extension on this page'; });
     try {
         if (!(await client.open({ kind: 'overlay', mountCapability: capabilityValue })).outcome.ok)
             return;
@@ -177,12 +177,5 @@ document.addEventListener('visibilitychange', () => {
 document.getElementById('retry')!.addEventListener('click', e => {
     if (e.isTrusted && client)
         void client.request('session.retry', {}).then(() => read());
-});
-document.getElementById('leave')!.addEventListener('click', e => {
-    if (!e.isTrusted || !client)
-        return;
-    proof.invalidate();
-    lock();
-    void client.request('session.leave', {});
 });
 window.addEventListener('pagehide', () => { clearInterval(timer); client?.close(); lastState = null; lock(); });

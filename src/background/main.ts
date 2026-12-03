@@ -2,6 +2,7 @@ import { RoomRuntimeRouter } from './runtime-router.js';
 import type { LocalContext } from './runtime-router.js';
 import { PreferenceStore } from './preferences.js';
 import { SiteAccess } from './site-access.js';
+import { CanvasVisibility } from './canvas-visibility.js';
 import { ViewLeases } from './view-leases.js';
 import { RoomCoordinator } from './room-coordinator.js';
 import { roomViewState } from './view-state.js';
@@ -9,7 +10,8 @@ import { commitPreferences } from './preference-commands.js';
 import type { RoomRequest, RoomViewState } from '../../shared/runtime-schemas.js';
 import { requireValue, ServiceFault } from '../../shared/primitives.js';
 let leases: ViewLeases;
-const preferences = new PreferenceStore(), site = new SiteAccess(reason => leases?.revoke(reason));
+const preferences = new PreferenceStore(), visibility = new CanvasVisibility();
+const site = new SiteAccess(reason => leases?.revoke(reason), () => visibility.enabled);
 let invitationWasAvailable = false, previousRoomEpoch: string | null = null;
 const room = new RoomCoordinator(__FV_SERVICE_ENDPOINT__, () => {
     const available = room.invitation().invitation !== null;
@@ -41,7 +43,11 @@ const router = new RoomRuntimeRouter(chrome.runtime.id, {
     },
 });
 leases = new ViewLeases(context => site.current(context), (context, type, payload) => router.event(context, type, payload), context => router.close(context));
-const initialized = Promise.all([leases.initialize(), chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }), room.initialized]).then(() => site.inject());
+const initialized = Promise.all([leases.initialize(), chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }), room.initialized]).then(async () => {
+    // Unreadable display settings fail hidden without blocking room recovery or Leave.
+    await visibility.initialize().catch(() => {});
+    await site.inject();
+});
 chrome.runtime.onConnect.addListener(port => router.attach(port));
 async function view(context: LocalContext): Promise<RoomViewState> {
     const prefs = await preferences.read('popup', () => context.active);
@@ -78,6 +84,14 @@ async function handle(context: LocalContext, message: RoomRequest): Promise<unkn
             const result = await site.request();
             await site.inject(true);
             return result;
+        }
+        case 'canvas.visibility.read': return { enabled: await visibility.read() };
+        case 'canvas.visibility.set': {
+            const enabled = await visibility.set(message.payload.enabled, () => context.active);
+            site.invalidate('inactive-view');
+            if (enabled) await site.inject(true);
+            scheduleBroadcast();
+            return { enabled };
         }
         case 'view.read':
             await site.refresh();

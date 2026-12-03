@@ -15,14 +15,14 @@ export async function mountShell(onDispose: () => void = () => { }): Promise<() 
     const root = document.createElement('div');
     root.popover = 'manual';
     root.setAttribute('role', 'region');
-    root.setAttribute('aria-label', 'FluffyVas canvas controls');
+    root.setAttribute('aria-label', 'Canvas controls');
     root.setAttribute('aria-busy', 'false');
-    root.style.cssText = 'all:initial;position:fixed;inset:auto;margin:0;padding:0;border:0;border-radius:14px;background:#fffaf4;box-shadow:0 6px 30px #2223;overflow:hidden;';
+    root.style.cssText = 'all:initial;position:fixed;inset:auto;margin:0;padding:0;border:0;border-radius:0;background:#fffaf4;box-shadow:0 6px 30px #2223;overflow:hidden;';
     const shadow = root.attachShadow({ mode: 'closed' }), frame = document.createElement('iframe'), sheet = document.createElement('style');
     sheet.textContent = styles;
     shadow.append(sheet, frame);
     frame.src = chrome.runtime.getURL('overlay/index.html');
-    frame.title = 'FluffyVas shared canvas';
+    frame.title = 'Shared pixel canvas';
     frame.referrerPolicy = 'no-referrer';
     const announcement = document.createElement('span');
     announcement.className = 'announcement';
@@ -148,6 +148,10 @@ export async function mountShell(onDispose: () => void = () => { }): Promise<() 
         });
         shadow.append(handle);
     }
+    const border = document.createElement('div');
+    border.className = 'frame';
+    border.setAttribute('aria-hidden', 'true');
+    shadow.append(border);
     try {
         const result = await bootstrapShell(message => {
             if (message.type === 'view.place') {

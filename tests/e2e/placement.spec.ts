@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures/extension.js';
 import { pairedUi, clickOverlay } from '../fixtures/paired-ui.js';
-test('all four edges move only the local shell and scrolling/transformed roots do not move the fixed canvas', async () => {
+test('all edges and joined corners move only the local shell and scrolling/transformed roots do not move the fixed canvas', async () => {
   const pair = await pairedUi();
   try {
     const pixels = () => pair.owner.getByLabel('Shared pixel canvas', { exact: true }).evaluate(canvas => Array.from((canvas as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 64, 64).data));
@@ -11,10 +11,10 @@ test('all four edges move only the local shell and scrolling/transformed roots d
       }, true);
     });
     const before = await pixels(), partner = await pair.second.context.serviceWorkers()[0]!.evaluate(() => chrome.storage.local.get('preferences'));
-    for (const edge of ['top', 'right', 'bottom', 'left']) {
+    for (const edge of ['top', 'right', 'bottom', 'left', 'top-left', 'bottom-right']) {
       const root = pair.ownerHost.locator('[popover]'), box = (await root.boundingBox())!;
-      const x = box.x + (edge === 'left' ? 2 : edge === 'right' ? box.width - 2 : box.width / 2);
-      const y = box.y + (edge === 'top' ? 2 : edge === 'bottom' ? box.height - 2 : box.height / 2);
+      const x = box.x + (edge === 'left' || edge === 'top-left' ? 2 : edge === 'right' || edge === 'bottom-right' ? box.width - 2 : box.width / 2);
+      const y = box.y + (edge === 'top' || edge === 'top-left' ? 2 : edge === 'bottom' || edge === 'bottom-right' ? box.height - 2 : box.height / 2);
       await pair.ownerHost.bringToFront(); await pair.ownerHost.mouse.move(x, y);
       await pair.ownerHost.mouse.down();
       await pair.ownerHost.mouse.move(x - 30, y - 20, { steps: 4 }); await pair.ownerHost.mouse.up();
@@ -51,17 +51,17 @@ test('zoom clamps placement and compact controls remain reachable without painti
     const worker = pair.first.context.serviceWorkers()[0]!;
     const preferences = await worker.evaluate(() => chrome.storage.local.get('preferences'));
     await worker.evaluate(async () => { const tab = (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]!; await chrome.tabs.setZoom(tab.id!, 4); });
-    await expect(pair.owner.getByRole('button', { name: 'Open FluffyVas', exact: true })).toBeVisible();
+    await expect(pair.owner.getByRole('button', { name: 'Open extension controls', exact: true })).toBeVisible();
     await expect(pair.owner.getByLabel('Shared pixel canvas', { exact: true })).toBeHidden();
     const rect = (await pair.ownerHost.locator('[popover]').boundingBox())!;
     const viewport = await pair.ownerHost.evaluate(() => ({ width: innerWidth, height: innerHeight }));
     expect(rect.x).toBeGreaterThanOrEqual(0); expect(rect.y).toBeGreaterThanOrEqual(0);
     expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width + 1); expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height + 1);
     expect(await worker.evaluate(() => chrome.storage.local.get('preferences'))).toEqual(preferences);
-    await pair.owner.getByRole('button', { name: 'Open FluffyVas', exact: true }).press('Enter');
+    await pair.owner.getByRole('button', { name: 'Open extension controls', exact: true }).press('Enter');
     await expect.poll(async () => {
       const count = await worker.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.POPUP] })).length);
-      return count > 0 || (await pair.owner.locator('#compact-help').textContent()) === 'Open FluffyVas using its button in Chrome’s toolbar.';
+      return count > 0 || (await pair.owner.locator('#compact-help').textContent()) === 'Open the extension using its button in Chrome’s toolbar.';
     }).toBe(true);
     await pair.ownerHost.bringToFront();
     await worker.evaluate(async () => { const tab = (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]!; await chrome.tabs.setZoom(tab.id!, 1); });
