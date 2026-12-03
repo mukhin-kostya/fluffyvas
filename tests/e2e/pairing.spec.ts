@@ -7,8 +7,7 @@ test('popup restores exactly one invitation, preserves unsubmitted input and can
         const b = await second.context.newPage();
         await a.goto(`chrome-extension://${first.extensionId}/popup/index.html`);
         await b.goto(`chrome-extension://${second.extensionId}/popup/index.html`);
-        await expect(a.getByRole('button', { name: 'Create invitation', exact: true })).toBeDisabled();
-        await a.getByLabel('I understand how sharing works').check();
+        await expect(a.getByRole('button', { name: 'Create invitation', exact: true })).toBeEnabled();
         await a.getByRole('button', { name: 'Create invitation', exact: true }).click();
         await expect(a.locator('#outgoing')).not.toHaveValue('');
         const invitation = await a.locator('#outgoing').inputValue();
@@ -19,7 +18,6 @@ test('popup restores exactly one invitation, preserves unsubmitted input and can
         await b.locator('#incoming').fill('Unsubmitted text');
         await b.waitForTimeout(1200);
         await expect(b.locator('#incoming')).toHaveValue('Unsubmitted text');
-        await b.getByLabel('I understand how sharing works').check();
         await b.locator('#incoming').fill(invitation);
         await b.getByRole('button', { name: 'Join room', exact: true }).click();
         await expect(a.locator('#status')).toHaveText('Connected');
@@ -40,7 +38,7 @@ test('popup restores exactly one invitation, preserves unsubmitted input and can
 test('closing popup during create and join does not cancel durable admission, and late cancelled commit cannot return',async()=>{
  const first=await launchExtension(true),second=await launchExtension(true),service=await browserRoomService(new Set([first.extensionId,second.extensionId]));
  try{
-  async function popup(ext:typeof first){const p=await ext.context.newPage();await p.goto(`chrome-extension://${ext.extensionId}/popup/index.html`);await p.getByLabel('I understand how sharing works').check();return p;}
+  async function popup(ext:typeof first){const p=await ext.context.newPage();await p.goto(`chrome-extension://${ext.extensionId}/popup/index.html`);return p;}
   let a=await popup(first),b=await popup(second);service.holdOpening('create.commit');await a.getByRole('button',{name:'Create invitation',exact:true}).click();await expect.poll(()=>service.openingHeldCount()).toBe(1);await a.close();a=await popup(first);service.releaseOpening();await expect(a.locator('#outgoing')).not.toHaveValue('');const invitation=await a.locator('#outgoing').inputValue();
   service.holdOpening('room.join');await b.locator('#incoming').fill(invitation);await b.getByRole('button',{name:'Join room',exact:true}).click();await expect.poll(()=>service.openingHeldCount()).toBe(1);await b.close();b=await popup(second);service.releaseOpening();for(const p of[a,b])await expect(p.getByRole('status')).toHaveText('Connected');expect(service.store.rooms().length).toBe(1);
   await a.getByRole('button',{name:'Leave session',exact:true}).click();await expect(b.getByRole('status')).toHaveText('Not connected');

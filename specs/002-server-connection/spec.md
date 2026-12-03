@@ -300,10 +300,14 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
 
 #### Privacy, Containment and Lifecycle
 
-- **FR-020**: Before create/join, disclose service processing of room messages/drawings,
+- **FR-020**: Document service processing of room messages/drawings in the README,
   visibility of connection addresses/content, retention, external copies and bearer access:
   whoever obtains an unused invitation may join. Do not claim verified human identity,
   anonymity or content hidden from the service. Users choose the sharing method.
+  As requested on 2026-12-03, the popup omits the connection introduction, disclosure
+  accordion and acknowledgement checkbox. Creating/joining requires its explicit button
+  action, without a separate checkbox. The popup also omits the site heading, origin,
+  status and explanatory paragraph; the native site-permission action remains available.
 - **FR-021**: Application traffic MUST be encrypted in transit with normal endpoint
   identity checks, and destinations MUST be documented/constrained rather than chosen
   by remote input. Room access or service messages MUST NOT grant control of unrelated

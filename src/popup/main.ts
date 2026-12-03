@@ -3,13 +3,12 @@ import { RoomRuntimeClient } from '../protocol/runtime-client.js';
 import type { RoomRequest, RoomPayload, RoomViewState, LocalError } from '../../shared/runtime-schemas.js';
 import { roomLabels, roomErrors } from './copy.js';
 import { StatusDeadline, systemClock } from '../protocol/clock.js';
-import { siteStatus, activeSiteTarget, requestSiteAccess } from './site-access.js';
+import { activeSiteTarget, requestSiteAccess } from './site-access.js';
 import type { SiteTarget } from './site-access.js';
 import { object, bool } from '../../shared/primitives.js';
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const incoming = el<HTMLTextAreaElement>('incoming'), outgoing = el<HTMLTextAreaElement>('outgoing'), consent = el<HTMLInputElement>('consent');
+const incoming = el<HTMLTextAreaElement>('incoming'), outgoing = el<HTMLTextAreaElement>('outgoing');
 const proof = new StatusDeadline();
-const hasActiveTab = chrome.runtime.getManifest().permissions?.includes('activeTab') === true;
 let state: RoomViewState | null = null, opened = false, busy = false, polling = false, intent = 0, restoring = false, deadline = 0, actionError: LocalError | null = null;
 let inputError = false;
 let siteTarget: SiteTarget | null = null, siteBusy = false, siteTargetEpoch = 0;
@@ -33,8 +32,8 @@ function render() {
     const error = actionError ?? s?.error;
     el('error').hidden = !error;
     el('error').textContent = error ? roomErrors[error] : '';
-    el<HTMLButtonElement>('create').disabled = !opened || busy || retained || !consent.checked || (s?.generationWaitMs ?? 0) > 0;
-    el<HTMLButtonElement>('accept').disabled = !opened || busy || retained || !consent.checked || !incoming.value || (s?.invalidJoinWaitMs ?? 0) > 0;
+    el<HTMLButtonElement>('create').disabled = !opened || busy || retained || (s?.generationWaitMs ?? 0) > 0;
+    el<HTMLButtonElement>('accept').disabled = !opened || busy || retained || !incoming.value || (s?.invalidJoinWaitMs ?? 0) > 0;
     const wait = Math.max(s?.generationWaitMs ?? 0, s?.invalidJoinWaitMs ?? 0);
     el('admission').hidden = wait <= 0;
     el('admission').textContent = wait > 0 ? `Try again in ${Math.ceil(wait / 1000)}s.` : '';
@@ -45,16 +44,8 @@ function render() {
     el('code-section').hidden = !outgoing.value || systemClock.now() >= deadline;
     el<HTMLButtonElement>('copy').disabled = !outgoing.value || systemClock.now() >= deadline;
     el('countdown').textContent = outgoing.value ? `${Math.max(0, Math.ceil((deadline - systemClock.now()) / 1000))}s remaining` : '';
-    el('site-status').textContent = siteStatus(s?.siteAccess ?? 'unknown');
     el<HTMLButtonElement>('site').textContent = s?.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
     el<HTMLButtonElement>('site').disabled = !opened || busy || siteBusy || canvasWriting || !siteTarget || canvasEnabled !== true;
-    el('site-origin').textContent = siteTarget?.origin ?? '';
-    el('site-help').textContent = canvasEnabled === false ? 'Turn on the canvas using the switch above to show it on this site.'
-        : siteBusy ? 'Approve or decline Chrome’s permission request.' : !siteTarget && !hasActiveTab
-        ? 'Reload FluffyVas on chrome://extensions to apply its updated permissions, then reopen it from Chrome’s toolbar.' : !siteTarget
-        ? 'Open a regular website, then click FluffyVas in Chrome’s toolbar.'
-        : s?.siteAccess === 'granted' ? 'Site access is granted. Show the canvas on the current page.'
-        : 'Allow access to this site in Chrome’s permission dialog. Declining keeps your room connected.';
     el('leave-help').textContent = s?.deletion === 'acknowledged' ? 'The service acknowledged deletion of this room. Copies already made outside FluffyVas remain outside its control.' : s?.deletion === 'failed' ? 'Local clearing was not confirmed. Retry Leave.' : s?.deletion === 'local-only' ? 'This device was cleared. Service deletion is unconfirmed; retained service data expires within 10 minutes of last mutual contact, or sooner before connection.' : 'Leave clears this device. When the service is unreachable, remote deletion cannot be confirmed; retained room data expires within its original deadline.';
     el('leave-help').hidden = phase === 'not-connected' && s?.deletion === 'none';
 }
@@ -270,7 +261,6 @@ click('copy', () => {
         return;
     void navigator.clipboard.writeText(outgoing.value).then(() => { el('code-help').textContent = 'Copied. Send the private invitation to your partner.'; }, () => { outgoing.focus(); outgoing.select(); el('code-help').textContent = 'Copy the selected invitation using your keyboard.'; });
 });
-consent.addEventListener('change', render);
 function rejectOversized() {
     incoming.value = '';
     actionError = 'INVALID_INPUT';

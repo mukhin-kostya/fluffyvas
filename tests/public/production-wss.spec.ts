@@ -32,7 +32,6 @@ test('audited production extension pairs, draws both ways and leaves over config
                     && !manifest.permissions?.includes('offscreen') && !(manifest.host_permissions?.length);
             }, process.env.SERVICE_ORIGIN!);
             expect(validPolicy).toBe(true);
-            await popup.getByLabel('I understand how sharing works').check();
         }
         await popups[0]!.getByRole('button', {name: 'Create invitation', exact: true}).click();
         await expect.poll(() => popups[0]!.locator('#outgoing').inputValue().then(value => /^[A-Z0-9]{6}$/.test(value))).toBe(true);

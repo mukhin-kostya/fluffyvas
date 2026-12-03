@@ -58,13 +58,12 @@ export async function grantFixtureSite(context: BrowserContext, extensionId: str
     const button = popup.getByRole('button', { name: granted ? 'Show canvas' : 'Allow on this site', exact: true });
     await expect(button).toBeEnabled();
     await button.click();
-    await expect(popup.getByTestId('site-status')).toHaveText('Site access granted');
+    await expect(popup.getByRole('button', { name: 'Show canvas', exact: true })).toBeEnabled();
   } catch (error) {
     process.stdout.write(JSON.stringify(await popup.evaluate(async () => {
       const focused = await chrome.windows.getLastFocused(), button = document.getElementById('site') as HTMLButtonElement;
-      return { permissionButtonDisabled: button.disabled, permissionButtonIsShow: button.textContent === 'Show canvas', permissionOriginMissing: !document.getElementById('site-origin')!.textContent,
-        permissionChannelClosed: document.getElementById('error')!.textContent!.includes('extension connection ended'), permissionFocusedNormal: focused.focused === true && focused.type === 'normal',
-        permissionGrantedStatus: document.getElementById('site-status')!.textContent === 'Site access granted' };
+      return { permissionButtonDisabled: button.disabled, permissionButtonIsShow: button.textContent === 'Show canvas',
+        permissionChannelClosed: document.getElementById('error')!.textContent!.includes('extension connection ended'), permissionFocusedNormal: focused.focused === true && focused.type === 'normal' };
     })) + '\n');
     throw error;
   } finally { await popup.close(); }

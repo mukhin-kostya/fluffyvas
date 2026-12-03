@@ -58,7 +58,6 @@ test('normal-window focus selects one view and a non-normal window retires it wi
     await expect(other.frames().find(frame => frame.url().endsWith('/overlay/index.html'))!.getByLabel('Shared pixel canvas', { exact: true })).toBeVisible();
     const popup = await worker.evaluate(() => chrome.windows.create({ url: 'about:blank', type: 'popup', focused: true }));
     await expect.poll(() => other.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(0);
-    await expect(pair.ownerPopup.getByTestId('site-status')).toHaveText('No active page');
     await expect(pair.guestPopup.getByRole('status')).toHaveText('Connected');
     if (!popup?.id) throw new Error('Native fixture popup unavailable');
     await worker.evaluate(id => chrome.windows.remove(id), popup.id);

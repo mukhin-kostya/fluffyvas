@@ -1,5 +1,8 @@
 # FluffyVas
 
+This project was built entirely through vibe coding with AI. It has not undergone
+an independent code review.
+
 ## What is FluffyVas?
 
 A small shared pixel canvas for two people, available over your current authorized Chrome tab. Drag its edges to move it; scroll the page without moving the canvas. Color, position and canvas visibility are local preferences. Use the switch at the top of the extension popup to hide/show the canvas; hiding it keeps the room connected and stays in effect across tabs and restarts. Drawing requires both participants to be connected and synchronized.

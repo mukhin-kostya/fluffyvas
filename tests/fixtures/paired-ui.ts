@@ -21,7 +21,6 @@ export async function pairedUi(delayMs=0) {
     const ownerPopup = await first.context.newPage(), guestPopup = await second.context.newPage();
     await ownerPopup.goto(`chrome-extension://${first.extensionId}/popup/index.html`);
     await guestPopup.goto(`chrome-extension://${second.extensionId}/popup/index.html`);
-    await ownerPopup.getByLabel('I understand how sharing works').check(); await guestPopup.getByLabel('I understand how sharing works').check();
     await expect(ownerPopup.getByRole('button',{name:'Create invitation',exact:true})).toBeEnabled();
     await ownerPopup.getByRole('button',{name:'Create invitation',exact:true}).click();
     await expect(ownerPopup.locator('#outgoing')).not.toHaveValue('');

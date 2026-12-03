@@ -13,11 +13,9 @@ export async function processPairedUi() {
     try {
         ownerPopup = await popup(true);
         guestPopup = await popup(false);
-        await ownerPopup.getByLabel('I understand how sharing works').check();
         await ownerPopup.getByRole('button', { name: 'Create invitation', exact: true }).click();
         await expect(ownerPopup.locator('#outgoing')).not.toHaveValue('');
         const invitation = await ownerPopup.locator('#outgoing').inputValue();
-        await guestPopup.getByLabel('I understand how sharing works').check();
         await guestPopup.locator('#incoming').fill(invitation);
         await guestPopup.getByRole('button', { name: 'Join room', exact: true }).click();
         for (const p of [ownerPopup, guestPopup])

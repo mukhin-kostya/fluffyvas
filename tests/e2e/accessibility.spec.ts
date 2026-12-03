@@ -1,12 +1,11 @@
 import { test, expect, launchExtension } from '../fixtures/extension.js';
 import { pairedUi } from '../fixtures/paired-ui.js';
 import { browserRoomService } from '../fixtures/room-service.js';
-import { website } from '../fixtures/website.js';
+import { toolbarPopup, website } from '../fixtures/website.js';
 test('named popup sharing/copy/cancel/site controls work from the keyboard without touching the system clipboard', async () => {
   const extension = await launchExtension(true), fixture = await website(),service=await browserRoomService(new Set([extension.extensionId]));
   try {
-    const popup = await extension.context.newPage(); await popup.goto(`chrome-extension://${extension.extensionId}/popup/index.html`);
-    const consent = popup.getByRole('checkbox', { name: 'I understand how sharing works' }); await consent.focus(); await consent.press('Space'); await expect(consent).toBeChecked();
+    let popup = await extension.context.newPage(); await popup.goto(`chrome-extension://${extension.extensionId}/popup/index.html`);
     const create = popup.getByRole('button', { name: 'Create invitation', exact: true }); await expect(create).toBeEnabled(); await create.press('Enter');
     await expect.poll(() => popup.getByLabel('Your private invitation', { exact: true }).inputValue().then(value => /^[A-Z0-9]{6}$/.test(value))).toBe(true);
     await popup.evaluate(() => {
@@ -22,9 +21,12 @@ test('named popup sharing/copy/cancel/site controls work from the keyboard witho
     await expect(popup.getByRole('status')).toHaveText('Not connected');
     await expect.poll(() => popup.getByLabel('Your private invitation', { exact: true }).inputValue().then(value => value.length === 0)).toBe(true);
     const host = await extension.context.newPage(); await host.goto(fixture.origin); await host.bringToFront();
-    await expect(popup.getByTestId('site-status')).toHaveText('Site access required');
+    await popup.close();
+    popup = await toolbarPopup(extension.context, extension.extensionId, host);
+    await popup.evaluate(() => { chrome.permissions.request = (() => Promise.resolve(false)) as typeof chrome.permissions.request; });
+    await expect(popup.getByRole('button', { name: 'Allow on this site', exact: true })).toBeEnabled();
     await popup.getByRole('button', { name: 'Allow on this site', exact: true }).press('Enter');
-    await expect(popup.getByRole('alert')).toBeHidden(); expect(host.frames().length).toBe(1);
+    await expect(popup.getByRole('alert')).toHaveText('Site access was not granted.'); expect(host.frames().length).toBe(1);
     await popup.getByLabel('Invitation from your partner').pressSequentially('invalid');
     await popup.getByRole('button', { name: 'Join room', exact: true }).press('Enter');
     await expect(popup.getByRole('alert')).toHaveText('This invitation is not valid. Enter the 6-letter-or-digit invitation code.');

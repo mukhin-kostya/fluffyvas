@@ -159,6 +159,11 @@ normal window and a persistent optional host grant. No runtime payload gains a w
 origin or permission argument.
 
 
+Popup simplification (2026-12-03): create/join are explicit trusted button actions without
+an acknowledgement checkbox. The existing consent:true field denotes this explicit
+action and remains unchanged for wire compatibility; it is not evidence that a checkbox
+was shown or checked. Privacy/retention information remains in the README.
+
 Canvas visibility (2026-12-03) is an installation-local preference, default true for
 existing installations, separate from room membership and drawing readiness. Only the
 popup can read/write it. A committed false value immediately revokes shell/overlay leases

@@ -5,7 +5,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-test('a rebuilt popup explains when Chrome still has the old manifest permissions loaded', async () => {
+test('a rebuilt popup uses updated permissions only after Chrome reloads the extension', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'fluffyvas-old-permissions-')), site = await website();
   let extension: Awaited<ReturnType<typeof launchExtension>> | null = null;
   try {
@@ -19,13 +19,11 @@ test('a rebuilt popup explains when Chrome still has the old manifest permission
     let host = await extension.context.newPage(); await host.goto(site.origin);
     let popup = await toolbarPopup(extension.context, extension.extensionId, host);
     await expect(popup.getByRole('button', { name: 'Allow on this site', exact: true })).toBeDisabled();
-    await expect(popup.locator('#site-help')).toContainText('Reload FluffyVas on chrome://extensions');
     await popup.evaluate(() => chrome.runtime.reload()).catch(() => {});
     await extension.restart();
     host = await extension.context.newPage(); await host.goto(site.origin);
     popup = await toolbarPopup(extension.context, extension.extensionId, host);
     await expect(popup.getByRole('button', { name: 'Allow on this site', exact: true })).toBeEnabled();
-    await expect(popup.locator('#site-origin')).toHaveText(site.origin);
   } finally { await extension?.close(); await site.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -35,7 +33,6 @@ test('toolbar invocation alone does not grant persistent access; the real Allow 
     const host = await extension.context.newPage(); await host.goto(site.origin);
     const popup = await toolbarPopup(extension.context, extension.extensionId, host);
     await expect(popup.getByRole('button', { name: 'Allow on this site', exact: true })).toBeEnabled();
-    await expect(popup.locator('#site-origin')).toHaveText(site.origin);
     expect(await popup.evaluate(() => chrome.permissions.contains({ origins: ['http://127.0.0.1/*'] }))).toBe(false);
     expect(host.frames().length).toBe(1);
     await popup.close();
@@ -45,7 +42,6 @@ test('toolbar invocation alone does not grant persistent access; the real Allow 
     await host.goto('chrome://extensions');
     const restricted = await toolbarPopup(extension.context, extension.extensionId, host);
     await expect(restricted.getByRole('button', { name: 'Allow on this site', exact: true })).toBeDisabled();
-    await expect(restricted.locator('#site-help')).toContainText('Open a regular website');
   } finally { await extension.close(); await site.close(); }
 });
 
@@ -75,7 +71,7 @@ test('denied or failed site prompts remain visible and retryable without disconn
       expect(pair.ownerHost.frames().length).toBe(1);
     }
     expect(await pair.ownerPopup.evaluate(() => chrome.permissions.request({ origins: ['http://127.0.0.1/*'] }))).toBe(true);
-    await expect(popup.getByTestId('site-status')).toHaveText('Site access granted');
+    await expect(popup.getByRole('button', { name: 'Show canvas', exact: true })).toBeEnabled();
     await expect(popup.getByRole('alert')).toBeHidden();
     await popup.close();
     await grantFixtureSite(pair.first.context, pair.first.extensionId, pair.ownerHost);
@@ -88,7 +84,7 @@ test('revocation and an ungranted destination retire only the view and regrant c
   try {
     await pair.first.context.serviceWorkers()[0]!.evaluate(() => chrome.permissions.remove({ origins: ['http://127.0.0.1/*'] }));
     await expect.poll(() => pair.ownerHost.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(0);
-    await expect(pair.ownerPopup.getByTestId('site-status')).toHaveText('Site access required');
+    await expect(pair.ownerPopup.getByRole('button', { name: 'Allow on this site', exact: true })).toBeEnabled();
     await expect(pair.ownerPopup.getByRole('status')).toHaveText('Connected');
     await pair.ownerHost.route('http://ungranted-fixture.test/**', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><main>Ungrant fixture</main>' }));
     await pair.ownerHost.goto('http://ungranted-fixture.test/');
