@@ -23,9 +23,8 @@ function clearFields() { outgoing.value = ''; incoming.value = ''; deadline = 0;
 function render() {
     el<HTMLInputElement>('canvas-enabled').checked = canvasPending ?? (canvasEnabled === true);
     el<HTMLInputElement>('canvas-enabled').disabled = !opened || canvasWriting || canvasEnabled === null;
-    el('canvas-state').textContent = canvasWriting ? 'Saving…' : canvasEnabled === null ? 'Loading…' : canvasEnabled ? 'On' : 'Off';
-    el('canvas-help').textContent = canvasError ? 'Canvas visibility could not be saved or read. Reopen FluffyVas and try again.'
-        : canvasEnabled === false ? 'The canvas stays hidden until you turn it on again.' : 'Show the canvas on sites you allow.';
+    el('canvas-help').textContent = canvasError ? 'Canvas visibility could not be saved or read. Reopen FluffyVas and try again.' : '';
+    el('canvas-help').hidden = !canvasError;
     const s = state?.status, phase = s?.state ?? 'not-connected', retained = s?.deletion === 'failed' || phase !== 'not-connected' && (phase !== 'error' || s?.retryRequired);
     el('status').textContent = phase === 'connected' && !proof.valid() ? 'Checking the connection…' : roomLabels[phase];
     el('dot').classList.toggle('connected', phase === 'connected' && proof.valid());

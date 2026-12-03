@@ -7,7 +7,6 @@ for (const role of ['owner', 'guest'] as const) test(`notified ${role} worker pu
         const extension = role === 'owner' ? pair.first : pair.second;
         const popup = role === 'owner' ? pair.ownerPopup : pair.guestPopup;
         const other = role === 'owner' ? pair.guestPopup : pair.ownerPopup;
-        const overlay = role === 'owner' ? pair.owner : pair.guest;
         const worker = extension.context.serviceWorkers()[0]!;
         await worker.evaluate(() => {
             const scope = globalThis as unknown as { originalPurgePut: typeof IDBObjectStore.prototype.put };
@@ -21,12 +20,7 @@ for (const role of ['owner', 'guest'] as const) test(`notified ${role} worker pu
         await expect(popup.getByRole('alert')).toContainText('Storage could not be updated');
         await expect(popup.getByRole('button', {name: 'Retry', exact: true})).toBeHidden();
         await expect(popup.getByRole('button', {name: 'Create invitation', exact: true})).toBeDisabled();
-        await expect(overlay.locator('canvas')).toHaveCount(0);
-        const retained = await overlay.evaluate(() => {
-            const probe = (globalThis as unknown as { __fluffyvasTestOverlay(): {retainedCanvas: boolean; pendingCells: number} }).__fluffyvasTestOverlay;
-            const state = probe(); return state.retainedCanvas || state.pendingCells > 0;
-        });
-        expect(retained).toBe(false);
+        await expect((role === 'owner' ? pair.ownerHost : pair.guestHost).locator('[popover]')).toHaveCount(0);
         expect(pair.service.store.rooms().length).toBe(0);
         await worker.evaluate(() => { IDBObjectStore.prototype.put = (globalThis as unknown as { originalPurgePut: typeof IDBObjectStore.prototype.put }).originalPurgePut; });
         await popup.getByRole('button', {name: 'Leave session', exact: true}).click();

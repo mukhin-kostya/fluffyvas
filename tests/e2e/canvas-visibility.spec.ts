@@ -1,5 +1,54 @@
 import { test, expect } from '@playwright/test';
 import { pairedUi, clickOverlay } from '../fixtures/paired-ui.js';
+import { launchExtension } from '../fixtures/extension.js';
+import { website, grantFixtureSite } from '../fixtures/website.js';
+import { browserRoomService } from '../fixtures/room-service.js';
+
+test('enabled canvas stays absent without a paired session across reload, focus and browser restart', async () => {
+    test.setTimeout(45000);
+    const extension = await launchExtension(true), partner = await launchExtension(true), site = await website();
+    const service = await browserRoomService(new Set([extension.extensionId, partner.extensionId]));
+    try {
+        const popupUrl = `chrome-extension://${extension.extensionId}/popup/index.html`;
+        let popup = await extension.context.newPage(); await popup.goto(popupUrl);
+        const host = await extension.context.newPage(); await host.goto(site.origin);
+        await grantFixtureSite(extension.context, extension.extensionId, host);
+        const toggle = popup.getByRole('switch', { name: 'Canvas enabled', exact: true });
+        await toggle.uncheck(); await toggle.check();
+        await expect(popup.getByRole('status')).toHaveText('Not connected');
+        await host.reload(); await host.waitForTimeout(650);
+        await expect(host.locator('[popover]')).toHaveCount(0);
+        await popup.getByRole('button', { name: 'Create invitation', exact: true }).click();
+        await expect(popup.locator('#outgoing')).not.toHaveValue('');
+        await host.reload(); await host.waitForTimeout(650);
+        await expect(host.locator('[popover]')).toHaveCount(0);
+        const invitation = await popup.locator('#outgoing').inputValue();
+        await popup.close();
+        const guest = await partner.context.newPage();
+        await guest.goto(`chrome-extension://${partner.extensionId}/popup/index.html`);
+        await guest.locator('#incoming').fill(invitation);
+        await guest.getByRole('button', { name: 'Join room', exact: true }).click();
+        await expect(guest.getByRole('status')).toHaveText('Connected');
+        await host.bringToFront();
+        await expect(host.locator('[popover]')).toHaveCount(1);
+        await guest.getByRole('button', { name: 'Leave session', exact: true }).click();
+        await expect(host.locator('[popover]')).toHaveCount(0);
+        const next = await extension.context.newPage(); await next.goto(site.origin);
+        for (const page of [host, next, host]) {
+            await page.bringToFront(); await page.waitForTimeout(650);
+            await expect(page.locator('[popover]')).toHaveCount(0);
+        }
+        await extension.restart();
+        const restored = await extension.context.newPage(); await restored.goto(site.origin);
+        await restored.waitForTimeout(650);
+        await expect(restored.locator('[popover]')).toHaveCount(0);
+        popup = await extension.context.newPage(); await popup.goto(popupUrl);
+        await expect(popup.getByRole('switch', { name: 'Canvas enabled', exact: true })).toBeChecked();
+        await expect(popup.getByRole('status')).toHaveText('Not connected');
+        await restored.reload(); await restored.waitForTimeout(650);
+        await expect(restored.locator('[popover]')).toHaveCount(0);
+    } finally { await extension.close(); await partner.close(); await site.close(); await service.close(); }
+});
 
 test('canvas switch stays off through focus, tabs, reload and browser restart without leaving the room', async () => {
     test.setTimeout(60000);
@@ -46,6 +95,9 @@ test('canvas switch stays off through focus, tabs, reload and browser restart wi
         await expect(pair.guestPopup.getByRole('switch', { name: 'Canvas enabled', exact: true })).toBeChecked();
         await popup.getByRole('button', { name: 'Leave session', exact: true }).click();
         await expect(pair.guestPopup.getByRole('status')).toHaveText('Not connected');
+        for (const page of [host, pair.guestHost]) await expect(page.locator('[popover]')).toHaveCount(0);
+        await host.reload(); await host.waitForTimeout(650);
+        await expect(host.locator('[popover]')).toHaveCount(0);
     } finally { await pair.close(); }
 });
 

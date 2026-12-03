@@ -168,7 +168,10 @@ Canvas visibility (2026-12-03) is an installation-local preference, default true
 existing installations, separate from room membership and drawing readiness. Only the
 popup can read/write it. A committed false value immediately revokes shell/overlay leases
 and prevents every automatic or forced mount across focus, tab, navigation and worker
-restart events. True remounts only the current permitted document. Visibility is never
+restart events. True remounts only the current permitted document within an admitted
+two-person room. An outstanding creator invitation or failed local deletion cannot
+authorize a mount. Membership arrival schedules mounting; session end revokes existing
+shell/child leases. Retained recovery states may keep locked controls. Visibility is never
 sent to the service/partner. Failed writes retain the last confirmed value; unreadable
 stored display settings fail hidden while room recovery and popup Leave remain usable.
 The overlay has no Leave command/control; popup session.leave remains authoritative.

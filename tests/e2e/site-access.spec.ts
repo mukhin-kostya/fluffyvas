@@ -37,7 +37,8 @@ test('toolbar invocation alone does not grant persistent access; the real Allow 
     expect(host.frames().length).toBe(1);
     await popup.close();
     await grantFixtureSite(extension.context, extension.extensionId, host);
-    await expect.poll(() => host.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(1);
+    await host.waitForTimeout(650);
+    await expect(host.locator('[popover]')).toHaveCount(0);
     expect(await extension.context.serviceWorkers()[0]!.evaluate(() => chrome.permissions.contains({ origins: ['https://unrelated.invalid/*'] }))).toBe(false);
     await host.goto('chrome://extensions');
     const restricted = await toolbarPopup(extension.context, extension.extensionId, host);

@@ -354,8 +354,13 @@ page, revoke site access, drag each edge, scroll and resize the viewport.
   Explain fresh admission, clear obsolete session material before new participation and
   expose any clearing failure. Old/unsubmitted drawings MUST NOT enter a new room.
 
-- **FR-029**: The extension popup MUST begin with a named, keyboard-operable Canvas
-  enabled switch. It controls installation-local visibility independently of membership.
+- **FR-029**: The extension popup MUST place a keyboard-operable switch named Canvas
+  enabled beside its name/subtitle, with a separator below the header. No visible Canvas
+  label, On/Off text or normal helper paragraph is shown. It controls installation-local
+  visibility independently of membership. Showing the canvas additionally requires an
+  admitted two-person room; enabling the switch, granting site access, reload/focus and
+  browser restart MUST NOT mount a canvas without that room. Ending the session removes
+  the shell and revokes its leases. A retained room may show locked recovery controls.
   Off MUST remove the current canvas shell and remain Off across focus changes, tabs,
   page reloads, worker/browser restarts and room termination. It MUST NOT erase drawings,
   change position/color, disconnect the partner or affect the partner's visibility.

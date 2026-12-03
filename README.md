@@ -5,7 +5,7 @@ an independent code review.
 
 ## What is FluffyVas?
 
-A small shared pixel canvas for two people, available over your current authorized Chrome tab. Drag its edges to move it; scroll the page without moving the canvas. Color, position and canvas visibility are local preferences. Use the switch at the top of the extension popup to hide/show the canvas; hiding it keeps the room connected and stays in effect across tabs and restarts. Drawing requires both participants to be connected and synchronized.
+A small shared pixel canvas for two people, available over your current authorized Chrome tab. Drag its edges to move it; scroll the page without moving the canvas. Color, position and canvas visibility are local preferences. Use the switch beside the name in the extension popup to hide/show the canvas; hiding it keeps the room connected and stays in effect across tabs and restarts. The canvas appears only for an admitted two-person room, stays locked during recovery, and is removed when the session ends. Enabling the switch or granting site access alone never creates a canvas. Drawing requires both participants to be connected and synchronized.
 
 The extension uses TypeScript, native canvas and a worker-owned WSS connection. A separate self-hosted Node service orders changes and retains the current canvas for bounded recovery. There are no accounts, direct-connection fallback, React or hosted-provider dependency.
 

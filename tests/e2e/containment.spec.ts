@@ -35,9 +35,8 @@ for (const attackerRole of ['owner', 'guest'] as const) for (const attack of ['p
       for (const surface of [popup, host, overlay]) expect(await surface.evaluate(() => Reflect.get(globalThis, '__clipboardCalls'))).toBe(0);
       const afterRect = (await host.locator('[popover]').boundingBox())!; expect(afterRect.x).toBe(rect.x); expect(afterRect.y).toBe(rect.y);
       await popup.getByRole('button', { name: 'Leave session', exact: true }).click();
-      await expect.poll(() => overlay.evaluate(() => (Reflect.get(globalThis, '__fluffyvasTestOverlay') as () => unknown)())).toEqual({
-        retainedCanvas: false, retainedStateCanvas: false, pendingCells: 0, renderedCanvases: 0,
-      });
+      await expect(host.locator('[popover]')).toHaveCount(0);
+      await expect.poll(() => host.frames().filter(frame => frame.url().endsWith('/overlay/index.html')).length).toBe(0);
     } finally { await pair.close(); }
   });
 }

@@ -54,7 +54,7 @@ test('palette, movement and Retry work in the frame; Leave remains in the popup'
     await expect(pair.guest.getByRole('button',{name:'Retry',exact:true})).toBeVisible();await pair.guest.getByRole('button',{name:'Retry',exact:true}).press('Enter');await expect(pair.owner.getByRole('status')).toHaveText('Connected');
     await expect(pair.owner.getByRole('button', { name: 'Leave', exact: true })).toHaveCount(0);
     await pair.ownerPopup.getByRole('button', { name: 'Leave session', exact: true }).press('Enter');
-    await expect(pair.owner.getByRole('status')).toHaveText('Not connected');
-    await expect(pair.owner.getByRole('button', { name: 'Red', exact: true })).toBeDisabled();
+    await expect(pair.ownerPopup.getByRole('status')).toHaveText('Not connected');
+    await expect(pair.ownerHost.locator('[popover]')).toHaveCount(0);
   } finally { await pair.close(); }
 });

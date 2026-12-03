@@ -11,8 +11,8 @@ import type { RoomRequest, RoomViewState } from '../../shared/runtime-schemas.js
 import { requireValue, ServiceFault } from '../../shared/primitives.js';
 let leases: ViewLeases;
 const preferences = new PreferenceStore(), visibility = new CanvasVisibility();
-const site = new SiteAccess(reason => leases?.revoke(reason), () => visibility.enabled);
-let invitationWasAvailable = false, previousRoomEpoch: string | null = null;
+const site = new SiteAccess(reason => leases?.revoke(reason), () => visibility.enabled && room.hasCanvasSession());
+let invitationWasAvailable = false, previousRoomEpoch: string | null = null, hadCanvasSession = false;
 const room = new RoomCoordinator(__FV_SERVICE_ENDPOINT__, () => {
     const available = room.invitation().invitation !== null;
     if (invitationWasAvailable && !available)
@@ -22,6 +22,12 @@ const room = new RoomCoordinator(__FV_SERVICE_ENDPOINT__, () => {
     if (previousRoomEpoch !== null && epoch !== previousRoomEpoch)
         router.clear('session');
     previousRoomEpoch = epoch;
+    const hasCanvasSession = room.hasCanvasSession();
+    if (hasCanvasSession !== hadCanvasSession) {
+        hadCanvasSession = hasCanvasSession;
+        if (hasCanvasSession) scheduleActive();
+        else site.invalidate('inactive-view');
+    }
     scheduleBroadcast();
 });
 const router = new RoomRuntimeRouter(chrome.runtime.id, {

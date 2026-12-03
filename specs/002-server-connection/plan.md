@@ -327,7 +327,8 @@ not been directly observed in this development environment.
 
 ## Canvas switch and continuous square frame — 2026-12-03
 
-Place a keyboard-accessible Canvas enabled switch first in the popup. Keep one fixed
+Place a keyboard-accessible Canvas enabled switch beside the brand/subtitle in the popup
+header, above a separator, without a visible label/state/helper paragraph. Keep one fixed
 local Boolean display preference, independent of room storage/membership. Missing data
 preserves the prior enabled default. Disabling persists first, revokes current view
 leases and gates SiteAccess.current/inject before and after asynchronous discovery;
@@ -344,3 +345,10 @@ Verify off across focus/tabs/reload/browser restart, independent partner visibil
 preserved drawing/position, corrupt local preference recovery, popup Leave, square
 geometry and all edge/corner dragging. Rebuild and publish the client promptly, then
 complete the broader checks as requested by the owner.
+
+Session mount correction: the view predicate requires both local visibility and a
+retained admitted room with no outstanding creator invitation or failed deletion.
+Apply it to discovery, current sender authority and every forced/automatic injection.
+Membership admission schedules the first mount without requiring a popup; loss of that
+membership revokes shell/child leases and removes the view. Retained recovery/error
+states keep their locked controls; a switch alone never grants session authority.

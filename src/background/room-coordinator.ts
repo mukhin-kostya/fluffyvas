@@ -835,6 +835,7 @@ export class RoomCoordinator {
         void client.request('draw.propose', submitted).catch(e => this.commandFailed(epoch, e, client));
         return { accepted: true, actorCounter: submitted.counter };
     }
+    hasCanvasSession(): boolean { return !this.leaving && this.deletion !== 'failed' && this.member !== null && this.member.invitationSecret === null; }
     canvas() { const m = this.leaving ? null : this.member; return m ? { roomId: m.roomId, roomEpoch: m.lastAttempt, revision: m.head.revision, hash: m.head.hash, pixels: m.head.pixels, confirmedRevision: m.confirmed.revision, confirmedHash: m.confirmed.hash, confirmedPixels: m.confirmed.pixels } : null; }
     close(): void {
         if (this.stopped)
