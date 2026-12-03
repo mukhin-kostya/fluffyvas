@@ -16,6 +16,9 @@ label { display: block; margin: 12px 0 6px; font-size: 12px; } input { accent-co
 input[type="text"] { display: block; width: 100%; border: 1px solid #d5cedd; border-radius: 8px; padding: 10px; font: 11px ui-monospace, monospace; color: #303349; background: #fff; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 10px; } .site { border-top: 1px solid #e6dfdd; padding-top: 16px; }
 #code-section { margin-top: 12px; }
+.copy-action { position: relative; display: inline-flex; }
+#copy-tooltip { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 1; padding: 4px 8px; border-radius: 5px; background: #303349; color: #fff; font-size: 11px; white-space: nowrap; pointer-events: none; }
+#copy-tooltip::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: #303349; }
 .small, #countdown { font-size: 11px; color: #756f7a; } #error { color: #8b302c; background: #ffebe8; border-radius: 8px; padding: 10px; }
 :focus-visible { outline: 3px solid #967bd2; outline-offset: 3px; }
 #canvas-enabled { appearance:none; width:40px; height:24px; margin:0; border:1px solid #a69dad; border-radius:999px; background:#d8d1dc; cursor:pointer; position:relative; }

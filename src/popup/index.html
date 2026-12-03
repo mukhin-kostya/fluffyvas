@@ -10,7 +10,7 @@
 <button id="create" type="button" disabled>Create invitation</button>
 <div id="join-form"><label for="incoming">Invitation from your partner</label><input id="incoming" type="text" placeholder="Enter 6 letters or digits, e.g. A7K2P9" spellcheck="false" autocapitalize="characters" autocomplete="off">
 <div class="actions"><button id="accept" type="button" disabled>Join room</button></div></div>
-<div id="code-section" hidden><h2>Your private invitation</h2><p id="code-help"></p><input id="outgoing" type="text" aria-label="Your private invitation" readonly spellcheck="false"><div class="actions" id="invitation-actions"><button id="copy" type="button">Copy invitation</button><button id="cancel" type="button" class="danger" hidden>Cancel invitation</button><span id="countdown"></span></div></div></section>
+<div id="code-section" hidden><h2>Your private invitation</h2><p id="code-help" hidden></p><input id="outgoing" type="text" aria-label="Your private invitation" readonly spellcheck="false"><div class="actions" id="invitation-actions"><span class="copy-action"><button id="copy" type="button">Copy invitation</button><span id="copy-tooltip" role="tooltip" hidden>Copied</span></span><button id="cancel" type="button" class="danger" hidden>Cancel invitation</button><span id="countdown"></span></div></div></section>
 <section class="site"><button id="site" type="button" disabled>Allow on this site</button></section>
 <div class="actions" id="session-actions"><button id="retry" type="button" hidden>Retry</button><button id="leave" type="button" class="secondary" hidden>Leave session</button></div>
 </main><script type="module" src="main.js"></script></body></html>

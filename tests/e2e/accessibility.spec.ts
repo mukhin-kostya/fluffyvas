@@ -15,7 +15,9 @@ test('named popup sharing/copy/cancel/site controls work from the keyboard witho
       } } });
     });
     await popup.getByRole('button', { name: 'Copy invitation', exact: true }).press('Enter');
-    await expect(popup.locator('#code-help')).toHaveText('Copied. Send the private invitation to your partner.');
+    await expect(popup.getByRole('tooltip')).toHaveText('Copied');
+    await expect(popup.locator('#code-help')).toBeHidden();
+    await expect(popup.getByRole('tooltip')).toBeHidden({ timeout: 1500 });
     expect(await popup.evaluate(() => Reflect.get(globalThis, '__copyIntents'))).toBe(1);
     await popup.getByRole('button', { name: 'Cancel invitation', exact: true }).press('Enter');
     await expect(popup.getByRole('status')).toHaveText('Not connected');

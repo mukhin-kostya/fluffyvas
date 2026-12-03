@@ -14,12 +14,21 @@ let inputError = false;
 let siteTarget: SiteTarget | null = null, siteBusy = false, siteTargetEpoch = 0;
 let canvasEnabled: boolean | null = null, canvasWriting = false, canvasError = false, canvasRead = 0;
 let canvasPending: boolean | null = null;
+let copyTimer: ReturnType<typeof setTimeout> | null = null;
 const visibilityResult = object({ enabled: bool });
 const client = new RoomRuntimeClient(chrome.runtime.connect({ name: 'fluffyvas-v2' }), message => {
     if (message.type === 'view.state')
         apply(message.payload.state);
 }, () => { opened = false; clearFields(); actionError = 'CHANNEL_CLOSED'; inputError = false; render(); });
-function clearFields() { outgoing.value = ''; incoming.value = ''; deadline = 0; el('code-help').textContent = ''; }
+function clearCopyFeedback() {
+    if (copyTimer !== null) clearTimeout(copyTimer);
+    copyTimer = null;
+    el('copy-tooltip').hidden = true;
+    el('copy').removeAttribute('aria-describedby');
+    el('code-help').textContent = '';
+    el('code-help').hidden = true;
+}
+function clearFields() { outgoing.value = ''; incoming.value = ''; deadline = 0; clearCopyFeedback(); }
 function render() {
     el<HTMLInputElement>('canvas-enabled').checked = canvasPending ?? (canvasEnabled === true);
     el<HTMLInputElement>('canvas-enabled').disabled = !opened || canvasWriting || canvasEnabled === null;
@@ -46,6 +55,7 @@ function render() {
     const cancel = el('cancel'), actions = el(el('code-section').hidden ? 'session-actions' : 'invitation-actions');
     if (cancel.parentElement !== actions) actions.insertBefore(cancel, actions.querySelector('#countdown'));
     el<HTMLButtonElement>('copy').disabled = !outgoing.value || systemClock.now() >= deadline;
+    if (el<HTMLButtonElement>('copy').disabled) clearCopyFeedback();
     el('countdown').textContent = outgoing.value ? `${Math.max(0, Math.ceil((deadline - systemClock.now()) / 1000))}s remaining` : '';
     el<HTMLButtonElement>('site').textContent = s?.siteAccess === 'granted' ? 'Show canvas' : 'Allow on this site';
     el<HTMLButtonElement>('site').disabled = !opened || busy || siteBusy || canvasWriting || !siteTarget || canvasEnabled !== true;
@@ -80,7 +90,7 @@ function showInvitation(value: {
     invitation: string | null;
     expiresInMs: number;
 }, issuedAt: number) {
-    el('code-help').textContent = '';
+    clearCopyFeedback();
     if (value.invitation && value.expiresInMs > 0) {
         outgoing.value = value.invitation;
         deadline = issuedAt + value.expiresInMs;
@@ -260,7 +270,20 @@ void refreshSiteTarget();
 click('copy', () => {
     if (!outgoing.value || systemClock.now() >= deadline)
         return;
-    void navigator.clipboard.writeText(outgoing.value).then(() => { el('code-help').textContent = 'Copied. Send the private invitation to your partner.'; }, () => { outgoing.focus(); outgoing.select(); el('code-help').textContent = 'Copy the selected invitation using your keyboard.'; });
+    const invitation = outgoing.value, copyIntent = intent;
+    const current = () => opened && intent === copyIntent && outgoing.value === invitation && systemClock.now() < deadline;
+    clearCopyFeedback();
+    void navigator.clipboard.writeText(invitation).then(() => {
+        if (!current()) return;
+        el('copy-tooltip').hidden = false;
+        el('copy').setAttribute('aria-describedby', 'copy-tooltip');
+        copyTimer = setTimeout(clearCopyFeedback, 1000);
+    }, () => {
+        if (!current()) return;
+        outgoing.focus(); outgoing.select();
+        el('code-help').textContent = 'Copy the selected invitation using your keyboard.';
+        el('code-help').hidden = false;
+    });
 });
 function rejectOversized() {
     incoming.value = '';
