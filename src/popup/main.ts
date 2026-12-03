@@ -277,7 +277,7 @@ click('copy', () => {
         if (!current()) return;
         el('copy-tooltip').hidden = false;
         el('copy').setAttribute('aria-describedby', 'copy-tooltip');
-        copyTimer = setTimeout(clearCopyFeedback, 1000);
+        copyTimer = setTimeout(clearCopyFeedback, 500);
     }, () => {
         if (!current()) return;
         outgoing.focus(); outgoing.select();
